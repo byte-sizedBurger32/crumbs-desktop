@@ -28,3 +28,4 @@
 .markup-editor [data-save] {background:var(--accent);color:var(--surface);border-color:var(--accent)}
 .markup-editor::backdrop {background:#0008}
 @media(max-width:600px){.markup-editor {padding:12px}.markup-tools {gap:4px}.markup-tools button {font-size:11px;padding:6px}.document-image figcaption{flex-wrap:wrap}}
+.source-screenshot {display:block;width:100%;padding:0;border:0;margin-block:10px}.source-screenshot img{display:block;max-width:100%;height:auto}.image-viewer header{flex-wrap:wrap}.image-viewer header>span{margin-right:auto}.image-viewer header button{white-space:nowrap}.markup-error:empty{display:none}.markup-error{color:var(--danger);font-size:12px}

@@ -4,7 +4,7 @@ Crumbs stores desktop data in `%APPDATA%/Crumbs/`. **... > Show data folder** op
 
 | File | Purpose | Included in workspace JSON export? |
 | --- | --- | --- |
-| `workspace.json` | Tasks, notes, weekly routines, links, annotations, and image placement | Yes |
+| `workspace.json` | Tasks, notes, schedules, links, annotations, and image placement | Yes |
 | `images/` | Screenshot originals and annotated previews, one file each | Yes, embedded in the export |
 | `workspace.before-1.4.json` | The workspace as it was before the first start of 1.4; present only after upgrading | No |
 | `workspace.backup.json` | Copy of the workspace from the last time Crumbs opened it successfully | No |
@@ -26,7 +26,7 @@ Autosave writes a temporary file, flushes it to disk, and then replaces the work
 
 ## Formats and limits
 
-Workspace schema version is `1` through app version 1.3.0 and `2` from 1.4.0. The application version and schema version are different: a new app release does not necessarily change the file format. Reminder choices are optional fields, so older workspaces remain readable. Weekly routines are also an optional field. Version 1.4 opens workspaces and exports from every earlier version. Version 1.3 and earlier report that a version 2 workspace cannot be read and leave it unchanged.
+Workspace schema version is `1` through app version 1.3.0 and `2` from 1.4.0. The application version and schema version are different: a new app release does not necessarily change the file format. Reminder choices are optional fields, so older workspaces remain readable. Schedules are also an optional field. Version 1.5 adds monthly and single-date frequencies; keep an export before downgrading, since older builds do not support those records. Version 1.4 opens workspaces and exports from every earlier version. Version 1.3 and earlier report that a version 2 workspace cannot be read and leave it unchanged.
 
 To go back to 1.3, quit Crumbs, move `workspace.json` elsewhere, and rename a copy of `workspace.before-1.4.json` to `workspace.json`. Changes made since the upgrade are not in that copy. Turn off the passphrase lock first, because it encrypts that copy too.
 

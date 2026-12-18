@@ -20,6 +20,8 @@ class WindowsBridge {
     static readonly Dictionary<string,GlobalSystemMediaTransportControlsSession> Sessions = new Dictionary<string,GlobalSystemMediaTransportControlsSession>();
     static readonly Dictionary<string,ToastNotification> Toasts = new Dictionary<string,ToastNotification>();
     static string MediaError = "";
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    static string UserNotificationState(){int state;if(SHQueryUserNotificationState(out state)!=0)return "Unknown";string[] names={"Unknown","NotPresent","Busy","FullScreen","Presentation","AcceptsNotifications","QuietTime","App"};return state>=0&&state<names.Length?names[state]:"Unknown";}
     static T Await<T>(IAsyncOperation<T> op) {
         var watch = Stopwatch.StartNew();
         try {while(op.Status==AsyncStatus.Started) { if(watch.ElapsedMilliseconds>5000) {op.Cancel();throw new TimeoutException("Windows media request timed out.");} Thread.Sleep(10); }
@@ -65,17 +67,32 @@ class WindowsBridge {
         if(!ok)throw new Exception("This media app could not perform that action.");
         return Poll();
     }
-    static object Notify(Dictionary<string,object> request) {
-        string key=Convert.ToString(request["key"]);var notifier=ToastNotificationManager.CreateToastNotifier(AppId);
+    static int NotificationDuration(){try{return Math.Max(8000,Math.Min(300000,Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Accessibility","MessageDuration",5))*1000));}catch{return 8000;}}
+    static void ShowToast(string key,string content,bool historyOnly) {
+        var notifier=ToastNotificationManager.CreateToastNotifier(AppId);
         if(notifier.Setting!=NotificationSetting.Enabled)throw new Exception("Windows has disabled notifications for Crumbs: "+notifier.Setting);
-        var document=new XmlDocument();document.LoadXml(Convert.ToString(request["xml"]));
-        var toast=new ToastNotification(document);toast.Tag=key;toast.Group="CrumbsTasks";toast.SuppressPopup=false;
+        var document=new XmlDocument();document.LoadXml(content);
+        var toast=new ToastNotification(document);toast.Tag=key.Substring(0,Math.Min(16,key.Length));toast.Group="CrumbsTasks";toast.SuppressPopup=historyOnly;var shown=Stopwatch.StartNew();Timer timer=null;bool automatic=false;
         toast.ExpirationTime=DateTimeOffset.Now.AddDays(1);
-        toast.Activated+=(sender,args)=>{var activation=args as ToastActivatedEventArgs;Write(new {kind="notificationClick",key=key,arguments=activation==null?"":activation.Arguments});};
-        toast.Dismissed+=(sender,args)=>{lock(Toasts)Toasts.Remove(key);Write(new {kind="notificationClosed",key=key});};
-        toast.Failed+=(sender,args)=>{lock(Toasts)Toasts.Remove(key);Write(new {kind="notificationFailed",key=key,error=args.ErrorCode.Message});};
+        toast.Activated+=(sender,args)=>{if(timer!=null)timer.Dispose();var activation=args as ToastActivatedEventArgs;Write(new {kind="notificationClick",key=key,arguments=activation==null?"":activation.Arguments});};
+        toast.Dismissed+=(sender,args)=>{if(automatic)return;if(args.Reason==ToastDismissalReason.TimedOut){Write(new {kind="notificationDismissed",key=key,reason=args.Reason.ToString(),elapsedMs=shown.ElapsedMilliseconds,userState=UserNotificationState()});return;}if(timer!=null)timer.Dispose();lock(Toasts)Toasts.Remove(key);Write(new {kind="notificationClosed",key=key,reason=args.Reason.ToString(),elapsedMs=shown.ElapsedMilliseconds,userState=UserNotificationState()});};
+        toast.Failed+=(sender,args)=>{if(timer!=null)timer.Dispose();lock(Toasts)Toasts.Remove(key);Write(new {kind="notificationFailed",key=key,error=args.ErrorCode.Message});};
         lock(Toasts)Toasts[key]=toast;notifier.Show(toast);
-        return new {accepted=true,setting=notifier.Setting.ToString(),suppressPopup=toast.SuppressPopup};
+        if(!historyOnly && document.DocumentElement.GetAttribute("scenario")=="reminder")timer=new Timer(state=>{
+            lock(Toasts){ToastNotification current;if(!Toasts.TryGetValue(key,out current)||!Object.ReferenceEquals(current,toast))return;automatic=true;}
+            try{
+                notifier.Hide(toast);
+                var saved=new XmlDocument();saved.LoadXml(content);saved.DocumentElement.RemoveAttribute("scenario");
+                var audio=saved.GetElementsByTagName("audio");if(audio.Count>0){var element=(XmlElement)audio.Item(0);element.RemoveAttribute("src");element.RemoveAttribute("loop");element.SetAttribute("silent","true");}
+                lock(Toasts){ToastNotification current;if(Toasts.TryGetValue(key,out current)&&Object.ReferenceEquals(current,toast))ShowToast(key,saved.GetXml(),true);}
+                Write(new {kind="notificationDismissed",key=key,reason="Automatic",elapsedMs=shown.ElapsedMilliseconds,userState=UserNotificationState()});
+            }catch(Exception error){Write(new {kind="notificationFailed",key=key,error=error.Message});}finally{if(timer!=null)timer.Dispose();}
+        },null,NotificationDuration(),Timeout.Infinite);
+    }
+    static object Notify(Dictionary<string,object> request) {
+        string state=UserNotificationState();if(state!="AcceptsNotifications"&&state!="Unknown")return new {accepted=false,deferred=true,userState=state};
+        string key=Convert.ToString(request["key"]);ShowToast(key,Convert.ToString(request["xml"]),false);
+        return new {accepted=true,setting="Enabled",suppressPopup=false,userState=UserNotificationState()};
     }
     [MTAThread] static void Main() {
         Console.InputEncoding=System.Text.Encoding.UTF8;Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -87,6 +104,7 @@ class WindowsBridge {
                 if(type=="poll")result=Poll();
                 else if(type=="media")result=Control(request);
                 else if(type=="notify")result=Notify(request);
+                else if(type=="notification-state")result=new {userState=UserNotificationState(),setting=ToastNotificationManager.CreateToastNotifier(AppId).Setting.ToString(),historyCount=ToastNotificationManager.History.GetHistory(AppId).Count};
                 else if(type=="cancel") {string key=Convert.ToString(request["key"]);lock(Toasts) {ToastNotification toast;if(Toasts.TryGetValue(key,out toast)){ToastNotificationManager.CreateToastNotifier(AppId).Hide(toast);Toasts.Remove(key);}}result=new {ok=true};}
                 else if(type=="quit")return;
                 else throw new Exception("Unknown Windows request.");

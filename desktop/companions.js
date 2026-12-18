@@ -4,6 +4,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../anchors.js';
 import {attachScreenshots} from '../attachments.js';
+import {parseTags} from '../tag-input.js';
 
 export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
@@ -167,11 +168,13 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
       else if (action === 'create-task') {
         const result = store.mutate(data=>{
           const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
-          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',reminderMinutes:payload.reminderMinutes,completed:false,priority:'none',tags:[],noteIds:[]};
+          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',reminderMinutes:payload.reminderMinutes,completed:false,priority:'none',tags:parseTags(payload.tags),noteIds:[]};
           attachScreenshots(data,task,payload.screenshots);data.tasks.push(task);return task.id;
         });
         if (meta?.kind === 'quick') meta.window.hide();
         return {ok:true,id:result.result,data:result.data};
+      } else if(action==='save-schedule' && meta?.kind==='widget'){
+        const result=store.mutate(data=>{const item=payload.item;if(!item || item.id)throw Error('Create a new schedule here; edit existing schedules in Crumbs.');const title=String(item.title || '').trim().slice(0,500);if(!title)throw Error('Enter a schedule title.');const routine={id:randomUUID(),title,from:item.from,until:item.until || '',frequency:item.frequency || 'weekly',weekdays:item.weekdays,startTime:item.startTime,endTime:item.endTime,reminderMinutes:item.reminderMinutes,tags:parseTags(item.tags),noteIds:[]};(data.schedules ||= []).push(routine);return routine.id;});return {ok:true,id:result.result,data:result.data};
       } else if (action === 'selection-task' && meta?.kind === 'sticky') {
         const result = store.mutate(data=>{
           const note = data.notes.find(note=>note.id === meta.noteId);if (!note || note.body !== payload.expected) throw Error('The note changed. Select the passage again.');

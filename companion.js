@@ -1,8 +1,11 @@
 import {installMediaControls} from './media-controls.js';
+import {availableTags,installTagInputs,parseTags} from './tag-input.js';
+import {filteredItems,installCalendarFilters} from './calendar-filters.js';
+import {routineFormHTML} from './schedule-ui.js';
 import {scheduleOccurrences} from './schedules.js';
 import {reminderOptions,reminderValue} from './reminders.js';
 import {installTimePicker} from './time-picker.js';
-import {monthDays,parseDay,shiftMonth} from './calendar.js';
+import {monthDays,weekDays,parseDay,shiftMonth} from './calendar.js';
 import {today} from './model.js';
 import {timeRange,defaultEnd,validSchedule,refreshClockDefaults,updateDefaultEnd} from './schedule.js';
 import {ScreenshotDraft} from './screenshot-ui.js';
@@ -10,6 +13,8 @@ const desktop = window.crumbsDesktop, $ = selector=>document.querySelector(selec
 const escape = value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const initial = desktop.bootstrap();
 let settings = initial.settings,meta = initial.window,data = desktop.loadWorkspace().data || {tasks:[],notes:[]},selected = today(),blocked = false,widgetCreating = false,widgetScreenshots,quickScreenshots;
+let widgetFilters,widgetShowTasks=true,widgetShowSchedules=true;
+try{const layers=JSON.parse(localStorage.getItem('crumbs.widgetLayers'));if(layers){widgetShowTasks=layers.tasks!==false;widgetShowSchedules=layers.schedules!==false;}}catch{}
 document.body.dataset.kind = meta.kind;document.title = meta.kind === 'widget' ? 'Crumbs Calendar' : meta.kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task';
 function applySettings(next) {settings = next;document.documentElement.dataset.theme = settings.theme;if ($('#widget-opacity')) $('#widget-opacity').value = settings.widgetOpacity;if ($('#widget-notifications')) $('#widget-notifications').classList.toggle('has-unread',(settings.notificationStatus?.items || []).some(item=>item.deliveredAt>(settings.notificationsSeenAt||0)));if ($('#pin')) $('#pin').setAttribute('aria-pressed',String(meta.kind === 'widget' ? settings.widgetPinned : !!meta.pinned));}
 function message(text) {$('#message').textContent = text;}
@@ -17,6 +22,23 @@ async function action(name,payload) {const result = await desktop.action(name,pa
 const header = `<header class="companion-header"><strong>${meta.kind === 'sticky' ? 'Note' : 'Crumbs.'}</strong>${meta.kind === 'widget' ? '<button id="widget-notifications" class="notification-bell" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8a5 5 0 0 1 10 0v4l2 2H3l2-2V8Zm3 9h4"/></svg></button>' : ''}${meta.kind !== 'quick' ? `<button id="pin" aria-label="Always on top" aria-pressed="${!!meta.pinned}" title="Always on top"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 0-1 5 3 3H4l3-3V3Zm3 8v6"/></svg></button>` : ''}<button id="close" aria-label="Close window">×</button></header>`;
 if (meta.kind === 'widget') {
   $('#companion').innerHTML = `${header}<section id="widget-create" hidden><div class="inline-task-heading"><button id="widget-back" aria-label="Back to calendar">‹</button><h1>New task</h1></div><form id="widget-form" class="widget-form"><label>Task<input id="widget-title" aria-label="Widget task title" placeholder="What needs doing?" maxlength="500" required></label><label>Date<input id="widget-date" type="date" aria-label="Widget task due date"></label><div class="widget-times"><label>Start<input id="widget-start" type="time" aria-label="Widget task start time"></label><label>End<input id="widget-end" type="time" aria-label="Widget task end time"></label></div><div id="widget-media" class="capture-media"></div><label>Reminder<select id="widget-reminder" aria-label="Widget task reminder">${reminderOptions(0)}</select></label><button type="submit" class="widget-submit">Add task</button></form></section><div class="widget-heading"><h1 id="month"></h1><button id="previous" aria-label="Previous month">‹</button><button id="next" aria-label="Next month">›</button><button id="today" aria-label="Today">Today</button></div><div id="widget-grid" class="widget-grid"></div><section id="widget-agenda" class="widget-agenda"></section><p id="message" class="message" role="status"></p><section id="widget-media-controls" class="media-controls" aria-label="Media controls" hidden></section><footer class="widget-footer"><label>Opacity<input id="widget-opacity" type="range" min="0.4" max="1" step="0.01" aria-label="Widget opacity"></label><button id="widget-task">+ Task</button><button id="open-main">Open Crumbs ↗</button></footer>`;
+  const scroller=document.createElement('div');scroller.id='widget-scroll';$('#widget-create').before(scroller);for(const child of [...$('#companion').children])if(![scroller,$('.companion-header'),$('#widget-media-controls'),$('.widget-footer')].includes(child))scroller.append(child);
+  scroller.insertAdjacentHTML('beforeend','<details id="widget-schedules" class="widget-schedules"><summary>Schedules</summary><div class="widget-schedule-toolbar"><select id="widget-schedule-range" aria-label="Widget schedule range"><option value="week">This week</option><option value="month">This month</option></select><button id="widget-new-schedule">+ Schedule</button></div><div id="widget-schedule-list"></div></details><section id="widget-routine-create" hidden></section>');
+  $('#widget-grid').insertAdjacentHTML('beforebegin','<details id="widget-filters" class="widget-filters"><summary>Filters</summary><div class="widget-layer-toggles"><label><input id="widget-show-tasks" type="checkbox" checked> Tasks</label><label><input id="widget-show-schedules" type="checkbox" checked> Schedules</label></div><div id="widget-filter-options" class="widget-filter-options"></div></details>');
+  widgetFilters=installCalendarFilters({host:$('#widget-filter-options'),getData:()=>data,onChange:()=>renderContent()});
+  $('#widget-show-tasks').checked=widgetShowTasks;$('#widget-show-schedules').checked=widgetShowSchedules;
+  for(const selector of ['#widget-show-tasks','#widget-show-schedules'])$(selector).onchange=()=>{widgetShowTasks=$('#widget-show-tasks').checked;widgetShowSchedules=$('#widget-show-schedules').checked;try{localStorage.setItem('crumbs.widgetLayers',JSON.stringify({tasks:widgetShowTasks,schedules:widgetShowSchedules}));}catch{}renderContent();};
+  $('#widget-schedule-range').onchange=renderContent;
+  $('.widget-footer').insertAdjacentHTML('beforeend','<button id="widget-sticky">+ Sticky note</button>');$('#widget-sticky').onclick=()=>action('new-sticky');
+  $('#widget-new-schedule').onclick=()=>{
+    const start='09:00',item={title:'',frequency:'weekly',from:selected,until:'',weekdays:[parseDay(selected).getDay()],startTime:start,endTime:defaultEnd(start),tags:[],noteIds:[]};
+    $('#widget-routine-create').innerHTML=routineFormHTML(item);$('#widget-routine-create').hidden=false;document.body.classList.add('creating-routine');
+    $('#cancel-schedule').onclick=()=>{document.body.classList.remove('creating-routine');$('#widget-routine-create').hidden=true;};
+    $('#schedule-form [name=frequency]').onchange=event=>{$('#schedule-form [data-weekday-fields]').hidden=event.target.value!=='weekly';};
+    $('#schedule-form').onsubmit=async event=>{event.preventDefault();const form=new FormData(event.target),button=event.target.querySelector('[type=submit]');button.disabled=true;try{const result=await action('save-schedule',{item:{title:form.get('title'),from:form.get('from'),until:form.get('until'),frequency:form.get('frequency'),weekdays:form.get('frequency')==='weekly'?form.getAll('weekday').map(Number):[],startTime:form.get('startTime'),endTime:form.get('endTime'),tags:form.get('tags'),reminderMinutes:reminderValue(form.get('reminderMinutes'))}});if(result.error)$('#schedule-error').textContent=result.error;else{$('#cancel-schedule').click();$('#widget-schedules').open=true;renderContent();}}finally{button.disabled=false;}};
+    $('#schedule-form [name=title]').focus();
+  };
+  $('#widget-reminder').closest('label').insertAdjacentHTML('beforebegin','<label>Tags<input id="widget-tags" data-tag-input placeholder="Choose or type a tag"></label>');
   $('#previous').onclick = ()=>{selected = shiftMonth(selected,-1);renderContent();};$('#next').onclick = ()=>{selected = shiftMonth(selected,1);renderContent();};$('#today').onclick = ()=>{selected = today();renderContent();};
   $('#widget-opacity').oninput = async event=>{const result = await desktop.configure({widgetOpacity:Number(event.target.value)});if (result.error) message(result.error);};
   widgetScreenshots = new ScreenshotDraft({zone:$('#widget-form'),container:$('#widget-media'),getNotes:()=>data.notes,onError:message});
@@ -32,7 +54,7 @@ if (meta.kind === 'widget') {
     if (!title) return;if (!validSchedule({due,startTime,endTime})) {message('Choose a date and an end later than the start.');return;}
     let screenshots;try {screenshots = widgetScreenshots.value();} catch(error) {message(error.message);return;}
     const submit = $('#widget-form button[type=submit]');submit.disabled = true;
-    try {const result = await action('create-task',{title,due,startTime,endTime,reminderMinutes:reminderValue($(meta.kind==='widget' ? '#widget-reminder' : '#quick-reminder').value),screenshots});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
+    try {const result = await action('create-task',{title,due,startTime,endTime,reminderMinutes:reminderValue($('#widget-reminder').value),screenshots,tags:$('#widget-tags').value});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
   };
   $('#open-main').onclick = ()=>action('show-main');
 } else if (meta.kind === 'sticky') {
@@ -62,12 +84,16 @@ if (meta.kind === 'widget') {
   $('#quick-main').onclick = ()=>{action('show-main');action('hide');};$('#quick-sticky').onclick = ()=>{action('new-sticky');action('hide');};
   desktop.onFocus(payload=>{refreshClockDefaults($('#quick-form'));if (payload?.due && !$('#quick-title').value) $('#quick-date').value = payload.due;$('#quick-title').focus();});
 }
+function widgetCalendarItems(days){return filteredItems([...(widgetShowTasks?data.tasks.filter(task=>days.includes(task.due)):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
 function renderContent() {
   if (meta.kind === 'widget') {
+    widgetFilters?.render();
     $('#month').textContent = parseDay(selected).toLocaleDateString(undefined,{month:'long',year:'numeric'});
-    $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map(day=>`<span>${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${(data.tasks.some(task=>task.due === day && !task.completed) || scheduleOccurrences(data.schedules,[day]).length>0) ? '' : 'empty'}"></i></button>`).join('');
-    const tasks = [...data.tasks.filter(task=>task.due === selected),...scheduleOccurrences(data.schedules,[selected])].sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
+    $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map(day=>`<span>${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${widgetCalendarItems([day]).some(item=>!item.completed) ? '' : 'empty'}"></i></button>`).join('');
+    const tasks = filteredItems([...(widgetShowTasks?data.tasks.filter(task=>task.due === selected):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,[selected]):[])],widgetFilters?.get() || {}).sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
     $('#widget-agenda').innerHTML = `<h2>${parseDay(selected).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h2>${tasks.map(task=>`<div class="widget-task ${task.completed ? 'done' : ''}">${task.scheduleId ? '<span class="widget-routine-edge" aria-hidden="true"></span>' : `<input type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}>`}<button ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${selected}"` : `data-task="${escape(task.id)}"`}><span>${escape(task.title)}</span><small>${escape(timeRange(task))}</small></button></div>`).join('') || '<p class="quiet">Nothing scheduled.</p>'}`;
+    const days=$('#widget-schedule-range').value==='week'?weekDays(selected):monthDays(selected).filter(day=>day.slice(0,7)===selected.slice(0,7)),occurrences=filteredItems(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[],widgetFilters?.get() || {});
+    $('#widget-schedule-list').innerHTML=days.filter(day=>occurrences.some(item=>item.due===day)).map(day=>`<h3>${escape(parseDay(day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</h3>${occurrences.filter(item=>item.due===day).sort((a,b)=>a.startTime.localeCompare(b.startTime)).map(item=>`<button class="widget-schedule-row" data-schedule="${escape(item.scheduleId)}" data-occurrence="${day}"><span>${escape(item.title)}</span><small>${escape(timeRange(item))}</small></button>`).join('')}`).join('') || '<p class="quiet">No schedules in this range.</p>';
   }
   if (meta.kind === 'sticky' && !blocked) {
     const note = data.notes.find(note=>note.id === meta.noteId);if (!note) return;
@@ -88,6 +114,7 @@ document.addEventListener('keydown',event=>{
 });
 desktop.onWorkspaceChanged(next=>{if (!blocked) {data = next;renderContent();widgetScreenshots?.refreshNotes();quickScreenshots?.refreshNotes();}});desktop.onSettingsChanged(applySettings);
 applySettings(settings);renderContent();
+installTagInputs({getTags:()=>availableTags(data)});
 
 installTimePicker();
 

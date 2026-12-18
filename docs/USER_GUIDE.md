@@ -8,13 +8,13 @@ Month view shows work by date. Week view uses an hourly timeline, with untimed w
 
 The side summary shows the selected day, overdue tasks, and undated tasks. Search finds task titles, note titles/bodies, and tags. Task lists can be sorted by due date, priority, or title. Session Undo is available for supported changes; it is not a backup.
 
-## Weekly schedule
+## Schedule
 
-Use **Schedule** in the sidebar for things that repeat every week, such as classes or regular appointments. **+ Add routine** asks for a title, weekdays, start and end times, a start date, an optional end date, and a reminder. A routine starts and ends on the same day.
+Use **Schedule** in the sidebar for classes, appointments, and routines. **+ Add routine** asks for a title, weekly/monthly/no repeat, start and end times, dates, tags, and a reminder. Weekly schedules select weekdays; monthly schedules repeat on the starting day of the month and skip months without that date. A single-date schedule appears once. Schedules start and end on the same day.
 
-The Schedule view shows one week at a time with a list of all routines below it. Routines also appear in the month and week calendars and the calendar widget. Use the **Tasks** and **Schedule** checkboxes above the main calendar to show or hide either one.
+The Schedule view offers Week and Month agendas with the full schedule list below. Schedules also appear in the Month and Week calendars and calendar widget, with times on Month entries. Use **Tasks** and **Schedule** to show/hide either type. Open **Filters** to select a tag or a specific schedule; these choices are shared with the widget. In a tag field, choose an existing suggestion or type a new name; commas separate multiple tags, and Enter accepts or creates the typed tag.
 
-Select a routine to edit it, link notes, or delete it. Changes apply to every week; a single occurrence cannot be moved, skipped, or completed. To end a routine and keep its earlier dates, set **Until**. Deleting it removes it from all dates, with Undo available during the session.
+Select a schedule to edit it, link notes, or delete it. Changes apply to the entire series; individual recurring occurrences cannot be moved, skipped, or completed. To end a recurring schedule and keep its earlier dates, set **Until**. Deleting it removes it from all dates, with session Undo available.
 
 To start a routine from a note, choose **Create schedule**, or select text and choose **Create schedule from selection**. The routine keeps a link to that note or exact passage.
 
@@ -24,17 +24,23 @@ Create a note with **New note** or **Ctrl+Shift+N**. From task details, create o
 
 Preview supports headings, lists, checkboxes, links, and inline code. Checking a box in preview updates the note. Document mode is available for arranging text and screenshots.
 
+While writing a standalone note, paste a screenshot with **Ctrl+V**, drop an image file, or choose **Insert screenshot**. It appears in the note without creating a task. Click the image for screenshot actions or choose its inline **Create task** action; the task links back to that note and screenshot. The writing before and after the image is retained.
+
 Paste a screenshot with **Ctrl+V** while creating a task in the main window, widget, or quick capture panel. Choose Task details, A new note, or an existing note as its destination. Routing an image to a note also links the task to that note.
 
 In a note, drag a screenshot from its attachment strip into the writing area. Write before or after it, drag it to move it, and use the lower-right handle to resize it. The handle also supports Left/Right arrows. Remove from page leaves the attachment in the strip; removing the attachment itself is a separate action.
 
 Choose **Annotate** to draw, highlight, or add text. For text, enter a label and click the image to place it. Undo stroke and Clear marks change the draft; Save annotations commits it. Reopening the editor retains the marks, and the original screenshot remains intact.
 
+Use **Size** to adjust the next mark and **Zoom** for Fit or 100%. The tool resets to Draw when opening an image. Saving errors appear inside the annotation editor and keep it open.
+
 ## Windows and quick access
 
 The main-window pin toggles Always on top. The calendar widget and sticky notes have their own pins. The calendar widget hides whenever the main window is visible, whether pinned or not, and returns when it is minimized or hidden. Explicitly opening Calendar widget switches away from the main window. Focused sticky notes take priority over the widget.
 
 The calendar widget opens with Crumbs by default. Its **Opacity** slider fades the entire widget, including text and controls, from 40% to 100%; the initial setting is 90%. **+ Task** opens capture inside the widget.
+
+Resize the widget and scroll its content vertically. **+ Sticky note** creates a note on the desktop; its pin toggles Always on top. Expand **Schedules** to browse the selected week or month, or choose **+ Schedule** to create a schedule inside the widget. Clicking an occurrence opens its details in the main window. Expand **Filters** to choose tags, a schedule, or visible types. Widget task capture also supports tags and screenshot paste.
 
 **Alt+Space** opens centered quick capture while Crumbs is running. Escape dismisses the panel and retains its draft. Change the shortcut or widget startup preference in **... > Quick access settings**. Opening a sticky from a note edits that same note. Closing a sticky does not delete its note.
 
@@ -60,9 +66,11 @@ Crumbs asks once about an unfinished task after its end time, or at 9:00 AM the 
 
 Windows controls whether an accepted notification appears as a banner and plays sound. If it appears only in Notification Center, inspect **Windows Settings > System > Notifications > Crumbs** for notification banners and sound, and check Do not disturb and its automatic rules. If other apps alert normally, Crumbs can still have different per-app settings. Crumbs does not silently change those Windows preferences.
 
-Crumbs uses native short-duration Windows banners with a one-shot reminder sound, explicitly allowing a popup. This is a request to Windows, not a guarantee that a banner or sound was presented. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
+Crumbs uses native reminder-style Windows banners with a one-shot sound. The popup dismisses automatically after eight seconds, or your longer Windows accessibility duration, and a silent copy remains in Notification Center. Windows still controls whether presentation is allowed. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
 
-Windows banners dismiss automatically using the Windows display-duration preference. Open the notification bell to revisit a sent reminder; clicking it opens and focuses the task even if you are searching or viewing notes. Task-created/deleted messages disappear after eight seconds, with Undo available until then; other status messages disappear after five seconds.
+If Windows reports a fullscreen, presentation, or other busy state, Crumbs waits and retries while the reminder is current instead of silently counting it as delivered. The existing 15-minute catch-up window applies to start reminders; overdue task follow-ups remain available after longer absences.
+
+Open the notification bell to revisit a sent reminder; clicking it opens and focuses the task even if you are searching or viewing notes. Changing a task's start, end, or date replaces the relevant upcoming reminder or overdue follow-up, including after an earlier notification fired. Task-created/deleted messages disappear after eight seconds, with Undo available until then; other status messages disappear after five seconds.
 
 The bell opens the latest 50 sent reminders for tasks and routines still in the workspace, including overdue tasks grouped under one banner. A dot indicates unseen reminders; opening the inbox marks the listed reminders read. Click a row to open its task. The widget bell opens this same inbox in the main window. The bell does not list every newly created task or other apps' notifications.
 

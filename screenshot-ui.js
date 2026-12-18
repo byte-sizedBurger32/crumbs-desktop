@@ -41,13 +41,18 @@ export class ScreenshotDraft {
 export function attachmentGallery(item,label='Screenshots') {
   return item.attachments?.length ? `<section class="attachment-gallery"><h3>${escape(label)}</h3><div>${item.attachments.map(image=>`<div class="saved-image"><button type="button" data-view-image="${escape(image.id)}" title="Open ${escape(image.name)}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}"></button><button type="button" class="remove-saved-image" data-delete-image="${escape(image.id)}" aria-label="Remove screenshot">${removeIcon}</button></div>`).join('')}</div></section>` : '';
 }
-export function installImageViewer(getData) {
+export function installImageViewer(getData,{onCreateTask,onAnnotate}={}) {
   const dialog = document.createElement('dialog');dialog.className = 'image-viewer';dialog.innerHTML = '<header><span></span><button type="button" aria-label="Close screenshot">×</button></header><img alt="Screenshot">';document.body.append(dialog);
   dialog.querySelector('button').onclick = ()=>dialog.close();
+  dialog.querySelector('header').insertAdjacentHTML('beforeend','<button type="button" data-image-task hidden>Create task from screenshot</button><button type="button" data-image-annotate hidden>Annotate</button>');
+  let selected;
+  dialog.querySelector('[data-image-task]').onclick=()=>{dialog.close();onCreateTask?.(selected);};
+  dialog.querySelector('[data-image-annotate]').onclick=async()=>{dialog.close();await onAnnotate?.(selected);};
   dialog.addEventListener('click',event=>{if (event.target === dialog) dialog.close();});
   document.addEventListener('click',event=>{
     const id = event.target.closest('[data-view-image]')?.dataset.viewImage;if (!id) return;
     const data = getData(),image = [...data.tasks,...data.notes].flatMap(item=>item.attachments || []).find(image=>image.id === id);if (!image) return;
+    selected=id;const inNote=data.notes.some(note=>note.attachments?.some(image=>image.id===id));dialog.querySelector('[data-image-task]').hidden=!inNote||!onCreateTask;dialog.querySelector('[data-image-annotate]').hidden=!inNote||!onAnnotate;
     dialog.querySelector('span').textContent = image.name;dialog.querySelector('img').src = image.annotatedDataUrl || image.dataUrl;dialog.querySelector('img').alt = image.name;dialog.showModal();
   });
 }

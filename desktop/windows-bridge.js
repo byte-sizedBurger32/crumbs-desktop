@@ -5,13 +5,14 @@ import {existsSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 
-export function createWindowsBridge({root,onMedia=()=>{}}) {
+export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false}) {
+  const notificationBridge=notificationOnly?null:createWindowsBridge({root,notificationOnly:true});
   const file=app.isPackaged ? path.join(process.resourcesPath,'Crumbs.WindowsBridge.exe') : path.join(root,'output','native','Crumbs.WindowsBridge.exe');
   const enabled=process.platform==='win32'&&existsSync(file)&&(!process.env.CRUMBS_TEST_DATA || process.env.CRUMBS_TEST_WINDOWS_BRIDGE==='1');
   let child,buffer='',sequence=0,stopped=false,polling=false,state={sessions:[]},pollTimer;
   const requests=new Map(),notifications=new Map();
   function publish(next){state=next;onMedia(state);}
-  function fail(message){for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error(message));}requests.clear();publish({sessions:[],error:message});}
+  function fail(message){for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error(message));}requests.clear();for(const notification of notifications.values()){if(!notification.nativeShown&&!notification.nativeClosed&&!notification.nativeFailed){notification.nativeFailed=true;notification.emit('failed',null,message);}else notification.emit('close');}notifications.clear();publish({sessions:[],error:message});}
   function start(){
     if(child || stopped || !enabled)return;
     const worker=spawn(file,[],{windowsHide:true,stdio:['pipe','pipe','pipe']});child=worker;buffer='';
@@ -21,6 +22,7 @@ export function createWindowsBridge({root,onMedia=()=>{}}) {
         let response;try{response=JSON.parse(line);}catch{continue;}
         if(response.kind){const notification=notifications.get(response.key);if(!notification)continue;
           if(response.kind==='notificationClick')notification.emit('click');
+          if(response.kind==='notificationDismissed')notification.emit('dismissed',response);
           if(response.kind==='notificationClosed'){notification.emit('close');notifications.delete(response.key);}
           if(response.kind==='notificationFailed'){notification.nativeFailed=true;notification.emit('failed',null,response.error);notifications.delete(response.key);}
           continue;
@@ -43,10 +45,11 @@ export function createWindowsBridge({root,onMedia=()=>{}}) {
   }
   async function poll(){if(polling || stopped || !enabled)return;polling=true;try{publish(await request({type:'poll'}));}catch{publish({sessions:[]});}finally{polling=false;}}
   function createNotification(options){
+    if(notificationBridge)return notificationBridge.createNotification(options);
     if(!enabled)return null;
     const notification=new EventEmitter(),key=randomUUID().replaceAll('-','');notifications.set(key,notification);notification.toastXml=options.toastXml;
-    notification.show=()=>request({type:'notify',key,xml:options.toastXml}).then(()=>{if(!notification.nativeFailed)notification.emit('show');}).catch(error=>notification.emit('failed',null,error.message));
-    notification.close=()=>{request({type:'cancel',key}).catch(()=>{}).finally(()=>{notifications.delete(key);notification.emit('close');});};
+    notification.show=()=>request({type:'notify',key,xml:options.toastXml}).then(result=>{if(result.deferred){notifications.delete(key);notification.emit('deferred',result);return;}if(!notification.nativeFailed&&!notification.nativeClosed){notification.nativeShown=true;notification.emit('show');}}).catch(error=>{if(!notification.nativeClosed&&!notification.nativeFailed){notification.nativeFailed=true;notification.emit('failed',null,error.message);}});
+    notification.close=()=>{notification.nativeClosed=true;request({type:'cancel',key}).catch(()=>{}).finally(()=>{notifications.delete(key);notification.emit('close');});};
     return notification;
   }
   async function control(payload){
@@ -55,7 +58,7 @@ export function createWindowsBridge({root,onMedia=()=>{}}) {
     if(payload.action==='volume'&&(!Number.isInteger(payload.value)||payload.value<0||payload.value>100))throw Error('Choose a volume from 0 to 100.');
     const next=await request({type:'media',action:payload.action,sessionId:payload.sessionId,...(payload.action==='volume'?{value:payload.value}:{})});publish(next);return next;
   }
-  if(enabled){poll();pollTimer=setInterval(poll,1500);pollTimer.unref?.();}
+  if(enabled&&!notificationOnly){poll();pollTimer=setInterval(poll,1500);pollTimer.unref?.();}
   app.on('before-quit',()=>{stopped=true;clearInterval(pollTimer);child?.kill();for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error('Crumbs is closing.'));}requests.clear();});
   return {snapshot:()=>state,control,createNotification};
 }
