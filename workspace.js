@@ -16,7 +16,7 @@ import {textAnchor, moveAnchor} from './anchors.js';
 import {renderNote} from './notes.js';
 import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd,firstDay,isRange,onDay,taskDates,movedDates,rangeClass} from './schedule.js';
 import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-color.js';
-import {weekHTML,positionWeekEvents} from './week-view.js';
+import {weekHTML,positionWeekEvents,updateNowLine} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
 import {ScreenshotDraft,attachmentGallery,installImageViewer,linkedTaskImages,linkedImageGallery,imageFiles,pastedImage} from './screenshot-ui.js';
@@ -145,7 +145,7 @@ function renderCalendar() {
     const scroll = innerWidth <= 700 && $('#calendar').classList.contains('hourly-week') ? $('#calendar').scrollTop : $('#week-scroll')?.scrollTop ?? 8*64-12;
     const horizontal = $('#calendar').classList.contains('hourly-week') ? $('#calendar').scrollLeft : null;
     $('#calendar').className = 'week hourly-week'; $('#calendar').innerHTML = weekHTML(state.date,calendarItems(weekDays(state.date)),today());
-    positionWeekEvents($('#calendar'));
+    positionWeekEvents($('#calendar'));updateNowLine($('#calendar'),today(),currentTime());
     if (innerWidth <= 700) {$('#calendar').scrollTop = scroll;$('#calendar').scrollLeft = horizontal ?? 4*95;}else $('#week-scroll').scrollTop = scroll;
     return;
   }
@@ -158,6 +158,12 @@ function renderCalendar() {
     return `<div class="calendar-day ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${parseDay(day).getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>`<button class="calendar-task ${rangeClass(task,day)} ${task.scheduleId ? 'routine-event' : ''} ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}"${colorAttribute(task)} draggable="${!task.scheduleId}" ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(task.id)}"`} title="${escape(task.title)}${isRange(task) ? ` · ${escape(taskDateLabel(task))}` : ''}"><span class="event-dot"></span>${task.startTime?`<time>${escape(task.startTime)}–${escape(task.endTime)}</time>`:''}<span class="calendar-item-title">${escape(task.title || 'Untitled task')}</span></button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
+let shownDay = today();
+setInterval(()=>{
+  if (document.hidden || state.mode !== 'week' || $('#calendar').hidden) return;
+  // After midnight, redraw once so the highlighted date moves with the line.
+  if (shownDay !== today()) {shownDay = today();renderCalendar();}else updateNowLine($('#calendar'),today(),currentTime());
+},10000);
 function renderList() {
   const found = matching(data,state.query,state.tag), searching = !!state.query.trim();
   const rank = {high:0,medium:1,low:2,none:3}, sort = $('#task-sort').value;

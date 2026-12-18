@@ -9,7 +9,6 @@
 .color-picker input:checked+span{outline:2px solid var(--ink);outline-offset:2px}
 .color-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .task-properties .color-picker{display:grid;grid-template-columns:55px minmax(0,1fr);font-size:11px}.task-properties .color-picker label{display:block}
-.capture .color-picker{padding:0 5px}
 .calendar-task[data-color]:not(.is-complete){color:var(--ink);background:color-mix(in srgb,var(--item) 22%,var(--surface));box-shadow:inset 3px 0 var(--item);padding-left:8px}
 .calendar-task[data-color] .event-dot{display:none}.time-event.calendar-task[data-color]{border-left-color:var(--item)}
 .task-row[data-color],.widget-task[data-color]{box-shadow:inset 3px 0 var(--item);padding-left:10px}

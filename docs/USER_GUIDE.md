@@ -4,7 +4,7 @@
 
 Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task. Empty time fields start at the current local minute. Automatic capture defaults refresh while the form is visible and at submission. A time you type or choose deliberately is preserved, as is a selected calendar slot. Converting an all-day task to a timed task also uses the current time.
 
-Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. 
+Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. In the current week, a line marks the current time. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. 
 
 To cover several days, set **Until** when creating a task or in task details. The task appears on every day in the range, and any start and end times apply to each of those days. Its reminder is for the first day, and the Done or reschedule follow-up comes after the last day. Dragging any day of a range moves the whole range. Clear **Until** to return to one day.
 

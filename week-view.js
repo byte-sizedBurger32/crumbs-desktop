@@ -1,5 +1,5 @@
 import {weekDays,parseDay} from './calendar.js';
-import {layoutTimedTasks,timeLabel,timeRange,clock,onDay,rangeClass} from './schedule.js';
+import {layoutTimedTasks,timeLabel,timeRange,clock,minutes,onDay,rangeClass} from './schedule.js';
 import {colorAttribute} from './task-color.js';
 const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export function weekHTML(date,tasks,today) {
@@ -19,4 +19,17 @@ export function positionWeekEvents(root) {
     event.style.top = `${Number(start)*64/60}px`; event.style.height = `${Math.max(19,(Number(end)-Number(start))*64/60)}px`;
     event.style.left = `calc(${Number(column)*100/Number(columns)}% + 2px)`; event.style.width = `calc(${100/Number(columns)}% - 4px)`;
   });
+}
+// Marks the current time when the displayed week contains today. Safe to call repeatedly.
+export function updateNowLine(root,today,time) {
+  const column = root.querySelector(`.timeline-day[data-calendar-day="${today}"]`);
+  if (!column) {root.querySelectorAll('.now-week,.now-line,.now-label').forEach(element=>element.remove());return;}
+  const grid = root.querySelector('.time-grid');
+  for (const [host,name] of [[grid,'now-week'],[column,'now-line'],[grid.querySelector('.hour-labels'),'now-label']]) {
+    let element = root.querySelector('.'+name);
+    if (!element) {element = document.createElement('div');element.className = name;}
+    if (element.parentElement!==host) host.append(element);
+    if (name==='now-label') element.textContent = timeLabel(time);else element.setAttribute('aria-hidden','true');
+    element.style.top = `${minutes(time)*64/60}px`;
+  }
 }
