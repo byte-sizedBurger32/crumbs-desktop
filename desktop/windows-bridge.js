@@ -1,0 +1,61 @@
+import {app} from 'electron';
+import {spawn} from 'node:child_process';
+import {EventEmitter} from 'node:events';
+import {existsSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import path from 'node:path';
+
+export function createWindowsBridge({root,onMedia=()=>{}}) {
+  const file=app.isPackaged ? path.join(process.resourcesPath,'Crumbs.WindowsBridge.exe') : path.join(root,'output','native','Crumbs.WindowsBridge.exe');
+  const enabled=process.platform==='win32'&&existsSync(file)&&(!process.env.CRUMBS_TEST_DATA || process.env.CRUMBS_TEST_WINDOWS_BRIDGE==='1');
+  let child,buffer='',sequence=0,stopped=false,polling=false,state={sessions:[]},pollTimer;
+  const requests=new Map(),notifications=new Map();
+  function publish(next){state=next;onMedia(state);}
+  function fail(message){for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error(message));}requests.clear();publish({sessions:[],error:message});}
+  function start(){
+    if(child || stopped || !enabled)return;
+    const worker=spawn(file,[],{windowsHide:true,stdio:['pipe','pipe','pipe']});child=worker;buffer='';
+    worker.stdout.setEncoding('utf8');worker.stdout.on('data',data=>{
+      buffer+=data;if(buffer.length>1024*1024){worker.kill();return;}
+      let end;while((end=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,end).trim();buffer=buffer.slice(end+1);if(!line)continue;
+        let response;try{response=JSON.parse(line);}catch{continue;}
+        if(response.kind){const notification=notifications.get(response.key);if(!notification)continue;
+          if(response.kind==='notificationClick')notification.emit('click');
+          if(response.kind==='notificationClosed'){notification.emit('close');notifications.delete(response.key);}
+          if(response.kind==='notificationFailed'){notification.nativeFailed=true;notification.emit('failed',null,response.error);notifications.delete(response.key);}
+          continue;
+        }
+        const pending=requests.get(response.id);if(!pending)continue;requests.delete(response.id);clearTimeout(pending.timer);
+        response.ok ? pending.resolve(response.result) : pending.reject(Error(response.error || 'Windows could not perform that action.'));
+      }
+    });
+    worker.stderr.on('data',()=>{});
+    worker.on('error',error=>{if(child===worker){child=null;fail(error.message);}});
+    worker.on('exit',()=>{if(child===worker){child=null;fail('Windows media controls are temporarily unavailable.');}});
+  }
+  function request(payload){
+    if(!enabled || stopped)return Promise.reject(Error('Windows integration is unavailable.'));
+    start();if(!child?.stdin.writable)return Promise.reject(Error('Windows integration could not start.'));
+    const id=++sequence;return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{requests.delete(id);reject(Error('Windows did not respond in time.'));child?.kill();},12000);timer.unref?.();
+      requests.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({id,...payload})+'\n',error=>{if(error){clearTimeout(timer);requests.delete(id);reject(error);}});
+    });
+  }
+  async function poll(){if(polling || stopped || !enabled)return;polling=true;try{publish(await request({type:'poll'}));}catch{publish({sessions:[]});}finally{polling=false;}}
+  function createNotification(options){
+    if(!enabled)return null;
+    const notification=new EventEmitter(),key=randomUUID().replaceAll('-','');notifications.set(key,notification);notification.toastXml=options.toastXml;
+    notification.show=()=>request({type:'notify',key,xml:options.toastXml}).then(()=>{if(!notification.nativeFailed)notification.emit('show');}).catch(error=>notification.emit('failed',null,error.message));
+    notification.close=()=>{request({type:'cancel',key}).catch(()=>{}).finally(()=>{notifications.delete(key);notification.emit('close');});};
+    return notification;
+  }
+  async function control(payload){
+    if(!payload || !['play','pause','next','previous','volume'].includes(payload.action) || typeof payload.sessionId!=='string' || payload.sessionId.length>1000)throw Error('Invalid media action.');
+    if(!state.sessions.some(session=>session.id===payload.sessionId))throw Error('That media session is no longer available.');
+    if(payload.action==='volume'&&(!Number.isInteger(payload.value)||payload.value<0||payload.value>100))throw Error('Choose a volume from 0 to 100.');
+    const next=await request({type:'media',action:payload.action,sessionId:payload.sessionId,...(payload.action==='volume'?{value:payload.value}:{})});publish(next);return next;
+  }
+  if(enabled){poll();pollTimer=setInterval(poll,1500);pollTimer.unref?.();}
+  app.on('before-quit',()=>{stopped=true;clearInterval(pollTimer);child?.kill();for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error('Crumbs is closing.'));}requests.clear();});
+  return {snapshot:()=>state,control,createNotification};
+}

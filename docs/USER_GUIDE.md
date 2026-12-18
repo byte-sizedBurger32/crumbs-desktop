@@ -2,7 +2,7 @@
 
 ## Tasks and calendars
 
-Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task.
+Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task. Empty time fields start at the current local minute. Automatic capture defaults refresh while the form is visible and at submission. A time you type or choose deliberately is preserved, as is a selected calendar slot. Converting an all-day task to a timed task also uses the current time.
 
 Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. Tasks currently start and end within the same day.
 
@@ -22,7 +22,7 @@ Choose **Annotate** to draw, highlight, or add text. For text, enter a label and
 
 ## Windows and quick access
 
-The main-window pin toggles Always on top. The calendar widget and sticky notes have their own pins. A pinned calendar widget hides while the main window is visible and returns when it is minimized or hidden. Focused sticky notes take priority over the widget.
+The main-window pin toggles Always on top. The calendar widget and sticky notes have their own pins. The calendar widget hides whenever the main window is visible, whether pinned or not, and returns when it is minimized or hidden. Explicitly opening Calendar widget switches away from the main window. Focused sticky notes take priority over the widget.
 
 The calendar widget opens with Crumbs by default. Its **Opacity** slider fades the entire widget, including text and controls, from 40% to 100%; the initial setting is 90%. **+ Task** opens capture inside the widget.
 
@@ -38,7 +38,19 @@ Clicking a notification opens its task and calendar date. Keep Crumbs running, i
 
 Windows controls whether an accepted notification appears as a banner and plays sound. If it appears only in Notification Center, inspect **Windows Settings > System > Notifications > Crumbs** for notification banners and sound, and check Do not disturb and its automatic rules. If other apps alert normally, Crumbs can still have different per-app settings. Crumbs does not silently change those Windows preferences.
 
-Version 1.1.1 explicitly requests the default Windows sound and longer display time. This is a request to Windows, not a guarantee that a banner or sound was presented. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
+Version 1.2 uses native short-duration Windows banners with a one-shot reminder sound, explicitly allowing a popup. This is a request to Windows, not a guarantee that a banner or sound was presented. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
+
+Windows banners dismiss automatically using the Windows display-duration preference. Open the notification bell to revisit a sent reminder; clicking it opens and focuses the task even if you are searching or viewing notes. Task-created/deleted messages disappear after eight seconds, with Undo available until then; other status messages disappear after five seconds.
+
+The bell opens the latest 50 sent task reminders for tasks still in the workspace. A dot indicates unseen reminders; opening the inbox marks the listed reminders read. Click a row to open its task. The widget bell opens this same inbox in the main window. The bell does not list every newly created task or other apps' notifications.
+
+## Media controls
+
+When a supported browser or music player exposes a playing or paused Windows media session, controls appear at the bottom of the main sidebar and above the widget footer. They disappear when there is no eligible session. Play/pause controls that session; previous and next are enabled only when the source supports them. If several sources are available, choose one from the source selector.
+
+Volume targets the selected browser/player's audio sessions on the default output device. It does not change master volume or other executable names. The volume slider is hidden if no matching audio session is available. Browser volume affects that browser's audio, including other tabs.
+
+Known browsers and music players are included; game and unknown application executables are not. Windows does not identify a browser tab as a game, so game audio inside a supported browser cannot be separated from the rest of that browser's audio. Apps that do not publish Windows media controls cannot provide play/next/previous through Crumbs.
 
 ## Shortcuts
 

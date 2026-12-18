@@ -7,7 +7,7 @@ import {attachScreenshots} from '../attachments.js';
 
 export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
-  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
   let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
@@ -31,7 +31,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('desktop:settings',settings());}
   function showMain(command) {
     const widget = locate('widget');
-    if (preferences.widgetPinned && widget) {widgetSuppressed = true;widget.window.hide();}
+    if (widget) {widgetSuppressed = true;widget.window.hide();}
     const main = getMain(); if (!main) return; if (main.isMinimized()) main.restore();main.show();main.focus();
     if (command) {const send=()=>{if(!main.isDestroyed())main.webContents.send('desktop:command',command);};if(main.webContents.isLoadingMainFrame())main.webContents.once('did-finish-load',send);else send();}
   }
@@ -49,7 +49,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   function syncWidget() {
     const widget = locate('widget');if (!widget || widget.window.isDestroyed() || quitting) return;
     const main = getMain(), mainOpen = main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
-    if (preferences.widgetPinned && mainOpen) {widgetSuppressed = true;widget.window.hide();return;}
+    if (mainOpen) {widgetSuppressed = true;widget.window.hide();return;}
     if (widgetSuppressed) {widgetSuppressed = false;widget.window.showInactive();}
     const focused = BrowserWindow.getFocusedWindow(), focusedMeta = focused && info(focused.webContents);
     const level = preferences.widgetPinned && !['sticky','quick'].includes(focusedMeta?.kind);
@@ -70,7 +70,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   function open(kind,noteId = '',explicit = false) {
     if (!['widget','quick','sticky'].includes(kind)) throw Error('Unknown window.');
     if (kind === 'sticky' && !store.read().data?.notes.some(note=>note.id === noteId)) throw Error('Note not found.');
-    if (kind === 'widget' && explicit && preferences.widgetPinned) getMain()?.hide();
+    if (kind === 'widget' && explicit) getMain()?.hide();
     const previous = locate(kind,noteId);
     if (previous && !previous.window.isDestroyed()) {if (kind === 'sticky') raiseSticky(previous.window);previous.window.show();previous.window.focus();if (kind === 'widget') syncWidget();return previous.window;}
     const key = kind === 'sticky' ? `sticky:${noteId}` : kind;
@@ -86,7 +86,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
     win.once('ready-to-show',()=>{
       if (testMode) return;
       if (kind === 'sticky') raiseSticky(win);
-      if (kind === 'widget' && preferences.widgetPinned && getMain()?.isVisible() && !getMain().isMinimized()) {widgetSuppressed = true;return;}
+      if (kind === 'widget' && getMain()?.isVisible() && !getMain().isMinimized()) {widgetSuppressed = true;return;}
       win.show();if (kind === 'widget') syncWidget();
     });
     win.on('focus',()=>{if (kind === 'sticky') raiseSticky(win);syncWidget();});
@@ -127,6 +127,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
     if (typeof patch.notificationsEnabled === 'boolean') preferences.notificationsEnabled = patch.notificationsEnabled;
+    if (Number.isFinite(patch.notificationsSeenAt)) preferences.notificationsSeenAt=Math.max(0,Math.min(Date.now(),patch.notificationsSeenAt));
     if (Number.isFinite(patch.widgetOpacity)) {
       preferences.widgetOpacity = Math.max(.4,Math.min(1,patch.widgetOpacity));
       const widget = locate('widget');if (widget) widget.window.setOpacity(preferences.widgetOpacity);
@@ -148,6 +149,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
       else if (action === 'new-sticky') newSticky();
       else if (action === 'float-note') open('sticky',payload.noteId);
       else if (action === 'show-main') showMain(payload);
+      else if (action === 'notification-inbox') showMain({showNotifications:true});
       else if (action === 'hide') meta?.window.hide();
       else if (action === 'close') meta?.window.close();
       else if (action === 'quit') app.quit();

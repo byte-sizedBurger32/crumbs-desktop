@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('crumbsDesktop', {
+  mediaState: () => ipcRenderer.sendSync('media:state'),
+  controlMedia: payload => ipcRenderer.invoke('media:control',payload),
+  onMediaChanged: callback => ipcRenderer.on('media:changed',(_event,state)=>callback(state)),
   loadWorkspace: () => ipcRenderer.sendSync('workspace:load'),
   saveWorkspace: (data,base) => ipcRenderer.sendSync('workspace:save', data,base),
   exportFile: (format, contents) => ipcRenderer.invoke('workspace:export', format, contents),

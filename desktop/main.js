@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {validateData} from '../model.js';
 import {createStore} from './store.js';
 import {createCompanions} from './companions.js';
+import {createWindowsBridge} from './windows-bridge.js';
 import {MAX_TRANSFER_BYTES} from '../attachments.js';
 import {createReminders,registerNotificationShortcut,APP_ID,TOAST_CLSID} from './reminders.js';
 
@@ -13,12 +14,12 @@ app.setName('Crumbs');app.setAppUserModelId(APP_ID);
 if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-let window,desktop,reminders;
+let window,desktop,reminders,windows;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>desktop?.showMain());
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
@@ -29,6 +30,8 @@ else {
     const trusted = sender=>desktop.trusted(sender);
     ipcMain.on('app:theme',(event,theme)=>{if (trusted(event.sender)) desktop.setTheme(theme);});
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
+    ipcMain.on('media:state',event=>{event.returnValue=trusted(event.sender) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
+    ipcMain.handle('media:control',async(event,payload)=>{if(!trusted(event.sender))return {error:'Unrecognized window.'};try{return await windows.control(payload);}catch(error){return {error:error.message};}});
     ipcMain.on('workspace:load',event=>{event.returnValue = trusted(event.sender) ? store.read() : {error:'Unrecognized app window.'};});
     ipcMain.on('workspace:save',(event,data,base)=>{
       if (event.sender !== window?.webContents || !trusted(event.sender)) {event.returnValue = {error:'Unrecognized app window.'};return;}
@@ -70,7 +73,8 @@ else {
     }
     Menu.setApplicationMenu(null);createWindow();desktop.start();
     const registrationError=registerNotificationShortcut();
-    reminders=createReminders({store,getSettings:desktop.settings,root,registrationError,openTask:taskId=>desktop.showMain(taskId ? {taskId,fromNotification:true} : undefined),onStatus:()=>desktop.broadcastSettings()});
+    windows=createWindowsBridge({root,onMedia:state=>{for(const win of BrowserWindow.getAllWindows())if(!win.isDestroyed())win.webContents.send('media:changed',state);}});
+    reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:taskId=>desktop.showMain(taskId ? {taskId,fromNotification:true} : undefined),onStatus:()=>desktop.broadcastSettings()});
     desktop.broadcastSettings();
     app.on('activate',()=>desktop.showMain());
   });

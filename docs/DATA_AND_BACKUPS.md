@@ -5,7 +5,7 @@ Crumbs stores desktop data in `%APPDATA%/Crumbs/`. **... > Show data folder** op
 | File | Purpose | Included in workspace JSON export? |
 | --- | --- | --- |
 | `workspace.json` | Tasks, notes, links, screenshot originals, annotations, and image placement | Yes |
-| `desktop.json` | Shortcut, theme, pins, widget opacity/startup, sticky/window positions, and global reminder preference | No |
+| `desktop.json` | Shortcut, theme, pins, widget opacity/startup, sticky/window positions, and global reminder preference, and notification inbox read time | No |
 | `reminders.json` | Accepted reminder deliveries used to prevent duplicates | No |
 
 Electron also maintains profile files for local UI state. Automated tests use temporary profiles instead of these files. The browser development harness uses browser local storage and is separate from the desktop profile.
@@ -20,7 +20,7 @@ Autosave uses a temporary file followed by replacement of the workspace file. If
 
 ## Formats and limits
 
-Workspace schema version is `1` through app version 1.1.1. The application version and schema version are different: a new app release does not necessarily change the file format. Reminder choices are optional fields, so older workspaces remain readable.
+Workspace schema version is `1` through app version 1.2.0. The application version and schema version are different: a new app release does not necessarily change the file format. Reminder choices are optional fields, so older workspaces remain readable.
 
 Screenshots are inline base64 data in the workspace. PNG, JPEG, and WebP are accepted, up to 8 MB per image. Annotation previews must also satisfy image validation. The compact workspace limit is 64 MB; JSON transport allows up to 128 MB for formatting overhead. Original screenshots are retained separately from annotation marks and previews.
 
@@ -31,3 +31,5 @@ Markdown export is a readable copy, not a restore format. It embeds images as da
 Delivery history is local state, not part of a workspace backup. It retains up to 5,000 accepted deliveries from the last 30 days. Moving a workspace to a new profile does not transfer notification history.
 
 Data is not encrypted by Crumbs. The app uses no account, remote storage service, or telemetry. Export files contain note text and images; do not attach a personal workspace to a public issue report.
+
+Media session titles, playback state, and volume are read locally into memory for the controls. Crumbs does not save a listening history. The Windows helper has no independent startup service and exits with the app.

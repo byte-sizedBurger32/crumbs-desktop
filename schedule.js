@@ -1,7 +1,17 @@
 export const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const minutes = value => Number(value.slice(0,2))*60+Number(value.slice(3));
 export const clock = value => `${String(Math.floor(value/60)).padStart(2,'0')}:${String(value%60).padStart(2,'0')}`;
+export const currentTime = (now = new Date()) => clock(now.getHours()*60+now.getMinutes());
+export function refreshClockDefaults(scope) {
+  scope.querySelectorAll('input[data-clock-default=true]').forEach(input=>{
+    const now=currentTime();if(input.value===now)return;
+    input.value=now;input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
 export const defaultEnd = start => clock(Math.min(1439,minutes(start)+60));
+export function updateDefaultEnd(start,end) {
+  if(start.value && (!end.value || end.dataset.autoEnd==='true' || end.value<=start.value)){end.value=defaultEnd(start.value);end.dataset.autoEnd='true';}
+}
 export function validSchedule(task) {
   if ((task.startTime !== undefined && typeof task.startTime !== 'string') || (task.endTime !== undefined && typeof task.endTime !== 'string')) return false;
   if (!task.startTime && !task.endTime) return true;

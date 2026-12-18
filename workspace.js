@@ -1,3 +1,5 @@
+import {installNotificationInbox} from './notification-inbox.js';
+import {installMediaControls} from './media-controls.js';
 import {reminderOptions,reminderValue} from './reminders.js';
 import {installTimePicker} from './time-picker.js';
 import {installNoteDocument} from './note-document.js';
@@ -6,7 +8,7 @@ import {emptyData, today, validateData, matching, markdownExport} from './model.
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
 import {renderNote} from './notes.js';
-import {defaultEnd,validSchedule,timeRange,movedSchedule} from './schedule.js';
+import {defaultEnd,validSchedule,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd} from './schedule.js';
 import {weekHTML,positionWeekEvents} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
@@ -46,7 +48,13 @@ function save() {
 }
 function showSaveState() { $('#save-state').textContent = storageError; $('#storage-status').textContent = storageError ? 'Save needs attention' : 'On this device'; }
 function checkpoint() { undoStack.push(structuredClone(data)); if (undoStack.length > 40) undoStack.shift(); }
-function notify(message, undo = false) { $('#notice span').textContent = message; $('#undo').hidden = !undo; $('#notice').hidden = false; }
+let noticeTimer;
+function dismissNotice() { clearTimeout(noticeTimer); $('#notice').hidden = true; }
+function notify(message, undo = false) {
+  clearTimeout(noticeTimer);
+  $('#notice span').textContent = message; $('#undo').hidden = !undo; $('#notice').hidden = false;
+  noticeTimer = setTimeout(dismissNotice,undo ? 8000 : 5000);
+}
 function commit(message) { save(); render(); if (message) notify(message,true); }
 function taskById(id) { return data.tasks.find(task => task.id === id); }
 function noteById(id) { return data.notes.find(note => note.id === id); }
@@ -59,6 +67,12 @@ function taskGroup(title,tasks,empty = '') {
   return `<section class="agenda-group"><h3>${escape(title)}<span>${tasks.length}</span></h3>${tasks.map(taskRow).join('') || `<p class="quiet">${escape(empty)}</p>`}</section>`;
 }
 function openTask(id) { if (!taskById(id)) return; state.taskId = id; renderRight(); }
+function openNotificationTask(id) {
+  const task = taskById(id); if (!task) return;
+  state.view = 'calendar'; state.date = task.due || today(); state.query = ''; state.tag = '';
+  $('#search').value = ''; $('#capture').hidden = true; hideSelection(); closeSettings();
+  render(); openTask(id); $('#edit-task-title').focus();
+}
 function openNote(id) {
   if (!noteById(id)) return;
   state.view = 'notes'; state.noteId = id; state.taskId = null; state.query = ''; state.tag = ''; $('#search').value = ''; hideSelection(); render();
@@ -166,7 +180,7 @@ function createTask(title,due = '',noteId = null,source = null,schedule = {},scr
 }
 function showCapture(day = state.view === 'calendar' ? state.date : '',time = '') {
   if (state.view === 'notes' || state.view === 'completed' || state.query) navigate('calendar');
-  $('#task-date').value = day; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
+  delete $('#task-start').dataset.clockDefault;delete $('#task-end').dataset.clockDefault;$('#task-end').dataset.autoEnd='true';$('#task-date').value = day; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
 }
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null; }
 function inspectSelection(event) {
@@ -240,7 +254,7 @@ document.addEventListener('change',event=>{
   if (input.id === 'task-all-day') {
     checkpoint(); const task = taskById(state.taskId);
     if (input.checked) {task.startTime = ''; task.endTime = '';}
-    else {task.due ||= state.date; task.startTime = '09:00'; task.endTime = '10:00';}
+    else {const start=currentTime();if(defaultEnd(start)<=start){input.checked=true;notify('Choose a later date or keep this task all day at the end of the day.');return;}task.due ||= state.date; task.startTime = start; task.endTime = defaultEnd(start);}
     commit(); renderTaskEditor();
   }
   if (input.dataset.complete) { const task = taskById(input.dataset.complete); checkpoint(); task.completed = input.checked; commit(task.completed ? 'Task completed' : 'Task reopened'); renderTaskEditorIfOpen(); }
@@ -326,13 +340,14 @@ $('#calendar').addEventListener('drop',event=>{
 });
 $('#capture').onsubmit = event=>{
   event.preventDefault(); const title = $('#task-title').value.trim(); if (!title) return;
+  refreshClockDefaults($('#capture'));
   const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
   $('#task-end').setCustomValidity('');
   if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
   try {createTask(title,due,null,null,{startTime,endTime,reminderMinutes:reminderValue($('#task-reminder').value)},captureScreenshots.value());} catch(error) {notify(error.message);return;}
   captureScreenshots.clear();$('#task-title').value = '';$('#capture').hidden = true;
 };
-$('#task-start').oninput = ()=>{if ($('#task-start').value && (!$('#task-end').value || $('#task-end').value <= $('#task-start').value)) $('#task-end').value = defaultEnd($('#task-start').value);$('#task-end').setCustomValidity('');};
+$('#task-start').oninput = ()=>{if($('#task-start').value)$('#task-date').value ||= today();updateDefaultEnd($('#task-start'),$('#task-end'));$('#task-end').setCustomValidity('');};
 $('#task-end').oninput = ()=>$('#task-end').setCustomValidity('');
 $('#capture-close').onclick = ()=>{$('#capture').hidden = true;};
 $('#new-task').onclick = ()=>showCapture(); $('#new-note').onclick = ()=>newNote();
@@ -366,7 +381,7 @@ if (desktop) {
   $('#widget-autostart').onchange = async event=>{const result = await desktop.configure({widgetAutoOpen:event.target.checked});if (result.error) notify(result.error);};
   $('#notifications-enabled').onchange=async event=>{const result=await desktop.configure({notificationsEnabled:event.target.checked});if(result.error)notify(result.error);};
   desktop.onSettingsChanged(applySettings);
-  desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {const task=taskById(command.taskId);if(!task)return;if(command.fromNotification){state.view='calendar';state.date=task.due || today();state.query='';state.tag='';$('#search').value='';render();}openTask(command.taskId);}});
+  desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {if(command.fromNotification)openNotificationTask(command.taskId);else openTask(command.taskId);}});
   desktop.onWorkspaceChanged(next=>{
     if (syncConflict || storageError) return;
     const before = data,active = document.activeElement,field = active.dataset?.noteField || active.dataset?.taskField;
@@ -385,8 +400,8 @@ if (desktop) {
     } catch(error) {notify(error.message);}
   });
 }
-$('#dismiss').onclick = ()=>{$('#notice').hidden = true;};
-function undo() { if (!undoStack.length) return; data = undoStack.pop(); $('#note-document').dataset.noteId = ''; $('#editor').dataset.taskId = ''; hideSelection(); save(); render(); $('#notice').hidden = true; }
+$('#dismiss').onclick = dismissNotice;
+function undo() { if (!undoStack.length) return; data = undoStack.pop(); $('#note-document').dataset.noteId = ''; $('#editor').dataset.taskId = ''; hideSelection(); save(); render(); dismissNotice(); }
 $('#undo').onclick = undo;
 document.addEventListener('keydown',event=>{
   if (document.querySelector('dialog[open]')) return;
@@ -460,3 +475,7 @@ installNoteDocument({
   }
 });
 document.addEventListener('focusin',event=>{if(event.target.matches('.document-text'))checkpoint();});
+
+installMediaControls({host:$('#main-media'),desktop,onError:message=>notify(message)});
+
+installNotificationInbox({desktop,button:$('#notification-bell'),panel:$('#notification-panel'),onOpenTask:openNotificationTask,onError:message=>notify(message)});

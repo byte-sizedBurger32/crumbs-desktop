@@ -9,13 +9,14 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="workspace.css">
   <link rel="stylesheet" href="screenshots.css">
-<link rel="stylesheet" href="time-picker.css"><link rel="stylesheet" href="note-document.css"></head>
+<link rel="stylesheet" href="time-picker.css"><link rel="stylesheet" href="note-document.css"><link rel="stylesheet" href="media-controls.css"><link rel="stylesheet" href="notification-inbox.css"></head>
 <body>
   <header class="titlebar">
     <button id="sidebar-toggle" class="icon-button" aria-label="Toggle sidebar" title="Toggle sidebar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8 4v12"/></svg></button>
     <span class="wordmark">Crumbs<span>.</span></span><span class="title-divider"></span><span id="location">Calendar</span>
     <label class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><span class="sr-only">Search tasks and notes</span><input id="search" type="search" placeholder="Search anything" autocomplete="off"><kbd>Ctrl F</kbd></label>
     <button id="new-note" class="icon-button" aria-label="New note" title="New note (Ctrl+Shift+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-5M9 11l1-4 5-5 3 3-5 5-4 1Z"/></svg></button>
+    <button id="notification-bell" class="icon-button notification-bell" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8a5 5 0 0 1 10 0v4l2 2H3l2-2V8Zm3 9h4"/></svg></button>
     <button id="main-pin" class="icon-button" aria-label="Always on top" aria-pressed="false" title="Always on top" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 0-1 5 3 3H4l3-3V3Zm3 8v6"/></svg></button>
     <button id="settings-toggle" class="icon-button" aria-label="Workspace options" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></svg></button>
   </header>
@@ -29,6 +30,7 @@
     </nav>
     <div id="mini-calendar" class="mini-calendar"></div>
     <section class="tags-section"><h2>Tags</h2><div id="tags"></div></section>
+    <section id="main-media" class="media-controls" aria-label="Media controls" hidden></section>
     <div class="sidebar-footer"><span class="local-dot" aria-hidden="true"></span><span id="storage-status">On this device</span><span id="item-count"></span></div>
   </aside>
   <main id="main">
@@ -41,6 +43,7 @@
   </main>
   <aside id="right-pane" aria-label="Task summary"><div id="summary"></div><div id="editor" hidden></div></aside>
   <div id="selection-menu" class="selection-menu" hidden><span id="selection-excerpt"></span><button id="selection-to-task">Create task from selection <span aria-hidden="true">↗</span></button></div>
+  <section id="notification-panel" class="notification-inbox" aria-label="Notifications" hidden></section>
   <div id="settings" class="settings" hidden><button id="theme">Switch theme</button><button id="open-widget">Calendar widget</button><button id="new-sticky">New sticky note</button><button id="open-quick">Quick task</button><details id="quick-access-settings"><summary>Quick access settings</summary><label>Shortcut<input id="shortcut" aria-label="Global shortcut" value="Alt+Space"></label><button id="save-shortcut">Set shortcut</button><p id="shortcut-status" role="status"></p><label><input id="widget-autostart" type="checkbox" checked> Open widget with Crumbs</label><p class="quiet">Closing the main window keeps Crumbs in the system tray. Use Quit Crumbs to exit.</p></details><div id="notification-settings"><label><input id="notifications-enabled" type="checkbox" checked> Task reminders</label><p id="notification-status" role="status" hidden></p></div><hr><button id="export">Export workspace…</button><button id="markdown-export">Export Markdown…</button><button id="restore">Restore workspace…</button><button id="data-folder">Show data folder</button><button id="quit-app">Quit Crumbs</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div>
   <div id="notice" class="notice" role="status" hidden><span></span><button id="undo">Undo</button><button id="dismiss" aria-label="Dismiss notification">×</button></div>
   <dialog id="restore-dialog"><form method="dialog"><h2>Replace your workspace?</h2><p>This replaces your current tasks and notes. Export a copy first if you want to keep them.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="restore" class="primary">Replace and restore</button></div></form></dialog>
