@@ -1,0 +1,24 @@
+export const emptyData = () => ({ version: 1, tasks: [], notes: [] });
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+export function validateData(value) {
+  if (!value || value.version !== 1 || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export (version 1).');
+  const ids = new Set();
+  for (const item of [...value.tasks, ...value.notes]) {
+    if (!item || typeof item.id !== 'string' || ids.has(item.id) || typeof item.title !== 'string' || !Array.isArray(item.tags) || item.tags.some(t => typeof t !== 'string')) throw Error('This export contains invalid or duplicate items.');
+    ids.add(item.id);
+  }
+  for (const task of value.tasks) {
+    if (typeof task.completed !== 'boolean' || !['none','low','medium','high'].includes(task.priority) || typeof task.due !== 'string' || (task.due && (!/^\d{4}-\d{2}-\d{2}$/.test(task.due) || Number.isNaN(Date.parse(task.due)) || new Date(task.due).toISOString().slice(0,10) !== task.due)) || !Array.isArray(task.noteIds) || task.noteIds.some(id => !value.notes.some(n => n.id === id))) throw Error('This export contains an invalid task or note link.');
+  }
+  if (value.notes.some(n => typeof n.body !== 'string')) throw Error('This export contains an invalid note.');
+  return { version: 1, tasks: value.tasks, notes: value.notes };
+}
+export function matching(data, query = '', tag = '') {
+  const q = query.trim().toLocaleLowerCase();
+  const matches = x => (!tag || x.tags.includes(tag)) && (!q || `${x.title} ${x.body || ''} ${x.tags.join(' ')}`.toLocaleLowerCase().includes(q));
+  return { tasks: data.tasks.filter(matches), notes: data.notes.filter(matches) };
+}
+export function markdownExport(data) {
+  const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}`);
+  return `# Crumbs\n\n## Tasks\n\n${taskLines.join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}`).join('\n\n')}\n`;
+}
