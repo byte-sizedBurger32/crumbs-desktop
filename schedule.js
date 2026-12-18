@@ -1,3 +1,14 @@
+import {addDays,daysBetween} from './calendar.js';
+// A task's due date is its last day. startDate is set only when the task covers more than one day.
+export const firstDay = task=>task.startDate || task.due;
+export const isRange = task=>!!task.startDate && task.startDate!==task.due;
+export const onDay = (task,day)=>!!task.due && day>=firstDay(task) && day<=task.due;
+export function taskDates(first='',last='') {
+  if(first && last && last<first)throw Error('Choose an end date on or after the first date.');
+  return first && last>first ? {startDate:first,due:last} : {startDate:'',due:first || last};
+}
+export function movedDates(task,first) {return first && isRange(task) ? {startDate:first,due:addDays(first,daysBetween(task.startDate,task.due))} : {startDate:'',due:first};}
+export const rangeClass = (task,day)=>isRange(task) ? `${day>task.startDate ? 'continues-before' : ''} ${day<task.due ? 'continues-after' : ''}` : '';
 export const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const minutes = value => Number(value.slice(0,2))*60+Number(value.slice(3));
 export const clock = value => `${String(Math.floor(value/60)).padStart(2,'0')}:${String(value%60).padStart(2,'0')}`;

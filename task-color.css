@@ -1,0 +1,16 @@
+[data-color=red]{--item:#c2453c}[data-color=orange]{--item:#cf7426}[data-color=yellow]{--item:#b8920f}[data-color=green]{--item:#4b8a4f}[data-color=blue]{--item:#3f78b5}[data-color=purple]{--item:#8459ab}
+[data-theme=dark] [data-color=red]{--item:#ec7b70}[data-theme=dark] [data-color=orange]{--item:#ee9c56}[data-theme=dark] [data-color=yellow]{--item:#e2c14f}[data-theme=dark] [data-color=green]{--item:#82bd84}[data-theme=dark] [data-color=blue]{--item:#7fb0e3}[data-theme=dark] [data-color=purple]{--item:#bd98de}
+.color-picker{border:0;padding:0;margin:0;min-width:0;display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)}
+.color-picker legend{float:left;padding:0}.color-picker>div{display:flex;flex-wrap:wrap;gap:3px}
+.color-picker label{position:relative;display:block;width:24px;height:24px}
+.color-picker input[type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0}
+.color-picker span{display:block;width:16px;height:16px;margin:4px;border-radius:50%;background:var(--item);pointer-events:none}
+.color-picker span[data-color=none]{background:linear-gradient(135deg,transparent 46%,var(--muted) 46%,var(--muted) 54%,transparent 54%);box-shadow:inset 0 0 0 1px var(--muted)}
+.color-picker input:checked+span{outline:2px solid var(--ink);outline-offset:2px}
+.color-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.task-properties .color-picker{display:grid;grid-template-columns:55px minmax(0,1fr);font-size:11px}.task-properties .color-picker label{display:block}
+.capture .color-picker{padding:0 5px}
+.calendar-task[data-color]:not(.is-complete){color:var(--ink);background:color-mix(in srgb,var(--item) 22%,var(--surface));box-shadow:inset 3px 0 var(--item);padding-left:8px}
+.calendar-task[data-color] .event-dot{display:none}.time-event.calendar-task[data-color]{border-left-color:var(--item)}
+.task-row[data-color],.widget-task[data-color]{box-shadow:inset 3px 0 var(--item);padding-left:10px}
+.calendar-task.continues-before{border-top-left-radius:0;border-bottom-left-radius:0}.calendar-task.continues-after{border-top-right-radius:0;border-bottom-right-radius:0}

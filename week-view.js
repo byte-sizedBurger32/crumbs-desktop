@@ -1,12 +1,13 @@
 import {weekDays,parseDay} from './calendar.js';
-import {layoutTimedTasks,timeLabel,timeRange,clock} from './schedule.js';
+import {layoutTimedTasks,timeLabel,timeRange,clock,onDay,rangeClass} from './schedule.js';
+import {colorAttribute} from './task-color.js';
 const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export function weekHTML(date,tasks,today) {
   const days = weekDays(date);
   const headers = days.map(day=>`<div class="week-date ${day === today ? 'today' : ''}"><span>${parseDay(day).toLocaleDateString(undefined,{weekday:'short'})}</span><button data-day="${day}" aria-label="Select ${escape(day)}">${parseDay(day).getDate()}</button></div>`).join('');
-  const allDay = days.map(day=>`<div class="all-day-cell" data-calendar-day="${day}" data-all-day="true">${tasks.filter(task=>task.due === day && !task.startTime).map(task=>`<button class="calendar-task ${task.completed ? 'is-complete' : ''}" draggable="true" data-task="${escape(task.id)}">${escape(task.title)}</button>`).join('')}</div>`).join('');
+  const allDay = days.map(day=>`<div class="all-day-cell" data-calendar-day="${day}" data-all-day="true">${tasks.filter(task=>onDay(task,day) && !task.startTime).map(task=>`<button class="calendar-task ${rangeClass(task,day)} ${task.completed ? 'is-complete' : ''}"${colorAttribute(task)} draggable="true" data-task="${escape(task.id)}">${escape(task.title)}</button>`).join('')}</div>`).join('');
   const columns = days.map(day=>{
-    const events = layoutTimedTasks(tasks.filter(task=>task.due === day)).map(item=>`<button class="calendar-task time-event ${item.task.scheduleId ? 'routine-event' : ''} ${item.task.completed ? 'is-complete' : ''}" draggable="${!item.task.scheduleId}" ${item.task.scheduleId ? `data-schedule="${escape(item.task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(item.task.id)}"`} data-start="${item.start}" data-end="${item.end}" data-column="${item.column}" data-columns="${item.columns}" title="${escape(item.task.title)} · ${escape(timeRange(item.task))}"><strong>${escape(item.task.title)}</strong><span>${escape(timeRange(item.task))}</span></button>`).join('');
+    const events = layoutTimedTasks(tasks.filter(task=>onDay(task,day))).map(item=>`<button class="calendar-task time-event ${rangeClass(item.task,day)} ${item.task.scheduleId ? 'routine-event' : ''} ${item.task.completed ? 'is-complete' : ''}"${colorAttribute(item.task)} draggable="${!item.task.scheduleId}" ${item.task.scheduleId ? `data-schedule="${escape(item.task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(item.task.id)}"`} data-start="${item.start}" data-end="${item.end}" data-column="${item.column}" data-columns="${item.columns}" title="${escape(item.task.title)} · ${escape(timeRange(item.task))}"><strong>${escape(item.task.title)}</strong><span>${escape(timeRange(item.task))}</span></button>`).join('');
     const slots = Array.from({length:48},(_,index)=>`<button class="time-slot" data-add-day="${day}" data-add-time="${clock(index*30)}" aria-label="Add task on ${day} at ${escape(timeLabel(clock(index*30)))}"></button>`).join('');
     return `<div class="timeline-day calendar-day" data-calendar-day="${day}">${slots}${events}</div>`;
   }).join('');

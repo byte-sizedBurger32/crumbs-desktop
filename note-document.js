@@ -10,7 +10,7 @@ function caretAtPoint(input,x,y) {
   while(low<high) {const mid=Math.floor((low+high)/2);range.setStart(node,mid);range.setEnd(node,mid+1);const rect=range.getBoundingClientRect();if(rect.bottom<y || (rect.top<=y && rect.left<x)) low=mid+1;else high=mid;}
   mirror.remove();return low;
 }
-export function installNoteDocument({getNote,updateBody,annotate,onSelection,onError}) {
+export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onError}) {
   const modes=new Map();let activeNote='',lastStamp='',resize;
   function grow(input) {input.style.height='auto';input.style.height=`${Math.max(48,input.scrollHeight)}px`;}
   function refresh(force=false) {
@@ -41,7 +41,7 @@ export function installNoteDocument({getNote,updateBody,annotate,onSelection,onE
     host.querySelectorAll('.document-text').forEach(grow);
     host.querySelectorAll('.document-image').forEach(figure=>figure.querySelector('.inline-image-frame').style.width=figure.dataset.width+'px');
   }
-  function apply(body) {updateBody(body);lastStamp='';refresh(true);}
+  function apply(body,options) {updateBody(body,options);lastStamp='';refresh(true);}
   document.addEventListener('click',event=>{
     const button=event.target.closest('button');if (!button) return;const note=getNote();
     if (button.id==='toggle-document') {const enabled=button.getAttribute('aria-pressed')!=='true';modes.set(note.id,enabled);if(!enabled){document.querySelector('#note-body').hidden=false;document.querySelector('#note-preview').hidden=true;}refresh(true);}
@@ -64,12 +64,14 @@ export function installNoteDocument({getNote,updateBody,annotate,onSelection,onE
   document.addEventListener('drop',event=>{
     if(!event.target.closest('#note-canvas,#note-body,#note-preview') || !event.dataTransfer.types.includes(dragType))return;event.preventDefault();
     try {
-      const dragged=JSON.parse(event.dataTransfer.getData(dragType)),note=getNote(),image=note.attachments?.find(image=>image.id===dragged.imageId);if(dragged.noteId!==note.id||!image)return;
+      const dragged=JSON.parse(event.dataTransfer.getData(dragType)),note=getNote();if(dragged.noteId!==note.id)return;
+      // A screenshot from a linked task is copied into the note; that copy already recorded an undo step.
+      const own=note.attachments?.find(image=>image.id===dragged.imageId),image=own || adoptImage?.(dragged.imageId);if(!image)return;
       const text=event.target.closest('textarea'),figure=event.target.closest('figure');let at=text ? (Number(text.dataset.start)||0)+caretAtPoint(text,event.clientX,event.clientY) : figure ? Number(figure.dataset.start) : note.body.length;
       const previous=noteParts(note.body).find(part=>part.kind==='image'&&part.id===image.id&&(dragged.start===null||part.start===dragged.start));let body=note.body;
       if(previous){if(at>=previous.start&&at<=previous.end)return;body=body.slice(0,previous.start)+body.slice(previous.end);if(at>previous.end)at-=previous.end-previous.start;}
       const token=imagePlacement(image,previous?.width || 480);body=body.slice(0,at)+(at&&body[at-1]!=='\n' ? '\n' : '')+token+(body[at]!=='\n' ? '\n' : '')+body.slice(at);
-      modes.set(note.id,true);apply(body);
+      modes.set(note.id,true);apply(body,{typing:!own});
     }catch(error){onError(error.message);}
   });
   document.addEventListener('pointerdown',event=>{

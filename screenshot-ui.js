@@ -41,6 +41,14 @@ export class ScreenshotDraft {
 export function attachmentGallery(item,label='Screenshots') {
   return item.attachments?.length ? `<section class="attachment-gallery"><h3>${escape(label)}</h3><div>${item.attachments.map(image=>`<div class="saved-image"><button type="button" data-view-image="${escape(image.id)}" title="Open ${escape(image.name)}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}"></button><button type="button" class="remove-saved-image" data-delete-image="${escape(image.id)}" aria-label="Remove screenshot">${removeIcon}</button></div>`).join('')}</div></section>` : '';
 }
+// Screenshots kept on linked tasks stay there; a note shows them until it has its own copy.
+export function linkedTaskImages(data,note) {
+  const used = new Set((note.attachments || []).map(image=>image.copiedFrom));
+  return data.tasks.filter(task=>task.noteIds.includes(note.id)).flatMap(task=>(task.attachments || []).filter(image=>!used.has(image.id)).map(image=>({image,task})));
+}
+export function linkedImageGallery(items) {
+  return items.length ? `<section class="attachment-gallery linked-task-images"><h3>From linked tasks</h3><p class="quiet">Drag a screenshot into the note, or choose Add to note.</p><div>${items.map(({image,task})=>`<div class="linked-image" draggable="true" data-drag-image="${escape(image.id)}"><button type="button" data-view-image="${escape(image.id)}" title="${escape(task.title)}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}" draggable="false"></button><button type="button" class="use-linked-image" data-use-image="${escape(image.id)}">Add to note</button></div>`).join('')}</div></section>` : '';
+}
 export function installImageViewer(getData,{onCreateTask,onAnnotate}={}) {
   const dialog = document.createElement('dialog');dialog.className = 'image-viewer';dialog.innerHTML = '<header><span></span><button type="button" aria-label="Close screenshot">×</button></header><img alt="Screenshot">';document.body.append(dialog);
   dialog.querySelector('button').onclick = ()=>dialog.close();

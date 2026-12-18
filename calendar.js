@@ -1,8 +1,9 @@
 export function dateKey(value) {
-  return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
+  return `${String(value.getFullYear()).padStart(4,'0')}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
 }
 export const parseDay = value => new Date(value+'T12:00:00');
 export function addDays(value, count) { const d = parseDay(value); d.setDate(d.getDate()+count); return dateKey(d); }
+export const daysBetween = (from,to) => Math.round((parseDay(to)-parseDay(from))/86400000);
 export function monthDays(value) {
   const d = parseDay(value); d.setDate(1); d.setDate(d.getDate()-((d.getDay()+6)%7));
   return Array.from({length:42},(_,i) => { const day = new Date(d); day.setDate(day.getDate()+i); return dateKey(day); });

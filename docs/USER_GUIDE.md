@@ -4,7 +4,11 @@
 
 Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task. Empty time fields start at the current local minute. Automatic capture defaults refresh while the form is visible and at submission. A time you type or choose deliberately is preserved, as is a selected calendar slot. Converting an all-day task to a timed task also uses the current time.
 
-Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. Tasks currently start and end within the same day.
+Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. 
+
+To cover several days, set **Until** when creating a task or in task details. The task appears on every day in the range, and any start and end times apply to each of those days. Its reminder is for the first day, and the Done or reschedule follow-up comes after the last day. Dragging any day of a range moves the whole range. Clear **Until** to return to one day.
+
+Choose a **Color** to mark a task in the calendars, lists, and widget. Use **Details** in the task pane for steps or context that does not need its own note; search includes it.
 
 The side summary shows the selected day, overdue tasks, and undated tasks. Search finds task titles, note titles/bodies, and tags. Task lists can be sorted by due date, priority, or title. Session Undo is available for supported changes; it is not a backup.
 
@@ -27,6 +31,8 @@ Preview supports headings, lists, checkboxes, links, and inline code. Checking a
 While writing a standalone note, paste a screenshot with **Ctrl+V**, drop an image file, or choose **Insert screenshot**. It appears in the note without creating a task. Click the image for screenshot actions or choose its inline **Create task** action; the task links back to that note and screenshot. The writing before and after the image is retained.
 
 Paste a screenshot with **Ctrl+V** while creating a task in the main window, widget, or quick capture panel. Choose Task details, A new note, or an existing note as its destination. Routing an image to a note also links the task to that note.
+
+A screenshot kept on a task also appears under **From linked tasks** in each note linked to that task. Drag it into the writing or choose **Add to note** to give the note its own copy. The screenshot on the task stays as it is.
 
 In a note, drag a screenshot from its attachment strip into the writing area. Write before or after it, drag it to move it, and use the lower-right handle to resize it. The handle also supports Left/Right arrows. Remove from page leaves the attachment in the strip; removing the attachment itself is a separate action.
 

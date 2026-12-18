@@ -14,6 +14,7 @@
 .saved-image {position:relative}.attachment-gallery .remove-saved-image {position:absolute;right:3px;top:3px;width:21px;height:21px;border:0;border-radius:50%;padding:0;font-size:17px;background:#342f2add;color:#fff}
 .screenshot-draft>button,.attachment-gallery .remove-saved-image {display:grid;place-items:center;line-height:1}
 .screenshot-draft>button svg,.remove-saved-image svg {display:block;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;pointer-events:none}
+.linked-image {width:112px}.attachment-gallery .use-linked-image {display:block;width:100%;height:auto;border:0;background:transparent;color:var(--accent);font-size:10px;padding:5px 0}.linked-task-images .quiet {margin:0 0 10px}
 .image-viewer {width:max-content;max-width:94vw;max-height:94vh;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#f5f1e9);color:var(--ink);box-shadow:0 15px 60px #0005}
 .image-viewer::backdrop {background:#0008}
 .image-viewer header {display:flex;gap:20px;align-items:center;justify-content:space-between;margin-bottom:9px;font-size:12px}

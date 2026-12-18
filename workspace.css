@@ -137,6 +137,7 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .more-tasks {font-size:10px; padding:3px 5px; border:0; color:var(--muted)}
 .capture {display:flex;flex-wrap:wrap;gap:7px;margin:0 18px 16px;padding:7px;border:1px solid var(--line);border-radius:11px;background:var(--field);flex-shrink:0}
 .capture input:first-child {flex:1; border:0; background:transparent; font-size:12px}
+.capture>#task-title {flex:0 0 100%;font-size:14px}
 .capture input[type=date] {width:132px; font-size:11px; background:transparent}
 .capture button {font-size:12px; white-space:nowrap}
 .primary {background:var(--accent); border-color:var(--accent); color:var(--surface)}
@@ -172,6 +173,7 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .task-properties {display:grid; gap:13px}
 .task-properties label {display:grid; grid-template-columns:55px minmax(0,1fr); gap:8px; align-items:center; font-size:11px; color:var(--muted)}
 .task-properties input,.task-properties select {font-size:11px; color:var(--ink); width:100%; padding:7px}
+.task-details {display:grid;gap:8px;margin-top:22px;font-size:11px;color:var(--muted)}.task-details textarea {width:100%;min-height:84px;resize:vertical;font-size:12px;line-height:1.6;color:var(--ink)}
 .source-section,.task-notes {border-top:1px solid var(--line); padding-top:19px; margin-top:24px}
 .source-link {border:0; padding:0; font-size:12px; color:var(--accent); text-align:left; width:100%; overflow-wrap:anywhere}
 .source-link>span {float:right}
@@ -278,4 +280,4 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 }
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
 .all-day-reminder-field{display:grid;gap:5px;font-size:10px;color:var(--muted)}.capture .all-day-reminder-field input{width:100px;font-size:12px}.all-day-reminder-properties{display:grid;gap:12px;margin-top:14px}.all-day-reminder-properties label{display:grid;gap:6px;font-size:11px}.all-day-reminder-properties .quiet{font-size:11px;line-height:1.6}
-@media(max-width:700px){.capture{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.capture>#task-title,.capture>#task-date,.capture .all-day-reminder-field,.capture .capture-reminder,.capture>.capture-media{grid-column:1/-1;width:100%}.capture .capture-time input,.capture .all-day-reminder-field input{width:100%}.capture>[type=submit]{justify-self:start}.capture>#capture-close{justify-self:end}}
+@media(max-width:700px){.capture{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.capture>#task-title,.capture>#task-date,.capture>.capture-until,.capture>.color-picker,.capture .all-day-reminder-field,.capture .capture-reminder,.capture>.capture-media{grid-column:1/-1;width:100%}.capture .capture-time input,.capture .all-day-reminder-field input{width:100%}.capture>[type=submit]{justify-self:start}.capture>#capture-close{justify-self:end}}

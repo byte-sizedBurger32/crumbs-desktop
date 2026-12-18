@@ -1,4 +1,5 @@
 import {dateKey,addDays} from './calendar.js';
+import {firstDay} from './schedule.js';
 import {scheduleOccurrences} from './schedules.js';
 export const REMINDER_OPTIONS = [0,5,10,15,30,60,120,1440];
 export function reminderCandidates(data,now=Date.now()) {
@@ -13,9 +14,9 @@ export function taskReminder(task) {
   if(allDay&&task.endTime)return null;
   if(task.completed || !task.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '') || task.reminderMinutes===null)return null;
   const before=task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
-  const start=new Date(`${task.due}T${time}:00`).getTime();if(!Number.isFinite(start))return null;
-  const identity=[task.id,task.due,time,before,start];if(allDay)identity.push('all-day');
-  const at=allDay&&before===1440?new Date(`${addDays(task.due,-1)}T${time}:00`).getTime():start-before*60000;
+  const day=firstDay(task),start=new Date(`${day}T${time}:00`).getTime();if(!Number.isFinite(start))return null;
+  const identity=[task.id,day,time,before,start];if(allDay)identity.push('all-day');
+  const at=allDay&&before===1440?new Date(`${addDays(day,-1)}T${time}:00`).getTime():start-before*60000;
   return {key:JSON.stringify(identity),taskId:task.id,start,at,before,...(allDay?{kind:'all-day'}:{})};
 }
 export function taskFollowUp(task) {

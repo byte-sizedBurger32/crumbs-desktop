@@ -11,14 +11,15 @@ import {installTimePicker} from './time-picker.js';
 import {installNoteDocument} from './note-document.js';
 import {installImageMarkup} from './image-markup.js';
 import {emptyData, today, validateData, matching, markdownExport} from './model.js';
-import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
+import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth,daysBetween} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
 import {renderNote} from './notes.js';
-import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd} from './schedule.js';
+import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd,firstDay,isRange,onDay,taskDates,movedDates,rangeClass} from './schedule.js';
+import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-color.js';
 import {weekHTML,positionWeekEvents} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
-import {ScreenshotDraft,attachmentGallery,installImageViewer,imageFiles,pastedImage} from './screenshot-ui.js';
+import {ScreenshotDraft,attachmentGallery,installImageViewer,linkedTaskImages,linkedImageGallery,imageFiles,pastedImage} from './screenshot-ui.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -43,6 +44,7 @@ const captureScreenshots = new ScreenshotDraft({zone:$('#capture'),container:$('
 installImageViewer(()=>data,{onCreateTask:createTaskFromImage,onAnnotate:id=>annotateImage(id)});
 installTagInputs({getTags:()=>availableTags(data)});
 const calendarFilters=installCalendarFilters({host:$('#calendar-filter-options'),getData:()=>data,onChange:()=>{if(state.view==='calendar')renderCalendar();}});
+$('#capture [type=submit]').insertAdjacentHTML('beforebegin',colorPickerHTML('task-color'));
 $('#task-reminder').innerHTML=reminderOptions(0);
 const captureAllDayReminder=installAllDayReminder({form:$('#capture'),start:$('#task-start'),date:$('#task-date'),reminder:$('#task-reminder'),id:'task-all-day-reminder',label:'New all-day task reminder time'});
 try {state.mode = localStorage.getItem('crumbs.calendarMode') === 'week' ? 'week' : 'month';$('#calendar-mode').value = state.mode;} catch {}
@@ -80,9 +82,10 @@ function linkedItems() {return [...data.tasks,...(data.schedules || [])];}
 function openRoutine(id,day) {if(!routineById(id))return;state.scheduleId=id;state.taskId=null;if(day)state.date=day;renderRight();}
 function calendarItems(days) {return filteredItems([...(state.showTasks?data.tasks:[]),...(state.showSchedules?scheduleOccurrences(data.schedules,days):[])],calendarFilters.get());}
 function shortDate(value) { return value ? parseDay(value).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'No date'; }
+function taskDateLabel(task) {return isRange(task) ? `${shortDate(task.startDate)} – ${shortDate(task.due)}` : shortDate(task.due);}
 function fullDate(value) { return parseDay(value).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}); }
 function taskRow(task) {
-  return `<div class="task-row ${task.completed ? 'is-complete' : ''}"><input class="task-check" type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button class="task-open" data-task="${escape(task.id)}"><span>${escape(task.title || 'Untitled task')}</span><small>${escape([task.due ? shortDate(task.due) : '',task.startTime ? timeRange(task) : '',...task.tags,task.noteIds.length ? 'Linked note' : ''].filter(Boolean).join(' · '))}</small></button>${task.priority === 'high' ? '<span class="priority-dot" title="High priority" aria-label="High priority"></span>' : ''}</div>`;
+  return `<div class="task-row ${task.completed ? 'is-complete' : ''}"${colorAttribute(task)}><input class="task-check" type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button class="task-open" data-task="${escape(task.id)}"><span>${escape(task.title || 'Untitled task')}</span><small>${escape([task.due ? taskDateLabel(task) : '',task.startTime ? timeRange(task) : '',...task.tags,task.noteIds.length ? 'Linked note' : ''].filter(Boolean).join(' · '))}</small></button>${task.priority === 'high' ? '<span class="priority-dot" title="High priority" aria-label="High priority"></span>' : ''}</div>`;
 }
 function taskGroup(title,tasks,empty = '') {
   return `<section class="agenda-group"><h3>${escape(title)}<span>${tasks.length}</span></h3>${tasks.map(taskRow).join('') || `<p class="quiet">${escape(empty)}</p>`}</section>`;
@@ -92,7 +95,7 @@ function openNotificationTask(id,details={}) {
   const task = taskById(id) || routineById(id); if (!task) return;
   calendarFilters.clear();
   $('#editor').dataset.taskId='';
-  state.view = 'calendar'; state.date = task.due || today(); state.query = ''; state.tag = '';
+  state.view = 'calendar'; state.date = firstDay(task) || today(); state.query = ''; state.tag = '';
   if(routineById(id)){state.date=details.date || today();state.showSchedules=true;}else state.showTasks=true;
   $('#search').value = ''; $('#capture').hidden = true; hideSelection(); closeSettings();
   render(); if(routineById(id)){openRoutine(id,state.date);$('#schedule-editor [data-edit-schedule]').focus();}else {openTask(id);$('#edit-task-title').focus();}
@@ -150,9 +153,9 @@ function renderCalendar() {
   const days = state.mode === 'month' ? monthDays(state.date) : weekDays(state.date);
   $('#calendar').className = state.mode;
   $('#calendar').innerHTML = `<div class="weekday-row">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>`<span><span class="weekday-full">${day}</span><span class="weekday-short">${day.slice(0,1)}</span></span>`).join('')}</div><div class="calendar-grid">${days.map(day => {
-    const tasks = calendarItems([day]).filter(task => task.due === day).sort((a,b)=>Number(a.completed)-Number(b.completed) || (a.startTime || '').localeCompare(b.startTime || ''));
+    const tasks = calendarItems([day]).filter(task => onDay(task,day)).sort((a,b)=>Number(a.completed)-Number(b.completed) || Number(isRange(b))-Number(isRange(a)) || (isRange(a) ? a.startDate.localeCompare(b.startDate) : 0) || (a.startTime || '').localeCompare(b.startTime || ''));
     const limit = state.mode === 'week' ? tasks.length : 3;
-    return `<div class="calendar-day ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${parseDay(day).getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>`<button class="calendar-task ${task.scheduleId ? 'routine-event' : ''} ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}" draggable="${!task.scheduleId}" ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(task.id)}"`} title="${escape(task.title)}"><span class="event-dot"></span>${task.startTime?`<time>${escape(task.startTime)}–${escape(task.endTime)}</time>`:''}<span class="calendar-item-title">${escape(task.title || 'Untitled task')}</span></button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
+    return `<div class="calendar-day ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${parseDay(day).getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>`<button class="calendar-task ${rangeClass(task,day)} ${task.scheduleId ? 'routine-event' : ''} ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}"${colorAttribute(task)} draggable="${!task.scheduleId}" ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(task.id)}"`} title="${escape(task.title)}${isRange(task) ? ` · ${escape(taskDateLabel(task))}` : ''}"><span class="event-dot"></span>${task.startTime?`<time>${escape(task.startTime)}–${escape(task.endTime)}</time>`:''}<span class="calendar-item-title">${escape(task.title || 'Untitled task')}</span></button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function renderList() {
@@ -180,8 +183,8 @@ function renderRight() {
       const routines=scheduleOccurrences(data.schedules,[state.date]).map(item=>({...item,id:item.scheduleId})),notes=[...new Set(routines.flatMap(item=>item.noteIds))].map(noteById).filter(Boolean);
       $('#summary').innerHTML=`<div class="summary-heading"><h2>${escape(fullDate(state.date))}</h2></div>${routineRows(routines) || '<p class="quiet">No routines on this day.</p>'}${notes.length?`<section class="task-notes"><h3>Linked notes</h3>${notes.map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title)}</button></div>`).join('')}</section>`:''}`;return;
     }
-    const onDate = data.tasks.filter(task=>task.due === state.date), done = onDate.filter(task=>task.completed).length;
-    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length-done} open${done ? ` · ${done} completed` : ''}</span></div>${taskGroup('On this day',onDate,'Nothing scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && task.due !== state.date),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
+    const onDate = data.tasks.filter(task=>onDay(task,state.date)), done = onDate.filter(task=>task.completed).length;
+    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length-done} open${done ? ` · ${done} completed` : ''}</span></div>${taskGroup('On this day',onDate,'Nothing scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && !onDay(task,state.date)),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
     const occurrences=scheduleOccurrences(data.schedules,[state.date]);if(occurrences.length)$('#summary').insertAdjacentHTML('beforeend',`<section class="agenda-group"><h3>Schedule</h3>${routineRows(occurrences.map(item=>({...item,id:item.scheduleId})))}</section>`);
   }
 }
@@ -190,9 +193,9 @@ function renderTaskEditor() {
   $('#editor').dataset.taskId = task.id;
   $('#summary').hidden = true; $('#editor').hidden = false;
   const source = task.source, sourceNote = source && noteById(source.noteId);
-  $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Due date<input type="date" data-task-field="due" value="${escape(task.due)}"></label><label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
+  $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Date<input type="date" data-task-field="due" aria-label="Task date" value="${escape(firstDay(task))}"></label><label>Until<input type="date" data-task-field="lastDay" aria-label="Task end date (optional)" value="${isRange(task) ? escape(task.due) : ''}"></label>${colorPickerHTML('edit-task-color',task.color,'data-task-field="color"')}<label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div><label class="task-details">Details<textarea data-task-field="details" rows="4" maxlength="20000" placeholder="Steps, links, or anything to remember" spellcheck="true">${escape(task.details)}</textarea></label>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
   $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label><label>Reminder<select data-task-field="reminderMinutes" aria-label="Task reminder">${reminderOptions(task.reminderMinutes===null ? null : task.reminderMinutes ?? 0)}</select></label></div>`);
-  if(!task.startTime){$('#time-properties').insertAdjacentHTML('afterend',`<div class="all-day-reminder-properties"><label>Reminder<select data-task-field="reminderMinutes" aria-label="All-day task reminder">${reminderOptions(task.reminderMinutes===null?null:task.reminderMinutes ?? 0)}</select></label><label>Remind at<input type="time" data-task-field="allDayReminderTime" data-default-time="09:00" aria-label="All-day task reminder time" value="${escape(task.allDayReminderTime || '09:00')}" ${task.reminderMinutes===null?'disabled':''}></label><p class="quiet">Advance options count back from Remind at. If unfinished, follow-up at 9 AM the next morning.</p></div>`);}
+  if(!task.startTime){$('#time-properties').insertAdjacentHTML('afterend',`<div class="all-day-reminder-properties"><label>Reminder<select data-task-field="reminderMinutes" aria-label="All-day task reminder">${reminderOptions(task.reminderMinutes===null?null:task.reminderMinutes ?? 0)}</select></label><label>Remind at<input type="time" data-task-field="allDayReminderTime" data-default-time="09:00" aria-label="All-day task reminder time" value="${escape(task.allDayReminderTime || '09:00')}" ${task.reminderMinutes===null?'disabled':''}></label><p class="quiet">Advance options count back from Remind at. If unfinished, follow-up at 9 AM the morning after the last day.</p></div>`);}
   $('#delete-task').insertAdjacentHTML('beforebegin',attachmentGallery(task));
   if(task.sourceImage){const note=noteById(task.sourceImage.noteId),image=note?.attachments?.find(image=>image.id===task.sourceImage.imageId);$('#delete-task').insertAdjacentHTML('beforebegin',`<section class="source-section"><h3>From a screenshot</h3>${image?`<button class="source-screenshot" data-view-image="${escape(image.id)}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="Open source screenshot"></button>`:'<p class="quiet">The source screenshot was removed.</p>'}${note?`<button class="source-link" data-note="${escape(note.id)}">${escape(note.title)}</button>`:''}</section>`);}
   if(taskFollowUp(task)?.at<=Date.now())$('#edit-task-title').insertAdjacentHTML('beforebegin',`<section class="overdue-review"><p>Is this done, or does it need a new time?</p><div><button id="overdue-done">Mark done</button><button id="overdue-reschedule">Reschedule</button></div></section>`);
@@ -209,9 +212,12 @@ function renderNotes() {
   $('#note-to-task').insertAdjacentHTML('beforebegin','<button id="insert-note-image" class="text-button">Insert screenshot</button><input id="note-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>');
   $('#note-image-file').onchange=event=>{insertNoteImages([...event.target.files]);event.target.value='';};
   if (desktop) {const button = document.createElement('button');button.id = 'float-note';button.className = 'text-button';button.textContent = 'Float as sticky';button.onclick = ()=>desktop.action('float-note',{noteId:note.id});$('.document-toolbar').insertBefore(button,$('.document-toolbar>span'));}
-  doc.insertAdjacentHTML('beforeend','<div id="note-images"></div>');syncNoteImages(note);
+  doc.insertAdjacentHTML('beforeend','<div id="note-images"></div><div id="linked-images"></div>');syncNoteImages(note);
 }
-function syncNoteImages(note) {const host = $('#note-images');if (!host) return;const ids = JSON.stringify((note.attachments || []).map(image=>[image.id,image.annotatedDataUrl || image.dataUrl]));if (host.dataset.images === ids) return;host.dataset.images = ids;host.innerHTML = attachmentGallery(note);}
+function syncNoteImages(note) {
+  const strip = $('#linked-images'),linked = linkedTaskImages(data,note),stamp = JSON.stringify(linked.map(({image,task})=>[image.id,task.title]));
+  if (strip && strip.dataset.images !== stamp) {strip.dataset.images = stamp;strip.innerHTML = linkedImageGallery(linked);}
+  const host = $('#note-images');if (!host) return;const ids = JSON.stringify((note.attachments || []).map(image=>[image.id,image.annotatedDataUrl || image.dataUrl]));if (host.dataset.images === ids) return;host.dataset.images = ids;host.innerHTML = attachmentGallery(note);}
 function newNote(taskId) {
   checkpoint(); const task = taskById(taskId) || routineById(taskId);
   const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : []};
@@ -225,12 +231,24 @@ function createTaskFromImage(id){
 async function insertNoteImages(files,position){
   const id=state.noteId,note=noteById(id);if(!note)return;const originalBody=note.body;
   try{
-    const images=await Promise.all(files.map(pastedImage)),current=noteById(id);if(!current)throw Error('This note was removed before the screenshot finished loading.');
-    const next=structuredClone(data),target=next.notes.find(note=>note.id===id),at=current.body===originalBody?Math.min(position ?? current.body.length,current.body.length):current.body.length;
+    const images=await Promise.all(files.map(pastedImage)),current=noteById(id);
+    placeNoteImages(id,images,current?.body===originalBody ? position : undefined);
+  }catch(error){notify(error.message);}
+}
+function copyTaskImage(id) {
+  const image=data.tasks.flatMap(task=>task.attachments || []).find(image=>image.id===id);
+  return image && {...structuredClone(image),id:crypto.randomUUID(),copiedFrom:id};
+}
+function adoptImage(id) {
+  const image=copyTaskImage(id);if(!image)return null;const noteId=state.noteId,attach=value=>{const note=value.notes.find(note=>note.id===noteId);note.attachments=[...(note.attachments || []),image];};
+  const next=structuredClone(data);attach(next);validateData(next);checkpoint();attach(data);return image;
+}
+function placeNoteImages(id,images,position) {
+    const current=noteById(id);if(!current)throw Error('This note was removed before the screenshot finished loading.');
+    const next=structuredClone(data),target=next.notes.find(note=>note.id===id),at=Math.min(position ?? current.body.length,current.body.length);
     const placements=images.map(image=>imagePlacement(image)).join('\n'),body=current.body.slice(0,at)+(at&&current.body[at-1]!=='\n'?'\n':'')+placements+'\n'+current.body.slice(at);
     target.attachments=[...(target.attachments || []),...images];for(const item of [...next.tasks,...(next.schedules || [])])if(item.source?.noteId===id)item.source=moveAnchor(item.source,current.body,body);target.body=body;validateData(next);checkpoint();data=next;save();
     if(state.noteId===id){$('#note-document').dataset.noteId='';render();}notify('Screenshot inserted',true);
-  }catch(error){notify(error.message);}
 }
 function noteInsertionPosition(target){if(target?.matches('#note-body,.document-text'))return Number(target.dataset.start || 0)+target.selectionStart;return noteById(state.noteId)?.body.length || 0;}
 $('#note-document').addEventListener('paste',event=>{const files=imageFiles(event);if(!files.length || !event.target.closest('#note-body,#note-canvas,#note-preview'))return;event.preventDefault();event.stopPropagation();insertNoteImages(files,noteInsertionPosition(event.target));});
@@ -265,11 +283,11 @@ function routineFromSelection() {
 }
 function showReschedule() {
   const task=taskById(state.taskId);if(!task)return;rescheduleId=task.id;
-  $('#reschedule-date').value=task.due>=today()?task.due:today();$('#reschedule-start').value=task.startTime || '';$('#reschedule-end').value=task.endTime || '';$('#reschedule-error').textContent='';$('#reschedule-dialog').showModal();
+  const first=firstDay(task)>=today()?firstDay(task):today();$('#reschedule-date').value=first;$('#reschedule-until').value=isRange(task)?movedDates(task,first).due:'';$('#reschedule-start').value=task.startTime || '';$('#reschedule-end').value=task.endTime || '';$('#reschedule-error').textContent='';$('#reschedule-dialog').showModal();
 }
 function showCapture(day = state.view === 'calendar' ? state.date : '',time = '') {
   if (state.view === 'notes' || state.view === 'completed' || state.view === 'schedule' || state.query) navigate('calendar');
-  delete $('#task-start').dataset.clockDefault;delete $('#task-end').dataset.clockDefault;$('#task-end').dataset.autoEnd='true';$('#task-date').value = day; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
+  delete $('#task-start').dataset.clockDefault;delete $('#task-end').dataset.clockDefault;$('#task-end').dataset.autoEnd='true';$('#task-date').value = day; $('#task-until').value = ''; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
   captureAllDayReminder.refresh();
 }
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null; }
@@ -321,6 +339,7 @@ document.addEventListener('click',event=>{
   if (button.dataset.view) navigate(button.dataset.view);
   if (button.dataset.task) openTask(button.dataset.task);
   if(button.id==='insert-note-image')$('#note-image-file').click();
+  if(button.dataset.useImage){const image=copyTaskImage(button.dataset.useImage);if(image)try{placeNoteImages(state.noteId,[image]);}catch(error){notify(error.message);}}
   if(button.dataset.createImageTask)createTaskFromImage(button.dataset.createImageTask);
   if(button.dataset.schedule)openRoutine(button.dataset.schedule,button.dataset.occurrence);
   if(button.hasAttribute('data-close-schedule')){state.scheduleId=null;renderRight();}
@@ -377,7 +396,11 @@ document.addEventListener('input',event=>{
   const input = event.target, taskField = input.dataset.taskField, noteField = input.dataset.noteField;
   if (taskField) {
     const task = taskById(state.taskId), candidate = {...task}; input.setCustomValidity('');
-    candidate[taskField] = taskField === 'reminderMinutes' ? reminderValue(input.value) : taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
+    if (taskField === 'lastDay') {
+      if (input.value && task.due && input.value < firstDay(task)) {input.setCustomValidity('Choose an end date on or after the first date.');if (input.value >= '1000') input.reportValidity();return;}
+      Object.assign(candidate,taskDates(firstDay(task),input.value));
+    } else if (taskField === 'due') Object.assign(candidate,movedDates(task,input.value));
+    else candidate[taskField] = taskField === 'reminderMinutes' ? reminderValue(input.value) : taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
     if (taskField === 'due' && !input.value) {candidate.startTime = ''; candidate.endTime = '';candidate.allDayReminderTime='';}
     if(taskField==='allDayReminderTime'&&input.value)candidate.due ||= state.date;
     if(taskField==='allDayReminderTime'&&input.value&&!validTime(input.value)){input.setCustomValidity('Choose a valid reminder time.');input.reportValidity();return;}
@@ -385,6 +408,8 @@ document.addEventListener('input',event=>{
     if (!validSchedule(candidate)) {input.setCustomValidity('Choose an end time later than the start time, on the same day.'); input.reportValidity(); return;}
     Object.assign(task,candidate); save(); render();
     if (taskField === 'startTime') $('[data-task-field=endTime]').value = task.endTime;
+    if (taskField === 'due' && task.due) {const until = $('[data-task-field=lastDay]');until.value = isRange(task) ? task.due : '';until.setCustomValidity('');}
+    if (taskField === 'lastDay') $('[data-task-field=due]').value = firstDay(task);
     if (taskField === 'due' && !task.due) renderTaskEditor();
     if(taskField==='reminderMinutes'&&!task.startTime)renderTaskEditor();
   }
@@ -436,11 +461,13 @@ $('#calendar').addEventListener('click',event=>{
   document.querySelectorAll('[data-calendar-day]').forEach(cell=>cell.classList.toggle('selected-day',cell.dataset.calendarDay === day));
   renderMiniCalendar(); renderRight();
 });
-$('#calendar').addEventListener('dragstart',event=>{ const id = event.target.closest('[data-task]')?.dataset.task; if (id) { event.dataTransfer.setData('text/plain',id); event.dataTransfer.effectAllowed = 'move'; }});
+let draggedDay;
+$('#calendar').addEventListener('dragstart',event=>{ const id = event.target.closest('[data-task]')?.dataset.task; if (id) { draggedDay = event.target.closest('[data-calendar-day]')?.dataset.calendarDay; event.dataTransfer.setData('text/plain',id); event.dataTransfer.effectAllowed = 'move'; }});
 $('#calendar').addEventListener('dragover',event=>{ if (event.target.closest('[data-calendar-day]')) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }});
 $('#calendar').addEventListener('drop',event=>{
   const day = event.target.closest('[data-calendar-day]')?.dataset.calendarDay, task = taskById(event.dataTransfer.getData('text/plain'));
-  if (!day || !task) return; event.preventDefault();const candidate = {...task,due:day};
+  if (!day || !task) return; event.preventDefault();// Dragging any day of a range moves the whole range by the same distance.
+  const candidate = {...task,...movedDates(task,isRange(task) && draggedDay ? addDays(task.startDate,daysBetween(draggedDay,day)) : day)};
   const timeline = event.target.closest('.timeline-day');
   if (timeline) {
     const value = event.target.closest('[data-add-time]')?.dataset.addTime || (()=>{const value = Math.max(0,Math.min(1410,Math.floor((event.clientY-timeline.getBoundingClientRect().top)/32)*30));return `${String(Math.floor(value/60)).padStart(2,'0')}:${String(value%60).padStart(2,'0')}`;})();
@@ -451,21 +478,24 @@ $('#calendar').addEventListener('drop',event=>{
 $('#capture').onsubmit = event=>{
   event.preventDefault(); const title = $('#task-title').value.trim(); if (!title) return;
   refreshClockDefaults($('#capture'));
-  const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
+  const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : '');
+  let dates;try {dates = taskDates($('#task-date').value,$('#task-until').value);} catch(error) {notify(error.message);return;}
+  const {due,startDate} = dates,color = pickedColor($('#capture'),'task-color');
   $('#task-end').setCustomValidity('');
   if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
-  try {createTask(title,due,null,null,{startTime,endTime,allDayReminderTime:startTime||!due?'':captureAllDayReminder.input.value || '09:00',reminderMinutes:reminderValue($('#task-reminder').value)},captureScreenshots.value());} catch(error) {notify(error.message);return;}
-  captureScreenshots.clear();$('#task-title').value = '';captureAllDayReminder.input.value='09:00';delete captureAllDayReminder.input.dataset.clockDefault;$('#capture').hidden = true;
+  try {createTask(title,due,null,null,{...(startDate ? {startDate} : {}),...(color ? {color} : {}),startTime,endTime,allDayReminderTime:startTime||!due?'':captureAllDayReminder.input.value || '09:00',reminderMinutes:reminderValue($('#task-reminder').value)},captureScreenshots.value());} catch(error) {notify(error.message);return;}
+  captureScreenshots.clear();clearColor($('#capture'),'task-color');$('#task-title').value = '';captureAllDayReminder.input.value='09:00';delete captureAllDayReminder.input.dataset.clockDefault;$('#capture').hidden = true;
 };
 $('#task-start').oninput = ()=>{if($('#task-start').value)$('#task-date').value ||= today();updateDefaultEnd($('#task-start'),$('#task-end'));$('#task-end').setCustomValidity('');};
 $('#reschedule-cancel').onclick=()=>$('#reschedule-dialog').close();
 $('#reschedule-start').oninput=()=>updateDefaultEnd($('#reschedule-start'),$('#reschedule-end'));
 $('#reschedule-form').onsubmit=event=>{
-  event.preventDefault();const task=taskById(rescheduleId),due=$('#reschedule-date').value,startTime=$('#reschedule-start').value,endTime=$('#reschedule-end').value;
+  event.preventDefault();const task=taskById(rescheduleId),startTime=$('#reschedule-start').value,endTime=$('#reschedule-end').value;
   if(!task){$('#reschedule-dialog').close();return;}
-  const candidate={...task,due,startTime,endTime};
+  let dates;try{dates=taskDates($('#reschedule-date').value,$('#reschedule-until').value);}catch(error){$('#reschedule-error').textContent=error.message;return;}
+  const {due}=dates,candidate={...task,...dates,startTime,endTime};
   if(!due || !validSchedule(candidate) || taskFollowUp(candidate)?.at<=Date.now()){$('#reschedule-error').textContent='Choose a future date or end time, with an end later than the start.';return;}
-  checkpoint();Object.assign(task,candidate);state.date=due;$('#reschedule-dialog').close();commit('Task rescheduled');renderTaskEditor();
+  checkpoint();Object.assign(task,candidate);state.date=firstDay(candidate);$('#reschedule-dialog').close();commit('Task rescheduled');renderTaskEditor();
 };
 $('#task-end').oninput = ()=>$('#task-end').setCustomValidity('');
 $('#capture-close').onclick = ()=>{$('#capture').hidden = true;};
@@ -608,7 +638,7 @@ installNoteDocument({
     const note=noteById(state.noteId);if(!note || note.body===body)return;if(!typing)checkpoint();
     linkedItems().forEach(task=>{if(task.source?.noteId===note.id)task.source=moveAnchor(task.source,note.body,body);});
     note.body=body;$('#note-body').value=body;$('#note-preview').innerHTML=renderNote(body,note.attachments);hideSelection();save();render();renderTaskEditorIfOpen();
-  },annotate:annotateImage,onError:message=>notify(message),
+  },adoptImage,annotate:annotateImage,onError:message=>notify(message),
   onSelection:(input,offset,event)=>{
     if(input.selectionEnd<=input.selectionStart){hideSelection();return;}
     const note=noteById(state.noteId);selectedPassage={noteId:note.id,start:offset+input.selectionStart,end:offset+input.selectionEnd,body:note.body};
