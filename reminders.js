@@ -9,7 +9,8 @@ export function reminderLabel(value) {return value===null ? 'Off' : value===0 ? 
 export function reminderOptions(selected=0) {return [null,...REMINDER_OPTIONS].map(value=>`<option value="${value===null?'off':value}" ${value===selected?'selected':''}>${reminderLabel(value)}</option>`).join('');}
 export function reminderValue(value) {return value==='off' ? null : Number(value);}
 export function taskReminder(task) {
-  const time=task.startTime || task.allDayReminderTime,allDay=!task.startTime;
+  const time=task.startTime || task.allDayReminderTime || '09:00',allDay=!task.startTime;
+  if(allDay&&task.endTime)return null;
   if(task.completed || !task.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '') || task.reminderMinutes===null)return null;
   const before=task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
   const start=new Date(`${task.due}T${time}:00`).getTime();if(!Number.isFinite(start))return null;

@@ -25,7 +25,7 @@ export function installTimePicker() {
     close();field = input;
     const owner=input.closest('dialog[open]') || document.body;
     if(picker.parentElement!==owner)owner.append(picker);
-    if (!input.value || input.dataset.clockDefault==='true') commit(currentTime(),true);
+    if (!input.value || input.dataset.clockDefault==='true') commit(input.dataset.defaultTime || currentTime(),!input.dataset.defaultTime);
     const match = /^(\d{2}):(\d{2})$/.exec(input.value);
     const now=new Date(),hours = match ? Number(match[1]) : now.getHours();hour = hours%12 || 12;minute = match ? Number(match[2]) : now.getMinutes();afternoon = hours>=12;
     picker.querySelector('.time-columns').innerHTML = [['Hour','hour',Array.from({length:12},(_,i)=>i+1)],['Minute','minute',Array.from({length:60},(_,i)=>i)],['Period','period',[0,1]]].map(([label,part,values])=>`<section aria-label="${label}"><span>${label}</span><div>${values.map(value=>`<button type="button" data-part="${part}" data-value="${value}" aria-label="${label} ${part === 'period' ? (value ? 'PM' : 'AM') : pad(value)}">${part === 'period' ? (value ? 'PM' : 'AM') : pad(value)}</button>`).join('')}</div></section>`).join('');
