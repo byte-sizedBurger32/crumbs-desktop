@@ -1,4 +1,5 @@
 import {installNotificationInbox} from './notification-inbox.js';
+import {installAllDayReminder} from './all-day-reminder.js';
 import {availableTags,parseTags,installTagInputs} from './tag-input.js';
 import {filteredItems,installCalendarFilters} from './calendar-filters.js';
 import {imagePlacement} from './note-images.js';
@@ -13,7 +14,7 @@ import {emptyData, today, validateData, matching, markdownExport} from './model.
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
 import {renderNote} from './notes.js';
-import {defaultEnd,validSchedule,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd} from './schedule.js';
+import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd} from './schedule.js';
 import {weekHTML,positionWeekEvents} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
@@ -43,6 +44,7 @@ installImageViewer(()=>data,{onCreateTask:createTaskFromImage,onAnnotate:id=>ann
 installTagInputs({getTags:()=>availableTags(data)});
 const calendarFilters=installCalendarFilters({host:$('#calendar-filter-options'),getData:()=>data,onChange:()=>{if(state.view==='calendar')renderCalendar();}});
 $('#task-reminder').innerHTML=reminderOptions(0);
+const captureAllDayReminder=installAllDayReminder({form:$('#capture'),start:$('#task-start'),date:$('#task-date'),reminder:$('#task-reminder'),id:'task-all-day-reminder',label:'New all-day task reminder time'});
 try {state.mode = localStorage.getItem('crumbs.calendarMode') === 'week' ? 'week' : 'month';$('#calendar-mode').value = state.mode;} catch {}
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 try { theme = localStorage.getItem('crumbs.theme') || theme; } catch {}
@@ -190,6 +192,7 @@ function renderTaskEditor() {
   const source = task.source, sourceNote = source && noteById(source.noteId);
   $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Due date<input type="date" data-task-field="due" value="${escape(task.due)}"></label><label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
   $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label><label>Reminder<select data-task-field="reminderMinutes" aria-label="Task reminder">${reminderOptions(task.reminderMinutes===null ? null : task.reminderMinutes ?? 0)}</select></label></div>`);
+  if(!task.startTime){$('#time-properties').insertAdjacentHTML('afterend',`<div class="all-day-reminder-properties"><label>Notifications<select data-task-field="reminderMinutes" aria-label="All-day task notifications"><option value="0" ${task.reminderMinutes!==null?'selected':''}>On</option><option value="off" ${task.reminderMinutes===null?'selected':''}>Off</option></select></label><label>Remind at<input type="time" data-task-field="allDayReminderTime" aria-label="All-day task reminder time" value="${escape(task.allDayReminderTime || '')}" ${task.reminderMinutes===null?'disabled':''}></label><p class="quiet">On the due date. If unfinished, follow-up at 9 AM the next morning.</p></div>`);}
   $('#delete-task').insertAdjacentHTML('beforebegin',attachmentGallery(task));
   if(task.sourceImage){const note=noteById(task.sourceImage.noteId),image=note?.attachments?.find(image=>image.id===task.sourceImage.imageId);$('#delete-task').insertAdjacentHTML('beforebegin',`<section class="source-section"><h3>From a screenshot</h3>${image?`<button class="source-screenshot" data-view-image="${escape(image.id)}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="Open source screenshot"></button>`:'<p class="quiet">The source screenshot was removed.</p>'}${note?`<button class="source-link" data-note="${escape(note.id)}">${escape(note.title)}</button>`:''}</section>`);}
   if(taskFollowUp(task)?.at<=Date.now())$('#edit-task-title').insertAdjacentHTML('beforebegin',`<section class="overdue-review"><p>Is this done, or does it need a new time?</p><div><button id="overdue-done">Mark done</button><button id="overdue-reschedule">Reschedule</button></div></section>`);
@@ -267,6 +270,7 @@ function showReschedule() {
 function showCapture(day = state.view === 'calendar' ? state.date : '',time = '') {
   if (state.view === 'notes' || state.view === 'completed' || state.view === 'schedule' || state.query) navigate('calendar');
   delete $('#task-start').dataset.clockDefault;delete $('#task-end').dataset.clockDefault;$('#task-end').dataset.autoEnd='true';$('#task-date').value = day; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
+  captureAllDayReminder.refresh();
 }
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null; }
 function inspectSelection(event) {
@@ -374,12 +378,15 @@ document.addEventListener('input',event=>{
   if (taskField) {
     const task = taskById(state.taskId), candidate = {...task}; input.setCustomValidity('');
     candidate[taskField] = taskField === 'reminderMinutes' ? reminderValue(input.value) : taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
-    if (taskField === 'due' && !input.value) {candidate.startTime = ''; candidate.endTime = '';}
+    if (taskField === 'due' && !input.value) {candidate.startTime = ''; candidate.endTime = '';candidate.allDayReminderTime='';}
+    if(taskField==='allDayReminderTime'&&input.value)candidate.due ||= state.date;
+    if(taskField==='allDayReminderTime'&&input.value&&!validTime(input.value)){input.setCustomValidity('Choose a valid reminder time.');input.reportValidity();return;}
     if (taskField === 'startTime' && input.value) {candidate.due ||= state.date; if (!candidate.endTime || candidate.endTime <= input.value) candidate.endTime = defaultEnd(input.value);}
     if (!validSchedule(candidate)) {input.setCustomValidity('Choose an end time later than the start time, on the same day.'); input.reportValidity(); return;}
     Object.assign(task,candidate); save(); render();
     if (taskField === 'startTime') $('[data-task-field=endTime]').value = task.endTime;
     if (taskField === 'due' && !task.due) renderTaskEditor();
+    if(taskField==='reminderMinutes'&&!task.startTime)renderTaskEditor();
   }
   if (noteField) {
     const note = noteById(state.noteId);
@@ -447,8 +454,8 @@ $('#capture').onsubmit = event=>{
   const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
   $('#task-end').setCustomValidity('');
   if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
-  try {createTask(title,due,null,null,{startTime,endTime,reminderMinutes:reminderValue($('#task-reminder').value)},captureScreenshots.value());} catch(error) {notify(error.message);return;}
-  captureScreenshots.clear();$('#task-title').value = '';$('#capture').hidden = true;
+  try {createTask(title,due,null,null,{startTime,endTime,allDayReminderTime:startTime?'':captureAllDayReminder.input.value,reminderMinutes:startTime?reminderValue($('#task-reminder').value):0},captureScreenshots.value());} catch(error) {notify(error.message);return;}
+  captureScreenshots.clear();$('#task-title').value = '';captureAllDayReminder.input.value='';delete captureAllDayReminder.input.dataset.clockDefault;$('#capture').hidden = true;
 };
 $('#task-start').oninput = ()=>{if($('#task-start').value)$('#task-date').value ||= today();updateDefaultEnd($('#task-start'),$('#task-end'));$('#task-end').setCustomValidity('');};
 $('#reschedule-cancel').onclick=()=>$('#reschedule-dialog').close();

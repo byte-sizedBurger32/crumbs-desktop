@@ -1,4 +1,5 @@
 import {installMediaControls} from './media-controls.js';
+import {installAllDayReminder} from './all-day-reminder.js';
 import {availableTags,installTagInputs,parseTags} from './tag-input.js';
 import {filteredItems,installCalendarFilters} from './calendar-filters.js';
 import {routineFormHTML} from './schedule-ui.js';
@@ -14,6 +15,7 @@ const escape = value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;'
 const initial = desktop.bootstrap();
 let settings = initial.settings,meta = initial.window,data = desktop.loadWorkspace().data || {tasks:[],notes:[]},selected = today(),blocked = false,widgetCreating = false,widgetScreenshots,quickScreenshots;
 let widgetFilters,widgetShowTasks=true,widgetShowSchedules=true;
+let allDayReminder;
 try{const layers=JSON.parse(localStorage.getItem('crumbs.widgetLayers'));if(layers){widgetShowTasks=layers.tasks!==false;widgetShowSchedules=layers.schedules!==false;}}catch{}
 document.body.dataset.kind = meta.kind;document.title = meta.kind === 'widget' ? 'Crumbs Calendar' : meta.kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task';
 function applySettings(next) {settings = next;document.documentElement.dataset.theme = settings.theme;if ($('#widget-opacity')) $('#widget-opacity').value = settings.widgetOpacity;if ($('#widget-notifications')) $('#widget-notifications').classList.toggle('has-unread',(settings.notificationStatus?.items || []).some(item=>item.deliveredAt>(settings.notificationsSeenAt||0)));if ($('#pin')) $('#pin').setAttribute('aria-pressed',String(meta.kind === 'widget' ? settings.widgetPinned : !!meta.pinned));}
@@ -39,6 +41,7 @@ if (meta.kind === 'widget') {
     $('#schedule-form [name=title]').focus();
   };
   $('#widget-reminder').closest('label').insertAdjacentHTML('beforebegin','<label>Tags<input id="widget-tags" data-tag-input placeholder="Choose or type a tag"></label>');
+  allDayReminder=installAllDayReminder({form:$('#widget-form'),start:$('#widget-start'),date:$('#widget-date'),reminder:$('#widget-reminder'),id:'widget-all-day-reminder',label:'Widget all-day task reminder time'});
   $('#previous').onclick = ()=>{selected = shiftMonth(selected,-1);renderContent();};$('#next').onclick = ()=>{selected = shiftMonth(selected,1);renderContent();};$('#today').onclick = ()=>{selected = today();renderContent();};
   $('#widget-opacity').oninput = async event=>{const result = await desktop.configure({widgetOpacity:Number(event.target.value)});if (result.error) message(result.error);};
   widgetScreenshots = new ScreenshotDraft({zone:$('#widget-form'),container:$('#widget-media'),getNotes:()=>data.notes,onError:message});
@@ -54,7 +57,7 @@ if (meta.kind === 'widget') {
     if (!title) return;if (!validSchedule({due,startTime,endTime})) {message('Choose a date and an end later than the start.');return;}
     let screenshots;try {screenshots = widgetScreenshots.value();} catch(error) {message(error.message);return;}
     const submit = $('#widget-form button[type=submit]');submit.disabled = true;
-    try {const result = await action('create-task',{title,due,startTime,endTime,reminderMinutes:reminderValue($('#widget-reminder').value),screenshots,tags:$('#widget-tags').value});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
+    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:startTime?reminderValue($('#widget-reminder').value):0,screenshots,tags:$('#widget-tags').value});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
   };
   $('#open-main').onclick = ()=>action('show-main');
 } else if (meta.kind === 'sticky') {
@@ -73,12 +76,13 @@ if (meta.kind === 'widget') {
 } else {
   $('#companion').innerHTML = `${header}<form id="quick-form" class="quick-form"><input id="quick-title" type="text" aria-label="Quick task title" placeholder="What needs doing?" maxlength="500" required autofocus><input id="quick-date" type="date" aria-label="Quick task due date"><label class="quick-time">Start<input id="quick-start" type="time" aria-label="Quick task start time"></label><label class="quick-time">End<input id="quick-end" type="time" aria-label="Quick task end time"></label><label class="quick-reminder">Reminder<select id="quick-reminder" aria-label="Quick task reminder">${reminderOptions(0)}</select></label><button type="submit">Add task</button><div id="quick-media" class="capture-media"></div></form><p id="message" class="message" role="status"></p><div class="quick-actions"><button id="quick-main">Open Crumbs</button><button id="quick-sticky">New sticky note</button><span>Esc to dismiss</span></div>`;
   quickScreenshots = new ScreenshotDraft({zone:$('#quick-form'),container:$('#quick-media'),getNotes:()=>data.notes,onError:message,onChange:(count,pending)=>desktop.action('capture-size',{expanded:!!count || pending})});
+  allDayReminder=installAllDayReminder({form:$('#quick-form'),start:$('#quick-start'),date:$('#quick-date'),reminder:$('#quick-reminder'),id:'quick-all-day-reminder',label:'Quick all-day task reminder time'});
   $('#quick-form').onsubmit = async event=>{
     event.preventDefault();refreshClockDefaults($('#quick-form'));const title = $('#quick-title').value.trim(),due = $('#quick-date').value,startTime = $('#quick-start').value,endTime = $('#quick-end').value || (startTime ? defaultEnd(startTime) : '');
     if (!title) return;if (!validSchedule({due,startTime,endTime})) {message('Choose a date and an end later than the start.');return;}
     let screenshots;try {screenshots = quickScreenshots.value();} catch(error) {message(error.message);return;}
     const submit = $('#quick-form button[type=submit]');submit.disabled = true;
-    try {const result = await action('create-task',{title,due,startTime,endTime,reminderMinutes:reminderValue($(meta.kind==='widget' ? '#widget-reminder' : '#quick-reminder').value),screenshots});if (result.ok) {$('#quick-form').reset();quickScreenshots.clear();message('');}} finally {submit.disabled = false;}
+    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:startTime?reminderValue($('#quick-reminder').value):0,screenshots});if (result.ok) {$('#quick-form').reset();quickScreenshots.clear();message('');}} finally {submit.disabled = false;}
   };
   $('#quick-start').oninput = ()=>{if($('#quick-start').value)$('#quick-date').value ||= today();updateDefaultEnd($('#quick-start'),$('#quick-end'));};
   $('#quick-main').onclick = ()=>{action('show-main');action('hide');};$('#quick-sticky').onclick = ()=>{action('new-sticky');action('hide');};

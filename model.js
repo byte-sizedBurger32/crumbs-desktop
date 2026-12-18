@@ -1,4 +1,4 @@
-import {validSchedule} from './schedule.js';
+import {validSchedule,validTime} from './schedule.js';
 import {validRoutine,routineLabel} from './schedules.js';
 import {noteMarkdown} from './note-images.js';
 import {REMINDER_OPTIONS} from './reminders.js';
@@ -19,6 +19,7 @@ export function validateData(value) {
     const routine=(value.schedules || []).includes(task);
     if(routine && !validRoutine(task))throw Error('Schedules need weekdays, valid dates, and an end time later than the start.');
     if(task.reminderMinutes!==undefined && task.reminderMinutes!==null && !REMINDER_OPTIONS.includes(task.reminderMinutes))throw Error('Choose a valid task reminder.');
+    if(task.allDayReminderTime!==undefined && (typeof task.allDayReminderTime!=='string' || task.allDayReminderTime && (!validTime(task.allDayReminderTime)||!task.due)))throw Error('An all-day reminder needs a valid time and due date.');
     if (!validSchedule(routine ? {...task,due:task.from} : task)) throw Error('Task times need a date and an end later than the start, within the same day.');
     if ((!routine && (typeof task.completed !== 'boolean' || !['none','low','medium','high'].includes(task.priority) || typeof task.due !== 'string' || (task.due && (!/^\d{4}-\d{2}-\d{2}$/.test(task.due) || Number.isNaN(Date.parse(task.due)) || new Date(task.due).toISOString().slice(0,10) !== task.due)))) || !Array.isArray(task.noteIds) || task.noteIds.some(id => !value.notes.some(n => n.id === id))) throw Error('This export contains an invalid task or note link.');
     if (task.source != null) {
@@ -38,5 +39,5 @@ export function matching(data, query = '', tag = '') {
 }
 export function markdownExport(data) {
   const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}${t.source ? `\n  Source passage (${t.source.noteId}, ${t.source.start}:${t.source.end}${t.source.missing ? ', removed' : ''}): ${JSON.stringify(t.source.quote)}` : ''}`);
-  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>{const task=data.tasks[index];return line+(task.startTime ? `\n  Time: ${task.startTime}–${task.endTime} (local time)` : '')+(task.attachments?.length ? `\n\n${screenshotMarkdown(task)}` : '');}).join('\n')}\n\n${(data.schedules || []).length ? `## Schedule\n\n${data.schedules.map(item=>`### ${item.title}\n\nID: ${item.id}\n\n${item.frequency==='monthly'?'Monthly':item.frequency==='once'?'Date':'Weekly'}: ${routineLabel(item)}\nFrom: ${item.from}${item.until ? ` through ${item.until}` : ''}\nLinked notes: ${item.noteIds.join(', ')}${item.source ? `\nSource passage: ${JSON.stringify(item.source)}` : ''}\n`).join('\n')}\n` : ''}## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${noteMarkdown(n)}${n.attachments?.length ? `\n\n${screenshotMarkdown(n)}` : ''}`).join('\n\n')}\n`;
+  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>{const task=data.tasks[index];return line+(task.startTime ? `\n  Time: ${task.startTime}–${task.endTime} (local time)` : '')+(task.allDayReminderTime && !task.startTime ? `\n  All-day reminder: ${task.allDayReminderTime} (local time)` : '')+(task.attachments?.length ? `\n\n${screenshotMarkdown(task)}` : '');}).join('\n')}\n\n${(data.schedules || []).length ? `## Schedule\n\n${data.schedules.map(item=>`### ${item.title}\n\nID: ${item.id}\n\n${item.frequency==='monthly'?'Monthly':item.frequency==='once'?'Date':'Weekly'}: ${routineLabel(item)}\nFrom: ${item.from}${item.until ? ` through ${item.until}` : ''}\nLinked notes: ${item.noteIds.join(', ')}${item.source ? `\nSource passage: ${JSON.stringify(item.source)}` : ''}\n`).join('\n')}\n` : ''}## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${noteMarkdown(n)}${n.attachments?.length ? `\n\n${screenshotMarkdown(n)}` : ''}`).join('\n\n')}\n`;
 }

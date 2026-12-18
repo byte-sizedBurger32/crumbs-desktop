@@ -168,7 +168,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
       else if (action === 'create-task') {
         const result = store.mutate(data=>{
           const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
-          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',reminderMinutes:payload.reminderMinutes,completed:false,priority:'none',tags:parseTags(payload.tags),noteIds:[]};
+          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',allDayReminderTime:payload.allDayReminderTime || '',reminderMinutes:payload.reminderMinutes,completed:false,priority:'none',tags:parseTags(payload.tags),noteIds:[]};
           attachScreenshots(data,task,payload.screenshots);data.tasks.push(task);return task.id;
         });
         if (meta?.kind === 'quick') meta.window.hide();

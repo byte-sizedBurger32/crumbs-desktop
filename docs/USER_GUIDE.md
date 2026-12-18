@@ -54,7 +54,9 @@ Crumbs stays unlocked until you choose **Quit Crumbs**. Closing the window is no
 
 ## Task reminders
 
-Timed tasks notify at start by default. Routines notify for each occurrence using the same choices. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. All-day tasks do not notify until they have a start time. **... > Task reminders** controls reminders globally.
+Timed tasks notify at start by default. Routines notify for each occurrence using the same choices. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. **... > Task and schedule reminders** controls reminders globally.
+
+For an all-day task, choose **Remind at** when creating it or in task details. For example, a task due Friday with Remind at 4:30 PM notifies Friday at 4:30 PM; if incomplete, it asks Done or reschedule on Saturday at 9 AM. It remains in the All day calendar row. Leaving Remind at blank skips the due-day alert while keeping the next-morning check. The widget and quick capture offer the same field. All-day task details have Notifications On/Off; Off disables both alerts. Changing its due date/time choice re-arms the relevant reminder.
 
 Clicking a notification opens its task and calendar date. Keep Crumbs running, including in the tray, for scheduling. Recently missed reminders catch up within 15 minutes of their reminder time; older reminders are skipped. Completed/deleted tasks and Off reminders do not fire. Overdue follow-ups, described below, are not limited to 15 minutes. Accepted deliveries are remembered locally to prevent repeats after restart.
 
