@@ -10,6 +10,7 @@
     "start": "electron .",
     "dev:web": "node server.js",
     "package": "node scripts/package.js",
+    "build:icon": "node scripts/build-icon.js",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {

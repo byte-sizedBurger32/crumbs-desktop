@@ -6,6 +6,8 @@ A Windows desktop task tracker with linked notes. No account, remote services, e
 
 Double-click `dist/Crumbs-win32-x64/Crumbs.exe`. Keep the whole `Crumbs-win32-x64` folder together. The packaged app includes its runtime: no Node.js installation, browser, server, or internet connection is needed to use it.
 
+The **Crumbs** shortcut on your Windows desktop opens this build. To recreate it after moving the project, build the app and run `./scripts/desktop-shortcut.ps1` in PowerShell. The shortcut uses the app's embedded Crumbs icon. It points into this project, so keep the project folder in place.
+
 For development, install Node.js, then run from this folder:
 
 ```powershell
@@ -26,6 +28,8 @@ This opens Crumbs in its own desktop window. Build the Windows app with `npm run
 - Light and dark themes follow the system initially; an explicit choice persists.
 - JSON export/restore and Markdown export. Restore validates data and asks before replacing the workspace.
 - Native File/Edit/View menus, keyboard shortcuts, Save/Open file dialogs, and a single application instance.
+- Compact application toolbar, aligned task columns, a properties pane, and independently scrolling workspace panes.
+- Arrow keys move between list entries; Enter opens one; Delete removes it with undo. Right-click tasks and notes for native context menus.
 - Desktop list/detail layout, with responsive layouts retained for narrow screens.
 
 The desktop app stores tasks and notes in `%APPDATA%/Crumbs/workspace.json`, using an atomic file replacement on save. File → Show data folder opens this location. Theme preferences live in the app's own profile. Export JSON for a portable backup; JSON is the restore format. Markdown is for reading in another editor. If you entered data in the earlier browser prototype, export its JSON and restore it in the desktop app; the app does not automatically read your browser profile.
