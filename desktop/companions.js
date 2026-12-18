@@ -151,7 +151,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
       else if (action === 'hide') meta?.window.hide();
       else if (action === 'close') meta?.window.close();
       else if (action === 'quit') app.quit();
-      else if (action === 'test-notification') return testNotification() ? {ok:true} : {error:getNotificationStatus()?.error || 'Notifications are unavailable.'};
+      else if (action === 'test-notification' && testMode) return testNotification() ? {ok:true} : {error:getNotificationStatus()?.error || 'Notifications are unavailable.'};
       else if (action === 'capture-size' && meta?.kind === 'quick') {centerQuick(meta.window,payload.expanded ? 560 : 300);}
       else if (action === 'pin' && meta) {
         const pinned = meta.kind === 'widget' ? !preferences.widgetPinned : !meta.window.isAlwaysOnTop();

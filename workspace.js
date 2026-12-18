@@ -352,7 +352,7 @@ if (desktop) {
   const applySettings = settings=>{
     $('#main-pin').hidden = false;$('#main-pin').setAttribute('aria-pressed',String(!!settings.mainPinned));$('#main-pin').title = settings.mainPinned ? 'Turn off Always on top' : 'Always on top';
     $('#notifications-enabled').checked = settings.notificationsEnabled!==false;
-    const status=settings.notificationStatus;$('#notification-status').textContent=status?.error || (status?.lastSent ? 'Windows accepted the last notification.' : status?.supported===false ? 'Notifications are unavailable on this system.' : 'Windows notification settings control banners and sounds.');
+    const error=settings.notificationStatus?.error || '';$('#notification-status').textContent=error;$('#notification-status').hidden=!error;
     $('#shortcut').value = settings.shortcut;$('#widget-autostart').checked = settings.widgetAutoOpen;
     $('#shortcut-status').textContent = settings.shortcutError || `${settings.shortcut} opens quick access.`;
     theme = settings.theme;document.documentElement.dataset.theme = theme;$('#theme').textContent = theme === 'dark' ? 'Use light mode' : 'Use dark mode';
@@ -365,7 +365,6 @@ if (desktop) {
   $('#save-shortcut').onclick = async()=>{const result = await desktop.configure({shortcut:$('#shortcut').value.trim()});if (result.error) $('#shortcut-status').textContent = result.error;else applySettings(result.settings);};
   $('#widget-autostart').onchange = async event=>{const result = await desktop.configure({widgetAutoOpen:event.target.checked});if (result.error) notify(result.error);};
   $('#notifications-enabled').onchange=async event=>{const result=await desktop.configure({notificationsEnabled:event.target.checked});if(result.error)notify(result.error);};
-  $('#test-notification').onclick=()=>command('test-notification');
   desktop.onSettingsChanged(applySettings);
   desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {const task=taskById(command.taskId);if(!task)return;if(command.fromNotification){state.view='calendar';state.date=task.due || today();state.query='';state.tag='';$('#search').value='';render();}openTask(command.taskId);}});
   desktop.onWorkspaceChanged(next=>{

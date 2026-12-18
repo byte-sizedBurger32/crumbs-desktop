@@ -31,7 +31,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,regist
     const start=test?'':new Date(reminder.start).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const title=test?'Crumbs notification test':task.title,body=test?'Task reminders are ready. Click to open Crumbs.':`${reminder.before ? 'Upcoming task' : 'Task starting'} · ${start}`;
     try {
-      const notification=new Notification({title,body,icon:path.join(root,'assets','crumbs.ico'),...(process.platform==='win32'?{toastXml:`<toast launch="${xml(new URLSearchParams({task:id}).toString())}"><visual><binding template="ToastGeneric"><text>${xml(title)}</text><text>${xml(body)}</text></binding></visual></toast>`}:{})});
+      const notification=new Notification({title,body,icon:path.join(root,'assets','crumbs.ico'),...(process.platform==='win32'?{toastXml:`<toast duration="long" launch="${xml(new URLSearchParams({task:id}).toString())}"><visual><binding template="ToastGeneric"><text>${xml(title)}</text><text>${xml(body)}</text></binding></visual><audio src="ms-winsoundevent:Notification.Default" loop="false"/></toast>`}:{})});
       pending.add(key);active.set(key,notification);
       notification.on('show',()=>{pending.delete(key);error='';if(!test){delivered[key]=Date.now();persist();}lastSent=new Date().toISOString();report();});
       notification.on('failed',(_event,message)=>{pending.delete(key);active.delete(key);failed.set(key,Date.now());error=`Windows could not display the notification${message ? ': '+message : '.'}`;report();});
