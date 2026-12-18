@@ -1,3 +1,4 @@
+import {reminderOptions,reminderValue} from './reminders.js';
 import {installTimePicker} from './time-picker.js';
 import {installNoteDocument} from './note-document.js';
 import {installImageMarkup} from './image-markup.js';
@@ -24,6 +25,7 @@ try {
 let savedBase = structuredClone(data), syncConflict = false;
 const captureScreenshots = new ScreenshotDraft({zone:$('#capture'),container:$('#capture-media'),getNotes:()=>data.notes,onError:message=>notify(message)});
 installImageViewer(()=>data);
+$('#task-reminder').innerHTML=reminderOptions(0);
 try {state.mode = localStorage.getItem('crumbs.calendarMode') === 'week' ? 'week' : 'month';$('#calendar-mode').value = state.mode;} catch {}
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 try { theme = localStorage.getItem('crumbs.theme') || theme; } catch {}
@@ -134,7 +136,7 @@ function renderTaskEditor() {
   $('#summary').hidden = true; $('#editor').hidden = false;
   const source = task.source, sourceNote = source && noteById(source.noteId);
   $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Due date<input type="date" data-task-field="due" value="${escape(task.due)}"></label><label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
-  $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label></div>`);
+  $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label><label>Reminder<select data-task-field="reminderMinutes" aria-label="Task reminder">${reminderOptions(task.reminderMinutes===null ? null : task.reminderMinutes ?? 0)}</select></label></div>`);
   $('#delete-task').insertAdjacentHTML('beforebegin',attachmentGallery(task));
 }
 function renderNotes() {
@@ -256,7 +258,7 @@ document.addEventListener('input',event=>{
   const input = event.target, taskField = input.dataset.taskField, noteField = input.dataset.noteField;
   if (taskField) {
     const task = taskById(state.taskId), candidate = {...task}; input.setCustomValidity('');
-    candidate[taskField] = taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
+    candidate[taskField] = taskField === 'reminderMinutes' ? reminderValue(input.value) : taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
     if (taskField === 'due' && !input.value) {candidate.startTime = ''; candidate.endTime = '';}
     if (taskField === 'startTime' && input.value) {candidate.due ||= state.date; if (!candidate.endTime || candidate.endTime <= input.value) candidate.endTime = defaultEnd(input.value);}
     if (!validSchedule(candidate)) {input.setCustomValidity('Choose an end time later than the start time, on the same day.'); input.reportValidity(); return;}
@@ -327,7 +329,7 @@ $('#capture').onsubmit = event=>{
   const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
   $('#task-end').setCustomValidity('');
   if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
-  try {createTask(title,due,null,null,{startTime,endTime},captureScreenshots.value());} catch(error) {notify(error.message);return;}
+  try {createTask(title,due,null,null,{startTime,endTime,reminderMinutes:reminderValue($('#task-reminder').value)},captureScreenshots.value());} catch(error) {notify(error.message);return;}
   captureScreenshots.clear();$('#task-title').value = '';$('#capture').hidden = true;
 };
 $('#task-start').oninput = ()=>{if ($('#task-start').value && (!$('#task-end').value || $('#task-end').value <= $('#task-start').value)) $('#task-end').value = defaultEnd($('#task-start').value);$('#task-end').setCustomValidity('');};
@@ -345,10 +347,12 @@ function closeSettings() { $('#settings').hidden = true; $('#settings-toggle').s
 $('#settings-toggle').onclick = ()=>{const open = $('#settings').hidden; $('#settings').hidden = !open; $('#settings-toggle').setAttribute('aria-expanded',String(open));};
 $('#theme').onclick = ()=>{theme = theme === 'dark' ? 'light' : 'dark'; try {localStorage.setItem('crumbs.theme',theme);} catch {} setTheme(); closeSettings();};
 $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.showDataFolder(); closeSettings();};
-for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','quit-app']) $('#'+id).hidden = !desktop;
+for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','notification-settings','quit-app']) $('#'+id).hidden = !desktop;
 if (desktop) {
   const applySettings = settings=>{
     $('#main-pin').hidden = false;$('#main-pin').setAttribute('aria-pressed',String(!!settings.mainPinned));$('#main-pin').title = settings.mainPinned ? 'Turn off Always on top' : 'Always on top';
+    $('#notifications-enabled').checked = settings.notificationsEnabled!==false;
+    const status=settings.notificationStatus;$('#notification-status').textContent=status?.error || (status?.lastSent ? 'Windows accepted the last notification.' : status?.supported===false ? 'Notifications are unavailable on this system.' : 'Windows notification settings control banners and sounds.');
     $('#shortcut').value = settings.shortcut;$('#widget-autostart').checked = settings.widgetAutoOpen;
     $('#shortcut-status').textContent = settings.shortcutError || `${settings.shortcut} opens quick access.`;
     theme = settings.theme;document.documentElement.dataset.theme = theme;$('#theme').textContent = theme === 'dark' ? 'Use light mode' : 'Use dark mode';
@@ -360,8 +364,10 @@ if (desktop) {
   $('#open-widget').onclick = ()=>command('widget');$('#new-sticky').onclick = ()=>command('new-sticky');$('#open-quick').onclick = ()=>command('quick');$('#quit-app').onclick = ()=>command('quit');
   $('#save-shortcut').onclick = async()=>{const result = await desktop.configure({shortcut:$('#shortcut').value.trim()});if (result.error) $('#shortcut-status').textContent = result.error;else applySettings(result.settings);};
   $('#widget-autostart').onchange = async event=>{const result = await desktop.configure({widgetAutoOpen:event.target.checked});if (result.error) notify(result.error);};
+  $('#notifications-enabled').onchange=async event=>{const result=await desktop.configure({notificationsEnabled:event.target.checked});if(result.error)notify(result.error);};
+  $('#test-notification').onclick=()=>command('test-notification');
   desktop.onSettingsChanged(applySettings);
-  desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {state.taskId = command.taskId;renderRight();}});
+  desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {const task=taskById(command.taskId);if(!task)return;if(command.fromNotification){state.view='calendar';state.date=task.due || today();state.query='';state.tag='';$('#search').value='';render();}openTask(command.taskId);}});
   desktop.onWorkspaceChanged(next=>{
     if (syncConflict || storageError) return;
     const before = data,active = document.activeElement,field = active.dataset?.noteField || active.dataset?.taskField;

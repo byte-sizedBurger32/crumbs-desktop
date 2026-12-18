@@ -1,5 +1,6 @@
 import {validSchedule} from './schedule.js';
 import {noteMarkdown} from './note-images.js';
+import {REMINDER_OPTIONS} from './reminders.js';
 import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './attachments.js';
 export const emptyData = () => ({ version: 1, tasks: [], notes: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
@@ -12,6 +13,7 @@ export function validateData(value) {
     validateAttachments(item.attachments,imageIds);
   }
   for (const task of value.tasks) {
+    if(task.reminderMinutes!==undefined && task.reminderMinutes!==null && !REMINDER_OPTIONS.includes(task.reminderMinutes))throw Error('Choose a valid task reminder.');
     if (!validSchedule(task)) throw Error('Task times need a date and an end later than the start, within the same day.');
     if (typeof task.completed !== 'boolean' || !['none','low','medium','high'].includes(task.priority) || typeof task.due !== 'string' || (task.due && (!/^\d{4}-\d{2}-\d{2}$/.test(task.due) || Number.isNaN(Date.parse(task.due)) || new Date(task.due).toISOString().slice(0,10) !== task.due)) || !Array.isArray(task.noteIds) || task.noteIds.some(id => !value.notes.some(n => n.id === id))) throw Error('This export contains an invalid task or note link.');
     if (task.source != null) {

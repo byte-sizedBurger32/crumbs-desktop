@@ -73,7 +73,7 @@ npm test
 
 Desktop tests launch real Electron apps in isolated data folders and check persistence across restart, native file dialogs, renderer isolation, widget suppression/restoration, sticky focus priority, inline widget capture, centered quick capture, screenshot routing, saved settings, and global-shortcut registration. Unit tests cover calendar boundaries, schedule/attachment validation, overlap layout, multi-window conflicts, source-range movement/deletion, safe note rendering, and export preservation. Browser checks cover the existing calendar/note workflows plus pasted-image previews, every destination, full-size viewing, removal/undo, and portable restore. Both themes are checked at 1440px and 390px. Native tests run serially so focus checks do not interfere with each other. They use isolated profiles and synthetic paste events, without modifying the user's clipboard or workspace. Screenshots are written to `output/previews/`.
 
-There is no remote loading state: the initial view reads the local workspace synchronously. Empty lists, no search results, invalid imports, corrupt stored data, and write failures have explicit states. This version does not include reminders, recurrence, automatic backups, encryption, or device sync. The packaged build is a development distribution, without an installer or code signing.
+There is no remote loading state: the initial view reads the local workspace synchronously. Empty lists, no search results, invalid imports, corrupt stored data, and write failures have explicit states. This version does not include recurrence, automatic backups, encryption, or device sync. The packaged build is a development distribution, without an installer or code signing.
 
 `npm run dev:web` remains available only as a UI development harness.
 
@@ -86,3 +86,13 @@ Drag a screenshot from the note's Screenshots strip into the writing area. Docum
 Choose Annotate on the image or in the strip to draw, highlight, or add text labels. Select Text, enter a label, then click the image to place it. Undo stroke and Clear marks edit the draft; Save annotations commits it. The original image remains intact. Reopen Annotate to change the marks. Placement, width, annotations, and originals are included in JSON backup/restore. Markdown export embeds the annotated image in its note position.
 
 Time fields use a picker that follows Crumbs' light and dark colors. You can also type a 24-hour HH:MM value; Down Arrow opens the picker and Escape closes it.
+
+## Crumbs 1.1 task notifications
+
+Timed tasks notify at their start time by default. Use Reminder when creating a task, or under the task details' time fields, to select Off, At start time, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. The main window, widget, and shortcut capture all support this choice. All-day tasks do not send a notification until they have a start time.
+
+Clicking a notification shows Crumbs, opens the task, and selects its calendar date. Notifications continue while Crumbs runs in the tray; quitting Crumbs stops scheduling new notifications. Keep the app running for reminders. Windows controls whether banners and sounds appear, including Do not disturb behavior.
+
+Use Workspace options > Task notifications to enable or disable reminders globally, send a test notification, or see delivery errors. Packaged Crumbs registers a Start Menu shortcut with its Windows app identity for notifications and click activation. It does not change Windows notification settings.
+
+Recent reminders missed during sleep or a restart catch up within 15 minutes of their reminder time; older reminders are skipped. Completed tasks, deleted tasks, and Off reminders do not fire. Rescheduling a task changes its reminder schedule. A local delivery ledger prevents the same schedule repeating after restart. Reminder preferences are included in workspace JSON backups; the delivery ledger is local desktop state.

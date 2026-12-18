@@ -6,24 +6,26 @@ import {validateData} from '../model.js';
 import {createStore} from './store.js';
 import {createCompanions} from './companions.js';
 import {MAX_TRANSFER_BYTES} from '../attachments.js';
+import {createReminders,registerNotificationShortcut,APP_ID,TOAST_CLSID} from './reminders.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-app.setName('Crumbs');app.setAppUserModelId('local.crumbs.desktop');
+app.setName('Crumbs');app.setAppUserModelId(APP_ID);
+if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-let window,desktop;
+let window,desktop,reminders;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>desktop?.showMain());
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
       return net.fetch(pathToFileURL(path.join(root,file)).toString());
     });
-    const store = createStore(path.join(app.getPath('userData'),'workspace.json'),(data,sender)=>desktop?.broadcast(data,sender));
-    desktop = createCompanions({root,store,getMain:()=>window});
+    const store = createStore(path.join(app.getPath('userData'),'workspace.json'),(data,sender)=>{desktop?.broadcast(data,sender);reminders?.refresh();});
+    desktop = createCompanions({root,store,getMain:()=>window,onPreferencesChanged:()=>reminders?.refresh(),getNotificationStatus:()=>reminders?.status(),testNotification:()=>reminders?.test()});
     const trusted = sender=>desktop.trusted(sender);
     ipcMain.on('app:theme',(event,theme)=>{if (trusted(event.sender)) desktop.setTheme(theme);});
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
@@ -67,6 +69,9 @@ else {
       window.loadURL('crumbs://app/');
     }
     Menu.setApplicationMenu(null);createWindow();desktop.start();
+    const registrationError=registerNotificationShortcut();
+    reminders=createReminders({store,getSettings:desktop.settings,root,registrationError,openTask:taskId=>desktop.showMain(taskId ? {taskId,fromNotification:true} : undefined),onStatus:()=>desktop.broadcastSettings()});
+    desktop.broadcastSettings();
     app.on('activate',()=>desktop.showMain());
   });
 }

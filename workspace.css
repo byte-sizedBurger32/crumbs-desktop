@@ -99,6 +99,8 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 #time-properties {display:grid;gap:13px}.task-properties .all-day-setting input {width:15px;height:15px;justify-self:start}
 .capture input:is([type=time],.time-input) {width:95px;font-size:11px;padding-inline:4px}
 .capture-time {display:flex;gap:5px;align-items:center;font-size:10px;color:var(--muted)}
+.capture-reminder {display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted)}.capture-reminder select {font-size:11px;max-width:140px}
+#notification-settings {padding:7px 8px;font-size:11px}#notification-settings summary {padding:4px 0}#notification-settings label {display:block;margin:10px 0}#notification-settings p {font-size:10px;line-height:1.6;color:var(--muted)}#notification-settings input {accent-color:var(--accent)}
 .settings {max-height:calc(100vh - 70px);overflow:auto;width:250px}
 #quick-access-settings {padding:7px 8px;font-size:11px}#quick-access-settings summary {cursor:default;padding:4px 0}
 #quick-access-settings label {display:block;margin-top:12px;line-height:1.6}#shortcut {display:block;width:100%;margin-top:5px;font-size:12px}
