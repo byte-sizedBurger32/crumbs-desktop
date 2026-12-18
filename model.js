@@ -9,6 +9,10 @@ export function validateData(value) {
   }
   for (const task of value.tasks) {
     if (typeof task.completed !== 'boolean' || !['none','low','medium','high'].includes(task.priority) || typeof task.due !== 'string' || (task.due && (!/^\d{4}-\d{2}-\d{2}$/.test(task.due) || Number.isNaN(Date.parse(task.due)) || new Date(task.due).toISOString().slice(0,10) !== task.due)) || !Array.isArray(task.noteIds) || task.noteIds.some(id => !value.notes.some(n => n.id === id))) throw Error('This export contains an invalid task or note link.');
+    if (task.source != null) {
+      const source = task.source, note = value.notes.find(n => n.id === source.noteId);
+      if (!note || !task.noteIds.includes(source.noteId) || !Number.isInteger(source.start) || !Number.isInteger(source.end) || source.start < 0 || source.end < source.start || source.end > note.body.length || typeof source.quote !== 'string' || typeof source.originalQuote !== 'string' || typeof source.missing !== 'boolean' || (!source.missing && note.body.slice(source.start,source.end) !== source.quote)) throw Error('This export contains an invalid note passage reference.');
+    }
   }
   if (value.notes.some(n => typeof n.body !== 'string')) throw Error('This export contains an invalid note.');
   return { version: 1, tasks: value.tasks, notes: value.notes };
@@ -19,6 +23,6 @@ export function matching(data, query = '', tag = '') {
   return { tasks: data.tasks.filter(matches), notes: data.notes.filter(matches) };
 }
 export function markdownExport(data) {
-  const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}`);
+  const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}${t.source ? `\n  Source passage (${t.source.noteId}, ${t.source.start}:${t.source.end}${t.source.missing ? ', removed' : ''}): ${JSON.stringify(t.source.quote)}` : ''}`);
   return `# Crumbs\n\n## Tasks\n\n${taskLines.join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}`).join('\n\n')}\n`;
 }

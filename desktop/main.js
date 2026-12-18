@@ -16,7 +16,7 @@ else {
   app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.show(); window?.focus(); });
   app.whenReady().then(() => {
     const workspace = path.join(app.getPath('userData'), 'workspace.json');
-    const allowed = new Set(['index.html','desktop.css','compact.css','app.js','model.js']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js']);
     protocol.handle('crumbs', request => {
       const url = new URL(request.url);
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -24,14 +24,19 @@ else {
       return net.fetch(pathToFileURL(path.join(root,file)).toString());
     });
     const trusted = sender => sender === window?.webContents && sender.getURL().startsWith('crumbs://app/');
-    ipcMain.on('app:theme', (event,theme) => { if (trusted(event.sender) && ['light','dark'].includes(theme)) nativeTheme.themeSource = theme; });
+    ipcMain.on('app:theme', (event,theme) => {
+      if (!trusted(event.sender) || !['light','dark'].includes(theme)) return;
+      nativeTheme.themeSource = theme;
+      window.setTitleBarOverlay({color:theme === 'dark' ? '#252622' : '#f2eee7',symbolColor:theme === 'dark' ? '#ece8de' : '#342f2a',height:56});
+    });
+    ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
     ipcMain.handle('app:context-menu', (event,item) => {
-      if (!trusted(event.sender) || !item || !['tasks','notes'].includes(item.type)) return null;
+      if (!trusted(event.sender) || !item || !['tasks','notes','selection'].includes(item.type)) return null;
       return new Promise(resolve => {
         let action = null;
-        const entries = [{label:'Open',click:() => { action = 'open'; }}];
+        const entries = item.type === 'selection' ? [{label:'Create task from selection',click:()=>{action = 'create-task';}},{type:'separator'},{role:'copy'},{role:'paste'}] : [{label:'Open',click:() => { action = 'open'; }}];
         if (item.type === 'tasks') entries.push({label:item.completed ? 'Mark incomplete' : 'Complete task',click:() => { action = 'complete'; }});
-        entries.push({type:'separator'},{label:item.type === 'tasks' ? 'Delete task' : 'Delete note',click:() => { action = 'delete'; }});
+        if (item.type !== 'selection') entries.push({type:'separator'},{label:item.type === 'tasks' ? 'Delete task' : 'Delete note',click:() => { action = 'delete'; }});
         Menu.buildFromTemplate(entries).popup({window,callback:() => resolve(action)});
       });
     });
@@ -63,7 +68,7 @@ else {
       try { const text = readFileSync(result.filePaths[0],'utf8'); if (text.length > 20*1024*1024) throw Error(); return {data:validateData(JSON.parse(text))}; } catch { return {error:'Choose a valid Crumbs JSON export smaller than 20 MB.'}; }
     });
     function createWindow() {
-      window = new BrowserWindow({width:1280,height:860,minWidth:740,minHeight:560,title:'Crumbs',icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f8f5ef',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+      window = new BrowserWindow({width:1340,height:860,minWidth:880,minHeight:600,title:'Crumbs',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2eee7',symbolColor:'#342f2a',height:56},icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f2eee7',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
       window.webContents.session.setPermissionRequestHandler((_wc,_permission,callback) => callback(false));
       window.webContents.session.setPermissionCheckHandler(() => false);
       window.webContents.on('will-navigate', event => event.preventDefault());
@@ -74,12 +79,7 @@ else {
       window.once('ready-to-show', () => { if (!process.env.CRUMBS_TEST_DATA) window.show(); });
       window.loadURL('crumbs://app/');
     }
-    const command = name => window?.webContents.send('app:command',name);
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
-      {label:'File',submenu:[{label:'New task',accelerator:'CmdOrCtrl+N',click:() => command('new-task')},{label:'New note',accelerator:'CmdOrCtrl+Shift+N',click:() => command('new-note')},{type:'separator'},{label:'Export workspace…',click:() => command('export')},{label:'Restore workspace…',click:() => command('restore')},{type:'separator'},{label:'Show data folder',click:() => shell.openPath(app.getPath('userData'))},{type:'separator'},{role:'quit'}]},
-      {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
-      {label:'View',submenu:[{label:'Find',accelerator:'CmdOrCtrl+F',click:() => command('find')},{label:'Switch theme',click:() => command('theme')},{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]}
-    ]));
+    Menu.setApplicationMenu(null);
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });

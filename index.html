@@ -4,47 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f8f5ef">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Crumbs</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="desktop.css">
-  <link rel="stylesheet" href="compact.css">
+  <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
-  <header class="app-toolbar" aria-label="Application toolbar">
-    <span class="app-name">Crumbs<span aria-hidden="true">.</span></span>
-    <button id="new-task" title="New task (Ctrl+N)"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New task</button>
-    <button id="new-note" title="New note (Ctrl+Shift+N)"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2H3v12h10V6L9 2Zm0 0v4h4M5 9h6M5 11h4"/></svg>New note</button>
-    <label class="search"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="sr-only">Search</span><input id="search" type="search" placeholder="Search tasks and notes" autocomplete="off"><kbd aria-hidden="true">Ctrl F</kbd></label>
-    <button id="theme">Switch theme</button>
+  <header class="titlebar">
+    <button id="sidebar-toggle" class="icon-button" aria-label="Toggle sidebar" title="Toggle sidebar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8 4v12"/></svg></button>
+    <span class="wordmark">Crumbs<span>.</span></span><span class="title-divider"></span><span id="location">Calendar</span>
+    <label class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><span class="sr-only">Search tasks and notes</span><input id="search" type="search" placeholder="Search anything" autocomplete="off"><kbd>Ctrl F</kbd></label>
+    <button id="new-note" class="icon-button" aria-label="New note" title="New note (Ctrl+Shift+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-5M9 11l1-4 5-5 3 3-5 5-4 1Z"/></svg></button>
+    <button id="settings-toggle" class="icon-button" aria-label="Workspace options" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></svg></button>
   </header>
   <aside class="sidebar">
+    <button id="new-task" class="create-button"><span aria-hidden="true">+</span> New task <kbd>Ctrl N</kbd></button>
     <nav aria-label="Workspace">
-      <button data-view="today" class="nav-item"><svg aria-hidden="true" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1"/><path d="M5 2v3m6-3v3M3 7h10"/></svg>Today</button>
-      <button data-view="tasks" class="nav-item"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 4 1 1 2-2m2 1h7M2 8h3m2 0h7M2 12h3m2 0h7"/></svg>All tasks</button>
-      <button data-view="notes" class="nav-item"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2H3v12h10V6L9 2Zm0 0v4h4M5 9h6M5 11h4"/></svg>Notes</button>
-      <button data-view="completed" class="nav-item"><svg aria-hidden="true" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="m5 8 2 2 4-4"/></svg>Completed</button>
+      <button data-view="calendar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="3"/><path d="M6 2v4m8-4v4M3 8h14M6 11h2m3 0h3M6 14h2"/></svg>Calendar</button>
+      <button data-view="notes"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2" width="12" height="16" rx="2"/><path d="M7 6h6M7 10h6M7 14h4"/></svg>Notes</button>
+      <button data-view="tasks"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 1.5 1.5L7 3.5M10 5h7M3 11h4m3 0h7M3 16h4m3 0h7"/></svg>All tasks</button>
+      <button data-view="completed"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m6 10 3 3 5-6"/></svg>Completed</button>
     </nav>
-    <div class="tag-nav"><h2>Tags</h2><div id="tags"></div></div>
-    <div class="sidebar-bottom">
-      <button id="export">Export data</button>
-      <button id="markdown-export">Export Markdown</button>
-      <button id="restore">Restore data</button>
-      <input id="restore-file" type="file" accept=".json,application/json" hidden>
-    </div>
+    <div id="mini-calendar" class="mini-calendar"></div>
+    <section class="tags-section"><h2>Tags</h2><div id="tags"></div></section>
+    <div class="sidebar-footer"><span class="local-dot" aria-hidden="true"></span><span id="storage-status">On this device</span><span id="item-count"></span></div>
   </aside>
   <main id="main">
-    <header class="page-header"><h1 id="page-title">Today</h1><p id="dateline"></p><label class="sort">Sort by<select id="sort" aria-label="Sort tasks"><option value="due">Due date</option><option value="priority">Priority</option><option value="title">Title</option></select></label></header>
-    <form id="capture" class="capture"><span aria-hidden="true">+</span><input id="task-title" aria-label="New task title" placeholder="What needs doing?" required maxlength="500" autocomplete="off"><button type="submit">Add task <kbd aria-hidden="true">Enter</kbd></button></form>
-    <div id="list-columns" class="list-columns" aria-hidden="true"><span>Task</span><span>Due</span><span>Priority</span></div>
-    <section id="list" aria-label="Tasks and notes"></section>
+    <header class="view-header"><h1 id="page-title"></h1><div id="calendar-controls"><button id="previous" class="icon-button" aria-label="Previous period">‹</button><button id="next" class="icon-button" aria-label="Next period">›</button><button id="today">Today</button><select id="calendar-mode" aria-label="Calendar view"><option value="month">Month</option><option value="week">Week</option></select></div><label id="task-controls" hidden>Sort by<select id="task-sort" aria-label="Sort tasks"><option value="due">Due date</option><option value="priority">Priority</option><option value="title">Title</option></select></label></header>
+    <form id="capture" class="capture" hidden><input id="task-title" aria-label="New task title" placeholder="What needs doing?" required maxlength="500" autocomplete="off"><input id="task-date" type="date" aria-label="New task due date"><button type="submit" class="primary">Add task</button><button id="capture-close" type="button" class="icon-button" aria-label="Cancel task">×</button></form>
+    <section id="calendar" aria-label="Task calendar"></section>
+    <section id="list" aria-label="Tasks and notes" hidden></section>
+    <section id="note-workspace" aria-label="Notes workspace" hidden><div id="note-list"></div><article id="note-document"></article></section>
     <p id="save-state" role="status"></p>
   </main>
-  <aside id="editor" class="editor" aria-label="Details" hidden></aside>
-  <footer class="statusbar"><span id="item-count"></span><span id="storage-status"></span></footer>
+  <aside id="right-pane" aria-label="Task summary"><div id="summary"></div><div id="editor" hidden></div></aside>
+  <div id="selection-menu" class="selection-menu" hidden><span id="selection-excerpt"></span><button id="selection-to-task">Create task from selection <span aria-hidden="true">↗</span></button></div>
+  <div id="settings" class="settings" hidden><h2>Workspace</h2><button id="theme">Switch theme</button><hr><button id="export">Export workspace…</button><button id="markdown-export">Export Markdown…</button><button id="restore">Restore workspace…</button><button id="data-folder">Show data folder</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div>
   <div id="notice" class="notice" role="status" hidden><span></span><button id="undo">Undo</button><button id="dismiss" aria-label="Dismiss notification">×</button></div>
-  <dialog id="restore-dialog"><form method="dialog"><h2>Replace your workspace?</h2><p>Restore replaces all current tasks and notes. Export your current workspace first if you want to keep it.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="restore" class="primary">Replace and restore</button></div></form></dialog>
-  <script type="module" src="app.js"></script>
+  <dialog id="restore-dialog"><form method="dialog"><h2>Replace your workspace?</h2><p>This replaces your current tasks and notes. Export a copy first if you want to keep them.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="restore" class="primary">Replace and restore</button></div></form></dialog>
+  <script type="module" src="workspace.js"></script>
 </body>
 </html>
