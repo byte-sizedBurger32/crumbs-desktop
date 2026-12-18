@@ -1,16 +1,19 @@
 # Crumbs
 
-A local task tracker with linked notes. No account, remote services, external fonts, or telemetry.
+A Windows desktop task tracker with linked notes. No account, remote services, external fonts, or telemetry.
 
 ## Run
 
-Requires Node.js. From this folder, run:
+Double-click `dist/Crumbs-win32-x64/Crumbs.exe`. Keep the whole `Crumbs-win32-x64` folder together. The packaged app includes its runtime: no Node.js installation, browser, server, or internet connection is needed to use it.
+
+For development, install Node.js, then run from this folder:
 
 ```powershell
+npm install
 npm start
 ```
 
-Open http://localhost:4317. Keep the process running while using Crumbs. The app itself needs no package installation or internet connection. Use the same browser and address to return to your data. Set the `PORT` environment variable if needed; changing the address or port creates a separate browser storage location.
+This opens Crumbs in its own desktop window. Build the Windows app with `npm run package`.
 
 ## First version
 
@@ -22,9 +25,10 @@ Open http://localhost:4317. Keep the process running while using Crumbs. The app
 - Search across task titles, note titles and bodies, and tags. Sort tasks by date, priority, or title.
 - Light and dark themes follow the system initially; an explicit choice persists.
 - JSON export/restore and Markdown export. Restore validates data and asks before replacing the workspace.
-- Mobile task and note editing at 390px, plus desktop list/detail layout.
+- Native File/Edit/View menus, keyboard shortcuts, Save/Open file dialogs, and a single application instance.
+- Desktop list/detail layout, with responsive layouts retained for narrow screens.
 
-Data is stored in this browser's localStorage on this device. Clearing browser data removes it. Export JSON to keep a portable backup; JSON is the restore format. Markdown is for reading in another editor. If a different tab changes the workspace, this tab blocks further saves and asks you to reload. Concurrent editing is not supported.
+The desktop app stores tasks and notes in `%APPDATA%/Crumbs/workspace.json`, using an atomic file replacement on save. File → Show data folder opens this location. Theme preferences live in the app's own profile. Export JSON for a portable backup; JSON is the restore format. Markdown is for reading in another editor. If you entered data in the earlier browser prototype, export its JSON and restore it in the desktop app; the app does not automatically read your browser profile.
 
 ## Checks
 
@@ -33,8 +37,10 @@ npm install
 npm test
 ```
 
-Start the app first. The test suite uses a locally installed Microsoft Edge in headless mode through Playwright. Tests use isolated browser profiles; they do not populate your workspace. Screenshots are written to `output/previews/`.
+The desktop test launches the real Electron app in an isolated data folder and checks persistence across a full restart, native menus, and renderer isolation. The visual/browser suite uses locally installed Microsoft Edge through Playwright and its own temporary development server. Tests do not populate your workspace. Screenshots are written to `output/previews/`.
 
-There is no remote loading state: the initial view reads local storage synchronously. Empty lists, no search results, invalid imports, corrupt stored data, and write failures have explicit states. This version does not include reminders, recurrence, automatic backups, encryption, or device sync.
+There is no remote loading state: the initial view reads the local workspace synchronously. Empty lists, no search results, invalid imports, corrupt stored data, and write failures have explicit states. This version does not include reminders, recurrence, automatic backups, encryption, or device sync. The packaged build is a development distribution, without an installer or code signing.
+
+`npm run dev:web` remains available only as a UI development harness.
 
 See [the design review and undo instructions](review/DESIGN_REVIEW.md) for section diffs.

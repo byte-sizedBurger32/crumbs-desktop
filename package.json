@@ -3,11 +3,18 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "main": "desktop/main.js",
+  "productName": "Crumbs",
+  "description": "A local desktop task tracker with linked notes",
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
+    "start": "electron .",
+    "dev:web": "node server.js",
+    "package": "node scripts/package.js",
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@electron/packager": "^20.3.1",
+    "@playwright/test": "^1.66.1",
+    "electron": "^45.8.2"
   }
 }
