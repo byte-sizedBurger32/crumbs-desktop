@@ -40,6 +40,7 @@ This opens Crumbs in its own desktop window. Build the Windows app with `npm run
 
 ## Widget, sticky notes, and quick access
 
+- The titlebar **pin button** toggles Always on top for the main window. Its highlighted state and preference persist between launches.
 - **Alt+Space** opens or hides a compact Quick task window while Crumbs is running. Escape dismisses it and keeps the draft. The title alone is enough to capture a task; date and times are optional. Change the shortcut in **… → Quick access settings**. If Windows or another app has claimed the shortcut, Crumbs reports that and keeps the previously working shortcut.
 - The system-tray icon offers Open Crumbs, Quick task, Calendar widget, New sticky note, and Quit Crumbs. Clicking it opens Quick task. Your desktop shortcut brings the main window back, including when it is hidden in the tray.
 - The **calendar widget opens with Crumbs by default**, as requested. It is a separate frameless, translucent month calendar with a day agenda. Drag its header to move it, adjust its Opacity slider from 40% to 100%, and use the pin button for Always on top. Opacity, pinning, and position persist. Toggle startup behavior in Quick access settings.

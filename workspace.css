@@ -27,6 +27,7 @@ kbd {font:10px "Segoe UI",sans-serif; color:var(--muted); white-space:nowrap}
 .titlebar {grid-area:title; display:flex; align-items:center; gap:7px; padding:0 18px 0 13px; background:var(--frame); user-select:none; -webkit-app-region:drag}
 .native-desktop .titlebar {padding-right:152px}
 .titlebar button,.titlebar input,.titlebar .search { -webkit-app-region:no-drag }
+#main-pin[aria-pressed=true] {color:var(--accent);background:var(--tint)}
 .wordmark {font:600 21px Georgia,serif; letter-spacing:-.5px; margin-left:3px}
 .wordmark>span {color:var(--accent)}
 .title-divider {height:16px; width:1px; background:var(--line); margin:0 8px 0 13px}
@@ -75,12 +76,13 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .calendar-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(98px,1fr)); flex:1; border-top:1px solid var(--line)}
 .week .calendar-grid {grid-template-rows:minmax(300px,1fr)}
 .hourly-week {overflow:hidden!important}
-.week-header,.all-day-row {display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));flex-shrink:0;border-bottom:1px solid var(--line)}
+.week-header,.all-day-row {display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));flex-shrink:0;border-bottom:1px solid var(--line);position:sticky;background:var(--surface)}
+.week-header {top:0;z-index:4;min-height:48px}
 .week-date {display:flex;align-items:center;justify-content:center;gap:7px;font-size:10px;color:var(--muted);padding:0 0 13px}
 .week-date>button {font-size:20px;padding:4px 7px;border:0;border-radius:50%;width:35px;height:35px;color:var(--ink)}
 .week-date.today>button {background:var(--accent);color:var(--surface)}
 .time-zone {font-size:9px;color:var(--muted);text-align:center;padding-top:12px}
-.all-day-row {min-height:40px;max-height:120px;overflow:auto}
+.all-day-row {min-height:40px;top:48px;z-index:3}
 .all-day-row>span {font-size:9px;color:var(--muted);padding:12px 3px;text-align:center}
 .all-day-cell {min-width:0;padding:3px;border-left:1px solid var(--line)}
 .week-scroll {min-height:0;flex:1;overflow:auto}

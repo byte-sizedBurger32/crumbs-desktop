@@ -348,12 +348,14 @@ $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.s
 for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','quit-app']) $('#'+id).hidden = !desktop;
 if (desktop) {
   const applySettings = settings=>{
+    $('#main-pin').hidden = false;$('#main-pin').setAttribute('aria-pressed',String(!!settings.mainPinned));$('#main-pin').title = settings.mainPinned ? 'Turn off Always on top' : 'Always on top';
     $('#shortcut').value = settings.shortcut;$('#widget-autostart').checked = settings.widgetAutoOpen;
     $('#shortcut-status').textContent = settings.shortcutError || `${settings.shortcut} opens quick access.`;
     theme = settings.theme;document.documentElement.dataset.theme = theme;$('#theme').textContent = theme === 'dark' ? 'Use light mode' : 'Use dark mode';
     try {localStorage.setItem('crumbs.theme',theme);} catch {}
   };
   applySettings(desktop.bootstrap().settings);
+  $('#main-pin').onclick = async()=>{const result = await desktop.configure({mainPinned:$('#main-pin').getAttribute('aria-pressed') !== 'true'});if (result.error) notify(result.error);else applySettings(result.settings);};
   const command = async(name,payload)=>{closeSettings();const result = await desktop.action(name,payload);if (result.error) notify(result.error);};
   $('#open-widget').onclick = ()=>command('widget');$('#new-sticky').onclick = ()=>command('new-sticky');$('#open-quick').onclick = ()=>command('quick');$('#quit-app').onclick = ()=>command('quit');
   $('#save-shortcut').onclick = async()=>{const result = await desktop.configure({shortcut:$('#shortcut').value.trim()});if (result.error) $('#shortcut-status').textContent = result.error;else applySettings(result.settings);};

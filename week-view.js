@@ -10,7 +10,7 @@ export function weekHTML(date,tasks,today) {
     const slots = Array.from({length:48},(_,index)=>`<button class="time-slot" data-add-day="${day}" data-add-time="${clock(index*30)}" aria-label="Add task on ${day} at ${escape(timeLabel(clock(index*30)))}"></button>`).join('');
     return `<div class="timeline-day calendar-day" data-calendar-day="${day}">${slots}${events}</div>`;
   }).join('');
-  return `<div class="week-header"><span class="time-zone" title="${escape(Intl.DateTimeFormat().resolvedOptions().timeZone)}">Local</span>${headers}</div><div class="all-day-row"><span>All day</span>${allDay}</div><div id="week-scroll" class="week-scroll"><div class="time-grid"><div class="hour-labels">${Array.from({length:24},(_,hour)=>`<span>${hour === 0 ? '' : escape(timeLabel(clock(hour*60)))}</span>`).join('')}</div>${columns}</div></div>`;
+  return `<div id="week-scroll" class="week-scroll"><div class="week-header"><span class="time-zone" title="${escape(Intl.DateTimeFormat().resolvedOptions().timeZone)}">Local</span>${headers}</div><div class="all-day-row"><span>All day</span>${allDay}</div><div class="time-grid"><div class="hour-labels">${Array.from({length:24},(_,hour)=>`<span>${hour === 0 ? '' : escape(timeLabel(clock(hour*60)))}</span>`).join('')}</div>${columns}</div></div>`;
 }
 export function positionWeekEvents(root) {
   root.querySelectorAll('.time-event').forEach(event=>{

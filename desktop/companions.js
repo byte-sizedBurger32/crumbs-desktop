@@ -7,7 +7,7 @@ import {attachScreenshots} from '../attachments.js';
 
 export function createCompanions({root,store,getMain}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
-  const defaults = {shortcut:'Alt+Space',widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  const defaults = {shortcut:'Alt+Space',mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
   let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
@@ -131,6 +131,7 @@ export function createCompanions({root,store,getMain}) {
       const widget = locate('widget');if (widget) widget.window.setOpacity(preferences.widgetOpacity);
     }
     if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;syncWidget();}
+    if (typeof patch.mainPinned === 'boolean') {preferences.mainPinned = patch.mainPinned;const main = getMain();if (main) setLayer(main,patch.mainPinned);}
     savePreferences();broadcastSettings();return {ok:true,settings:settings()};
   });
   ipcMain.on('companion:edit-note',(event,{noteId,field,value,expected}={})=>{
@@ -190,6 +191,7 @@ export function createCompanions({root,store,getMain}) {
     });
   }
   function attachMain(win) {
+    setLayer(win,!!preferences.mainPinned);
     for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
     win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});
   }
