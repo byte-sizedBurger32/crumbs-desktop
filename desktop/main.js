@@ -16,7 +16,7 @@ else {
   app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.show(); window?.focus(); });
   app.whenReady().then(() => {
     const workspace = path.join(app.getPath('userData'), 'workspace.json');
-    const allowed = new Set(['index.html','styles.css','responsive.css','app.js','model.js']);
+    const allowed = new Set(['index.html','desktop.css','compact.css','app.js','model.js']);
     protocol.handle('crumbs', request => {
       const url = new URL(request.url);
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -25,6 +25,16 @@ else {
     });
     const trusted = sender => sender === window?.webContents && sender.getURL().startsWith('crumbs://app/');
     ipcMain.on('app:theme', (event,theme) => { if (trusted(event.sender) && ['light','dark'].includes(theme)) nativeTheme.themeSource = theme; });
+    ipcMain.handle('app:context-menu', (event,item) => {
+      if (!trusted(event.sender) || !item || !['tasks','notes'].includes(item.type)) return null;
+      return new Promise(resolve => {
+        let action = null;
+        const entries = [{label:'Open',click:() => { action = 'open'; }}];
+        if (item.type === 'tasks') entries.push({label:item.completed ? 'Mark incomplete' : 'Complete task',click:() => { action = 'complete'; }});
+        entries.push({type:'separator'},{label:item.type === 'tasks' ? 'Delete task' : 'Delete note',click:() => { action = 'delete'; }});
+        Menu.buildFromTemplate(entries).popup({window,callback:() => resolve(action)});
+      });
+    });
     ipcMain.on('workspace:load', event => {
       if (!trusted(event.sender)) { event.returnValue = {error:'Unrecognized app window.'}; return; }
       try { event.returnValue = {data:existsSync(workspace) ? validateData(JSON.parse(readFileSync(workspace,'utf8'))) : emptyData()}; }
@@ -53,7 +63,7 @@ else {
       try { const text = readFileSync(result.filePaths[0],'utf8'); if (text.length > 20*1024*1024) throw Error(); return {data:validateData(JSON.parse(text))}; } catch { return {error:'Choose a valid Crumbs JSON export smaller than 20 MB.'}; }
     });
     function createWindow() {
-      window = new BrowserWindow({width:1280,height:860,minWidth:740,minHeight:560,title:'Crumbs',backgroundColor:'#f8f5ef',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+      window = new BrowserWindow({width:1280,height:860,minWidth:740,minHeight:560,title:'Crumbs',icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f8f5ef',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
       window.webContents.session.setPermissionRequestHandler((_wc,_permission,callback) => callback(false));
       window.webContents.session.setPermissionCheckHandler(() => false);
       window.webContents.on('will-navigate', event => event.preventDefault());
