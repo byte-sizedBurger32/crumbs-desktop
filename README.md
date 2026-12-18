@@ -2,7 +2,7 @@
 
 A Windows desktop app for tasks, notes, and screenshots. Plan work on a calendar, turn note passages into tasks, and keep a calendar widget or sticky note nearby. Data stays on your computer; no account or remote service is required.
 
-Current version: **1.3.0**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
+Current version: **1.4.0**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
 
 ## Features
 
@@ -15,6 +15,7 @@ Current version: **1.3.0**. See the [changelog](CHANGELOG.md) and [release notes
 - Windows reminders for tasks and routines, overdue follow-ups, a notification bell inbox, and click-to-open behavior.
 - Media playback controls and app volume for supported browsers and music players.
 - Current local time defaults when adding a task time.
+- Optional passphrase lock that encrypts tasks, notes, and screenshots.
 - Local autosave, JSON backup/restore, and Markdown export.
 
 ## Run or build
@@ -54,6 +55,6 @@ The [original overview](TASK_TRACKER_OVERVIEW.md) records the brief. The [design
 
 ## Current limits
 
-The distribution is an unsigned Windows x64 app folder, without an installer, auto-updater, or automatic sign-in startup. Tasks use local times and must start and end on the same day. Routines repeat weekly; individual tasks do not recur. There is no cloud sync or encryption. Crumbs keeps one local copy of the workspace from the last successful start, which does not replace an exported backup. JSON is the supported restore format. Saving slows down as screenshots accumulate; see [data limits](docs/DATA_AND_BACKUPS.md#formats-and-limits).
+Builds are unsigned unless you supply a [code-signing certificate](docs/RELEASING.md#signing). The distribution is a Windows x64 app folder, without an installer, auto-updater, or automatic sign-in startup. Tasks use local times and must start and end on the same day. Routines repeat weekly; individual tasks do not recur. There is no cloud sync. Encryption is off until you set a passphrase. Crumbs keeps one local copy of the workspace from the last successful start, which does not replace an exported backup. JSON is the supported restore format.
 
 Windows controls notification banners and sounds. See [notification troubleshooting](docs/USER_GUIDE.md#task-reminders) if a reminder appears only in Notification Center.

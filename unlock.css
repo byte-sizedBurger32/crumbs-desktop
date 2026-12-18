@@ -1,0 +1,8 @@
+:root {--paper:#f2eee7;--ink:#342f2a;--line:#c9c0b3;--accent:#a8452f;--field:#fffdf9}
+@media (prefers-color-scheme:dark) {:root {--paper:#252622;--ink:#ece8de;--line:#55554d;--accent:#d49b28;--field:#30312c}}
+body {margin:0;padding:32px;background:var(--paper);color:var(--ink);font:14px "Segoe UI",sans-serif}
+h1 {margin:0 0 24px;font:400 25px Georgia,serif}
+input {display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);font:inherit}
+input:focus,button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#unlock-status {min-height:20px;margin:10px 0;color:var(--accent)}
+button {padding:9px 18px;border:0;border-radius:7px;background:var(--ink);color:var(--paper);font:inherit}

@@ -2,7 +2,6 @@ import {app,BrowserWindow,Menu,protocol,net,ipcMain,dialog,shell} from 'electron
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
-import {validateData} from '../model.js';
 import {createStore} from './store.js';
 import {createCompanions} from './companions.js';
 import {createWindowsBridge} from './windows-bridge.js';
@@ -14,20 +13,50 @@ app.setName('Crumbs');app.setAppUserModelId(APP_ID);
 if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-let window,desktop,reminders,windows;
+let window,desktop,reminders,windows,unlockWindow;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance',()=>desktop?.showMain());
+  app.on('second-instance',()=>{if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css','unlock.html','unlock.js','unlock.css']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (url.host === 'app' && file.startsWith('image/')) {
+        const name = file.slice(6),bytes = store.image(name);
+        return bytes ? new Response(bytes,{headers:{'Content-Type':name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}}) : new Response('Not found',{status:404});
+      }
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
       return net.fetch(pathToFileURL(path.join(root,file)).toString());
     });
     const store = createStore(path.join(app.getPath('userData'),'workspace.json'),(data,sender)=>{desktop?.broadcast(data,sender);reminders?.refresh();});
+    ipcMain.handle('lock:unlock',async(event,passphrase)=>{
+      if (!unlockWindow || event.sender !== unlockWindow.webContents || !store.locked()) return {error:'Unrecognized window.'};
+      try {await store.unlock(passphrase);} catch(error) {return {error:error.message};}
+      const opened = unlockWindow;unlockWindow = null;begin();opened.destroy();return {ok:true};
+    });
+    if (store.locked()) openUnlockWindow();else begin();
+    function openUnlockWindow() {
+      unlockWindow = new BrowserWindow({width:400,height:330,resizable:false,maximizable:false,fullscreenable:false,title:'Unlock Crumbs',icon:path.join(root,'assets','crumbs.ico'),show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+      Menu.setApplicationMenu(null);restrict(unlockWindow);unlockWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+      const shown = unlockWindow;shown.once('ready-to-show',()=>{if (!process.env.CRUMBS_TEST_DATA) shown.show();});
+      shown.on('closed',()=>{if (unlockWindow === shown) app.quit();});shown.loadURL('crumbs://app/unlock.html');
+    }
+    function restrict(win) {
+      win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));win.webContents.session.setPermissionCheckHandler(()=>false);
+      win.webContents.on('will-navigate',event=>event.preventDefault());
+    }
+    function begin() {
     desktop = createCompanions({root,store,getMain:()=>window,onPreferencesChanged:()=>reminders?.refresh(),getNotificationStatus:()=>reminders?.status(),testNotification:()=>reminders?.test()});
     const trusted = sender=>desktop.trusted(sender);
+    ipcMain.on('lock:enabled',event=>{event.returnValue = trusted(event.sender) && store.encrypted();});
+    ipcMain.handle('lock:change',async(event,payload)=>{
+      if (event.sender !== window?.webContents || !trusted(event.sender)) return {error:'Unrecognized window.'};
+      try {
+        const {action,current,passphrase} = payload || {};
+        const result = action === 'enable' ? await store.enableLock(passphrase) : action === 'change' ? await store.changePassphrase(current,passphrase) : action === 'disable' ? await store.disableLock(current) : {error:'Unrecognized request.'};
+        return {...result,enabled:store.encrypted()};
+      } catch(error) {return {error:error.message,enabled:store.encrypted()};}
+    });
     ipcMain.on('app:theme',(event,theme)=>{if (trusted(event.sender)) desktop.setTheme(theme);});
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
     ipcMain.on('media:state',event=>{event.returnValue=trusted(event.sender) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
@@ -49,20 +78,20 @@ else {
     });
     ipcMain.handle('workspace:export',async(event,format,contents)=>{
       if (!trusted(event.sender) || !['json','md'].includes(format) || typeof contents !== 'string' || new TextEncoder().encode(contents).byteLength>MAX_TRANSFER_BYTES) throw Error('Invalid or oversized export.');
+      let exported;try {exported = store.exportText(format,contents);} catch {return {error:'The export could not be prepared.'};}
       const {filePath,canceled} = await dialog.showSaveDialog(window,{title:'Export Crumbs',defaultPath:`crumbs-${new Date().toISOString().slice(0,10)}.${format}`,filters:[{name:format === 'json' ? 'Crumbs workspace' : 'Markdown',extensions:[format]}]});
       if (canceled || !filePath) return {canceled:true};
-      try {writeFileSync(filePath,contents,'utf8');return {ok:true};} catch {return {error:'The export could not be written. Choose another folder.'};}
+      try {writeFileSync(filePath,exported.contents,'utf8');return {ok:true,missing:exported.missing};} catch {return {error:'The export could not be written. Choose another folder.'};}
     });
     ipcMain.handle('workspace:import',async event=>{
       if (!trusted(event.sender)) throw Error('Unrecognized app window.');
       const result = await dialog.showOpenDialog(window,{title:'Restore Crumbs workspace',properties:['openFile'],filters:[{name:'Crumbs workspace',extensions:['json']}]});
       if (result.canceled) return {canceled:true};
-      try {if (statSync(result.filePaths[0]).size>MAX_TRANSFER_BYTES) throw Error('This export is too large.');const text = readFileSync(result.filePaths[0],'utf8');return {data:validateData(JSON.parse(text))};} catch(error) {return {error:error.code ? 'The selected file could not be read.' : error.message || 'Choose a valid Crumbs JSON export.'};}
+      try {if (statSync(result.filePaths[0]).size>MAX_TRANSFER_BYTES) throw Error('This export is too large.');const text = readFileSync(result.filePaths[0],'utf8');return {data:store.importText(text)};} catch(error) {return {error:error.code ? 'The selected file could not be read.' : error.message || 'Choose a valid Crumbs JSON export.'};}
     });
     function createWindow() {
       window = new BrowserWindow({width:1340,height:860,minWidth:880,minHeight:600,title:'Crumbs',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2eee7',symbolColor:'#342f2a',height:56},icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f2eee7',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
-      window.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));window.webContents.session.setPermissionCheckHandler(()=>false);
-      window.webContents.on('will-navigate',event=>event.preventDefault());
+      restrict(window);
       window.webContents.setWindowOpenHandler(({url})=>{
         if (/^https?:\/\//.test(url)) dialog.showMessageBox(window,{type:'question',buttons:['Cancel','Open link'],defaultId:0,cancelId:0,message:'Open this link in your browser?',detail:url}).then(({response})=>{if (response === 1) shell.openExternal(url);});
         return {action:'deny'};
@@ -77,5 +106,6 @@ else {
     reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : undefined),onStatus:()=>desktop.broadcastSettings()});
     desktop.broadcastSettings();
     app.on('activate',()=>desktop.showMain());
+    }
   });
 }

@@ -438,7 +438,7 @@ function closeSettings() { $('#settings').hidden = true; $('#settings-toggle').s
 $('#settings-toggle').onclick = ()=>{const open = $('#settings').hidden; $('#settings').hidden = !open; $('#settings-toggle').setAttribute('aria-expanded',String(open));};
 $('#theme').onclick = ()=>{theme = theme === 'dark' ? 'light' : 'dark'; try {localStorage.setItem('crumbs.theme',theme);} catch {} setTheme(); closeSettings();};
 $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.showDataFolder(); closeSettings();};
-for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','notification-settings','quit-app']) $('#'+id).hidden = !desktop;
+for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','notification-settings','passphrase-settings','quit-app']) $('#'+id).hidden = !desktop;
 if (desktop) {
   const applySettings = settings=>{
     $('#main-pin').hidden = false;$('#main-pin').setAttribute('aria-pressed',String(!!settings.mainPinned));$('#main-pin').title = settings.mainPinned ? 'Turn off Always on top' : 'Always on top';
@@ -456,6 +456,28 @@ if (desktop) {
   $('#save-shortcut').onclick = async()=>{const result = await desktop.configure({shortcut:$('#shortcut').value.trim()});if (result.error) $('#shortcut-status').textContent = result.error;else applySettings(result.settings);};
   $('#widget-autostart').onchange = async event=>{const result = await desktop.configure({widgetAutoOpen:event.target.checked});if (result.error) notify(result.error);};
   $('#notifications-enabled').onchange=async event=>{const result=await desktop.configure({notificationsEnabled:event.target.checked});if(result.error)notify(result.error);};
+  let lockEnabled = desktop.lockEnabled();
+  const showLock = ()=>{
+    $('#passphrase-intro').textContent = lockEnabled ? 'Crumbs asks for your passphrase when it starts. Use Quit Crumbs to lock it. Exported files are not encrypted.' : 'Encrypt your tasks, notes, and screenshots, and ask for a passphrase when Crumbs starts. A forgotten passphrase cannot be recovered. Reminders wait until you unlock Crumbs.';
+    $('#passphrase-current-field').hidden = $('#passphrase-off').hidden = !lockEnabled;$('#passphrase-save').textContent = lockEnabled ? 'Change passphrase' : 'Turn on';
+  };
+  const changeLock = async(action,done)=>{
+    const status = $('#passphrase-status'),buttons = [$('#passphrase-save'),$('#passphrase-off')];buttons.forEach(button=>{button.disabled = true;});status.textContent = 'Working…';
+    try {
+      const result = await desktop.changeLock({action,current:$('#passphrase-current').value,passphrase:$('#passphrase-new').value});
+      if (typeof result.enabled === 'boolean') lockEnabled = result.enabled;
+      if (!result.error) $('#passphrase-form').reset();
+      showLock();status.textContent = result.error || result.warning || done;
+    } catch {status.textContent = 'The passphrase could not be changed.';} finally {buttons.forEach(button=>{button.disabled = false;});}
+  };
+  $('#passphrase-form').onsubmit = event=>{
+    event.preventDefault();
+    if ($('#passphrase-new').value.length < 8) {$('#passphrase-status').textContent = 'Use a passphrase of at least 8 characters.';return;}
+    if ($('#passphrase-new').value !== $('#passphrase-repeat').value) {$('#passphrase-status').textContent = 'The new passphrases do not match.';return;}
+    changeLock(lockEnabled ? 'change' : 'enable',lockEnabled ? 'Passphrase changed.' : 'Passphrase lock is on.');
+  };
+  $('#passphrase-off').onclick = ()=>changeLock('disable','Passphrase lock is off.');
+  showLock();
   desktop.onSettingsChanged(applySettings);
   desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if(command.scheduleId)openNotificationTask(command.scheduleId,command);if (command.taskId) {if(command.fromNotification)openNotificationTask(command.taskId,command);else openTask(command.taskId);}});
   desktop.onWorkspaceChanged(next=>{
@@ -509,7 +531,7 @@ document.addEventListener('contextmenu',async event=>{
 async function exportData(format) {
   closeSettings(); const contents = format === 'json' ? JSON.stringify(data,null,2) : markdownExport(data);
   try {
-    if (desktop) { const result = await desktop.exportFile(format,contents); if (result.error) notify(result.error); else if (result.ok) notify('Export saved.'); return; }
+    if (desktop) { const result = await desktop.exportFile(format,contents); if (result.error) notify(result.error); else if (result.ok) notify(result.missing ? `Export saved without ${result.missing} screenshot file${result.missing === 1 ? '' : 's'} that could not be read.` : 'Export saved.'); return; }
     const url = URL.createObjectURL(new Blob([contents],{type:format === 'json' ? 'application/json' : 'text/markdown'}));
     const link = document.createElement('a'); link.href = url; link.download = `crumbs-${today()}.${format}`; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   } catch { notify('Export could not be saved. Choose another folder.'); }

@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('crumbsDesktop', {
+  unlock: passphrase => ipcRenderer.invoke('lock:unlock',passphrase),
+  changeLock: payload => ipcRenderer.invoke('lock:change',payload),
+  lockEnabled: () => ipcRenderer.sendSync('lock:enabled'),
   mediaState: () => ipcRenderer.sendSync('media:state'),
   controlMedia: payload => ipcRenderer.invoke('media:control',payload),
   onMediaChanged: callback => ipcRenderer.on('media:changed',(_event,state)=>callback(state)),

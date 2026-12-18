@@ -40,6 +40,12 @@ The calendar widget opens with Crumbs by default. Its **Opacity** slider fades t
 
 Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Crumbs does not automatically start when you sign in to Windows.
 
+## Passphrase lock
+
+Open **... > Passphrase lock** to encrypt your workspace and require a passphrase when Crumbs starts. Use at least 8 characters; a few unrelated words are stronger than one short word. **A forgotten passphrase cannot be recovered.**
+
+Crumbs stays unlocked until you choose **Quit Crumbs**. Closing the window is not enough, because the app keeps running in the tray. Reminders wait until you unlock it. Exported files are not encrypted. See [data and backups](DATA_AND_BACKUPS.md#passphrase-lock) for details.
+
 ## Task reminders
 
 Timed tasks notify at start by default. Routines notify for each occurrence using the same choices. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. All-day tasks do not notify until they have a start time. **... > Task reminders** controls reminders globally.

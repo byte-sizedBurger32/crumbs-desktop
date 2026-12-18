@@ -3,10 +3,11 @@ import {validRoutine,routineLabel} from './schedules.js';
 import {noteMarkdown} from './note-images.js';
 import {REMINDER_OPTIONS} from './reminders.js';
 import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './attachments.js';
-export const emptyData = () => ({ version: 1, tasks: [], notes: [], schedules: [] });
+// Version 2 separates screenshots from the workspace file and stops 1.3 and earlier from opening, and then overwriting, newer data.
+export const emptyData = () => ({ version: 2, tasks: [], notes: [], schedules: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 export function validateData(value) {
-  if (!value || value.version !== 1 || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export (version 1).');
+  if (!value || ![1,2].includes(value.version) || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export made by this version or earlier.');
   if(value.schedules!==undefined && !Array.isArray(value.schedules))throw Error('This export contains invalid schedules.');
   const ids = new Set(),imageIds = new Set();
   for (const item of [...value.tasks, ...value.notes, ...(value.schedules || [])]) {
@@ -27,7 +28,7 @@ export function validateData(value) {
   }
   if (value.notes.some(n => typeof n.body !== 'string')) throw Error('This export contains an invalid note.');
   if (new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_WORKSPACE_BYTES) throw Error('This workspace exceeds 64 MB. Export a copy, then remove some screenshots to continue saving.');
-  return { version: 1, tasks: value.tasks, notes: value.notes,...(value.schedules!==undefined ? {schedules:value.schedules} : {}) };
+  return { version: value.version, tasks: value.tasks, notes: value.notes,...(value.schedules!==undefined ? {schedules:value.schedules} : {}) };
 }
 export function matching(data, query = '', tag = '') {
   const q = query.trim().toLocaleLowerCase();

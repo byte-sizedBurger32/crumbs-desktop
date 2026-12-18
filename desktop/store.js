@@ -1,39 +1,129 @@
-import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,copyFileSync,openSync,fsyncSync,closeSync,constants} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,copyFileSync,openSync,fsyncSync,closeSync,readdirSync,statSync,unlinkSync,constants} from 'node:fs';
+import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {emptyData,validateData} from '../model.js';
 import {mergeWorkspace} from '../sync.js';
 import {moveAnchor} from '../anchors.js';
+import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../attachments.js';
+import {createLock,openLock,seal,unseal,isSealed,sealText,unsealText,readEnvelope} from './vault.js';
 // Flush before the rename so a power loss cannot leave an empty file in place of the workspace.
 function replaceFile(file,contents) {
   const handle = openSync(file+'.tmp','w');
-  try {writeFileSync(handle,contents,'utf8');fsyncSync(handle);} finally {closeSync(handle);}
+  try {writeFileSync(handle,contents);fsyncSync(handle);} finally {closeSync(handle);}
   renameSync(file+'.tmp',file);
 }
-export const backupPath = file=>file.replace(/\.json$/,'')+'.backup.json';
+const base = file=>file.replace(/\.json$/,'');
+export const backupPath = file=>base(file)+'.backup.json';
+export const legacyPath = file=>base(file)+'.before-1.4.json';
+const READ_ERROR = 'Saved data could not be read. Existing data has not been overwritten. Restore a JSON backup to continue.';
+const IMAGE_FILE = /^[0-9a-f]{32}\.(png|jpg|webp)$/;
+const attachmentsOf = data=>[...data.tasks,...data.notes,...(data.schedules || [])].flatMap(item=>item.attachments || []);
 export function createStore(file,onChange) {
-  let data = emptyData(), error = '';
-  try {if (existsSync(file)) data = validateData(JSON.parse(readFileSync(file,'utf8')));} catch {error = 'Saved data could not be read. Existing data has not been overwritten. Restore a JSON backup to continue.';}
-  // Keep the last workspace that opened successfully. A failed copy must not block startup.
-  if (!error && existsSync(file)) try {copyFileSync(file,backupPath(file)+'.tmp');renameSync(backupPath(file)+'.tmp',backupPath(file));} catch {}
-  function read() {return error ? {error} : {data:structuredClone(data)};}
-  function write(next,sender) {
-    const validated = validateData(next);
+  const folder = path.join(path.dirname(file),'images'),written = new Map(),sizes = new Map();
+  let data = emptyData(), error = '', key = null, lock = null, envelope = null, busy = false;
+  const imagePath = name=>path.join(folder,name);
+  const encode = text=>key ? sealText(key,lock,text) : text;
+  function siblings() {
+    const prefix = path.basename(base(file))+'.';
+    return readdirSync(path.dirname(file)).filter(name=>name.startsWith(prefix) && /\.(backup|before-1\.4|damaged-\d+)\.json$/.test(name)).map(name=>path.join(path.dirname(file),name));
+  }
+  const images = ()=>existsSync(folder) ? readdirSync(folder).filter(name=>IMAGE_FILE.test(name)) : [];
+
+  // Screenshots live in separate files; the workspace holds only their crumbs://app/image/ addresses.
+  function storeImage(dataUrl) {
+    const digest = createHash('sha256').update(dataUrl).digest('hex');
+    if (written.has(digest) && existsSync(imagePath(written.get(digest)))) return imageReference(written.get(digest));
+    const [,mime,body] = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl),bytes = Buffer.from(body,'base64'),name = `${randomBytes(16).toString('hex')}.${IMAGE_EXTENSIONS[mime]}`;
+    mkdirSync(folder,{recursive:true});replaceFile(imagePath(name),key ? seal(key,bytes) : bytes);
+    written.set(digest,name);sizes.set(name,bytes.length);return imageReference(name);
+  }
+  function separateImages(value) {
+    for (const image of attachmentsOf(value)) for (const field of ['dataUrl','annotatedDataUrl']) if (image[field]?.startsWith('data:')) image[field] = storeImage(image[field]);
+    return value;
+  }
+  function imageSize(name) {
+    if (!sizes.has(name)) try {sizes.set(name,statSync(imagePath(name)).size);} catch {return 0;}
+    return sizes.get(name);
+  }
+  // Keep the total small enough that a JSON export, with its images included, can be restored.
+  function checkSize(text,value) {
+    const total = attachmentsOf(value).flatMap(image=>[image.dataUrl,image.annotatedDataUrl]).reduce((sum,url)=>{const name = url && imageFileName(url);return sum+(name ? Math.ceil(imageSize(name)/3)*4 : 0);},Buffer.byteLength(text));
+    if (total>MAX_WORKSPACE_BYTES) throw Error('This workspace exceeds 64 MB. Export a copy, then remove some screenshots to continue saving.');
+  }
+  function image(name) {
+    if (!IMAGE_FILE.test(name)) return null;
+    try {const bytes = readFileSync(imagePath(name));return isSealed(bytes) ? unseal(key,bytes) : bytes;} catch {return null;}
+  }
+
+  function parse(text) {data = validateData(JSON.parse(text));}
+  // Finishes an interrupted lock change and covers copies made before the lock was turned on.
+  function protectFiles() {
+    for (const name of images()) {const bytes = readFileSync(imagePath(name));if (!isSealed(bytes)) replaceFile(imagePath(name),seal(key,bytes));}
+    for (const copy of siblings()) {
+      const text = readFileSync(copy,'utf8');let sealed = null;try {sealed = readEnvelope(text);} catch {continue;}
+      if (!sealed) replaceFile(copy,encode(text));
+      else if (sealed.lock.key !== lock.key) {let plain;try {plain = unsealText(key,sealed);} catch {continue;}replaceFile(copy,encode(plain));}
+    }
+  }
+  function opened() {
+    if (error || !existsSync(file)) return;
+    try {
+      const legacy = data.version===1;
+      if (legacy && !existsSync(legacyPath(file))) copyFileSync(file,legacyPath(file),constants.COPYFILE_EXCL);
+      if (legacy) {const next = {...separateImages(structuredClone(data)),version:2};replaceFile(file,encode(JSON.stringify(next,null,2)));data = next;}
+    } catch {} // The original file stays usable; the next save tries again.
+    // A failed copy or cleanup must not block startup.
+    try {
+      copyFileSync(file,backupPath(file)+'.tmp');renameSync(backupPath(file)+'.tmp',backupPath(file));
+      if (!siblings().some(name=>name.includes('.damaged-'))) {
+        const used = new Set(attachmentsOf(data).flatMap(item=>[item.dataUrl,item.annotatedDataUrl]).map(url=>url && imageFileName(url)));
+        for (const name of images()) if (!used.has(name)) unlinkSync(imagePath(name));
+      }
+    } catch {}
+    if (key) try {protectFiles();} catch {}
+  }
+  if (existsSync(file)) {
+    try {const text = readFileSync(file,'utf8');envelope = readEnvelope(text);if (!envelope) parse(text);}
+    catch {
+      error = READ_ERROR;
+      // The backup still holds the lock if an encrypted workspace was damaged.
+      try {envelope = readEnvelope(readFileSync(backupPath(file),'utf8'));} catch {}
+    }
+  }
+  if (!envelope) opened();
+
+  async function unlock(passphrase) {
+    if (!envelope) return;
+    const opening = envelope,found = await openLock(opening.lock,passphrase);if (!envelope) return;
+    key = found;lock = opening.lock;
+    if (!error) try {parse(unsealText(key,opening));} catch {error = READ_ERROR;}
+    envelope = null;opened();
+  }
+  function read() {return envelope ? {error:'Crumbs is locked.'} : error ? {error} : {data:structuredClone(data)};}
+  function persist(value) {
+    const text = JSON.stringify(value,null,2);checkSize(text,value);
     try {
       mkdirSync(path.dirname(file),{recursive:true});
       // A restore replaces an unreadable workspace; keep the original for recovery.
-      if (error && existsSync(file)) copyFileSync(file,file.replace(/\.json$/,'')+`.damaged-${Date.now()}.json`,constants.COPYFILE_EXCL);
-      replaceFile(file,JSON.stringify(validated,null,2));
+      if (error && existsSync(file)) copyFileSync(file,base(file)+`.damaged-${Date.now()}.json`,constants.COPYFILE_EXCL);
+      replaceFile(file,encode(text));
     }
     catch {throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
-    data = structuredClone(validated); error = ''; onChange?.(structuredClone(data),sender); return {ok:true,data:structuredClone(data)};
   }
-  function save(desired,base,sender) {
+  function write(next,sender) {
+    if (envelope) throw Error('Crumbs is locked.');
+    let validated = structuredClone(validateData(next));
+    try {validated = {...separateImages(validated),version:2};} catch {throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
+    persist(validated);data = validated;error = ''; onChange?.(structuredClone(data),sender); return {ok:true,data:structuredClone(data)};
+  }
+  function save(desired,before,sender) {
     // Explicit restore is the only way the UI replaces an unreadable file.
-    if (error && base?.tasks?.length) throw Error(error);
-    const next = base && !error ? mergeWorkspace(validateData(base),validateData(desired),data) : validateData(desired);
+    if (error && before?.tasks?.length) throw Error(error);
+    const next = before && !error ? mergeWorkspace(validateData(before),validateData(desired),data) : validateData(desired);
     return write(next,sender);
   }
   function mutate(action,sender) {
+    if (envelope) throw Error('Crumbs is locked.');
     if (error) throw Error(error);
     const next = structuredClone(data); const result = action(next); const saved = write(next,sender); return {...saved,result};
   }
@@ -45,5 +135,56 @@ export function createStore(file,onChange) {
       note[field] = value;
     },sender);
   }
-  return {read,save,mutate,editNote};
+
+  async function changeLock(action) {
+    if (envelope || error) throw Error(error || 'Crumbs is locked.');
+    if (busy) throw Error('A passphrase change is already in progress.');
+    busy = true;try {return await action();} finally {busy = false;}
+  }
+  const INCOMPLETE = 'The passphrase is on, but some files could not be encrypted yet. Crumbs will finish the next time it starts.';
+  const enableLock = passphrase=>changeLock(async()=>{
+    if (key) throw Error('A passphrase is already on.');
+    const created = await createLock(passphrase);key = created.key;lock = created.lock;
+    try {persist(data);} catch (failure) {key = lock = null;throw failure;}
+    try {protectFiles();} catch {return {warning:INCOMPLETE};}
+    return {};
+  });
+  const changePassphrase = (current,passphrase)=>changeLock(async()=>{
+    if (!key) throw Error('No passphrase is set.');
+    await openLock(lock,current);const previous = lock;lock = (await createLock(passphrase,key)).lock;
+    try {persist(data);} catch (failure) {lock = previous;throw failure;}
+    try {protectFiles();} catch {return {warning:'The passphrase changed, but some older copies could not be updated yet. Crumbs will finish the next time it starts.'};}
+    return {};
+  });
+  const disableLock = current=>changeLock(async()=>{
+    if (!key) throw Error('No passphrase is set.');
+    await openLock(lock,current);const previous = {key,lock};
+    // Images first: if this stops halfway, the workspace is still locked and startup encrypts them again.
+    try {for (const name of images()) {const bytes = readFileSync(imagePath(name));if (isSealed(bytes)) replaceFile(imagePath(name),unseal(key,bytes));}} catch {throw Error('Some screenshots could not be unlocked. The passphrase is still on.');}
+    key = lock = null;try {persist(data);} catch (failure) {({key,lock} = previous);throw failure;}
+    for (const copy of siblings()) try {const sealed = readEnvelope(readFileSync(copy,'utf8'));if (sealed) replaceFile(copy,unsealText(previous.key,sealed));} catch {}
+    return {};
+  });
+
+  // Exports are portable, so they carry the images themselves.
+  function exportText(format,contents) {
+    let missing = 0;
+    const embed = url=>{const name = imageFileName(url),bytes = name && image(name);if (!bytes) {missing++;return null;}const mime = Object.keys(IMAGE_EXTENSIONS).find(mime=>name.endsWith('.'+IMAGE_EXTENSIONS[mime]));return `data:${mime};base64,${bytes.toString('base64')}`;};
+    if (format === 'md') return {contents:contents.replace(/\]\((crumbs:\/\/app\/image\/[0-9a-f]{32}\.(?:png|jpg|webp))\)/g,(all,url)=>`](${embed(url) || 'missing-screenshot'})`),missing};
+    const value = JSON.parse(contents);
+    for (const item of [...value.tasks,...value.notes,...(value.schedules || [])]) if (item.attachments) item.attachments = item.attachments.filter(entry=>{
+      if (imageFileName(entry.dataUrl)) {const url = embed(entry.dataUrl);if (!url) return false;entry.dataUrl = url;}
+      if (entry.annotatedDataUrl && imageFileName(entry.annotatedDataUrl)) {const url = embed(entry.annotatedDataUrl);if (url) entry.annotatedDataUrl = url;else {delete entry.annotatedDataUrl;delete entry.annotations;}}
+      return true;
+    });
+    return {contents:JSON.stringify(value,null,2),missing};
+  }
+  function importText(text) {
+    const sealed = readEnvelope(text);
+    if (sealed) {if (!key) throw Error('This file is encrypted with a passphrase that is not in use here.');try {text = unsealText(key,sealed);} catch {throw Error('This file is encrypted with a different key.');}}
+    const value = validateData(JSON.parse(text));
+    if (attachmentsOf(value).flatMap(entry=>[entry.dataUrl,entry.annotatedDataUrl]).some(url=>{const name = url && imageFileName(url);return name && !image(name);})) throw Error('This file refers to screenshots that are not on this computer. Use a file made with Export workspace.');
+    return value;
+  }
+  return {read,save,mutate,editNote,image,exportText,importText,unlock,enableLock,changePassphrase,disableLock,locked:()=>!!envelope,encrypted:()=>!!key};
 }
