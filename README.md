@@ -25,7 +25,7 @@ This opens Crumbs in its own desktop window. Build the Windows app with `npm run
 - Undo for task creation, completion, deletion, and restore (current session).
 - Standalone notes and many-to-many task/note links, with autosave on every edit.
 - Create a note from a task, create a task from a note, or highlight note text and choose **Create task from selection**. New tasks created from notes start without a due date.
-- Tasks created from a selection retain the exact passage reference. **Open passage** returns to and selects that source text. References track surrounding edits and keep the saved quote if the passage is removed.
+- Tasks created from a selection retain the exact passage reference. Click the note title under **From a passage** to return to and select that source text. References track surrounding edits and keep the saved quote if the passage is removed.
 - Note formatting preview: headings, lists, checkboxes, HTTP(S) links, and inline code.
 - Passage selection works in both the text editor and formatted preview. Checkboxes in preview update the note.
 - Search across task titles, note titles and bodies, and tags. Sort tasks by date, priority, or title.
