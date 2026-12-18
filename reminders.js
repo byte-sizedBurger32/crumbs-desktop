@@ -11,10 +11,11 @@ export function reminderValue(value) {return value==='off' ? null : Number(value
 export function taskReminder(task) {
   const time=task.startTime || task.allDayReminderTime,allDay=!task.startTime;
   if(task.completed || !task.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '') || task.reminderMinutes===null)return null;
-  const before=allDay?0:task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
+  const before=task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
   const start=new Date(`${task.due}T${time}:00`).getTime();if(!Number.isFinite(start))return null;
   const identity=[task.id,task.due,time,before,start];if(allDay)identity.push('all-day');
-  return {key:JSON.stringify(identity),taskId:task.id,start,at:start-before*60000,before,...(allDay?{kind:'all-day'}:{})};
+  const at=allDay&&before===1440?new Date(`${addDays(task.due,-1)}T${time}:00`).getTime():start-before*60000;
+  return {key:JSON.stringify(identity),taskId:task.id,start,at,before,...(allDay?{kind:'all-day'}:{})};
 }
 export function taskFollowUp(task) {
   if(task.completed || task.reminderMinutes===null || !/^\d{4}-\d{2}-\d{2}$/.test(task.due || ''))return null;

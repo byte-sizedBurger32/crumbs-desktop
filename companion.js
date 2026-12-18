@@ -57,7 +57,7 @@ if (meta.kind === 'widget') {
     if (!title) return;if (!validSchedule({due,startTime,endTime})) {message('Choose a date and an end later than the start.');return;}
     let screenshots;try {screenshots = widgetScreenshots.value();} catch(error) {message(error.message);return;}
     const submit = $('#widget-form button[type=submit]');submit.disabled = true;
-    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:startTime?reminderValue($('#widget-reminder').value):0,screenshots,tags:$('#widget-tags').value});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
+    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:reminderValue($('#widget-reminder').value),screenshots,tags:$('#widget-tags').value});if (result.ok) {if (due) selected = due;$('#widget-form').reset();widgetScreenshots.clear();backToCalendar();renderContent();}} finally {submit.disabled = false;}
   };
   $('#open-main').onclick = ()=>action('show-main');
 } else if (meta.kind === 'sticky') {
@@ -82,7 +82,7 @@ if (meta.kind === 'widget') {
     if (!title) return;if (!validSchedule({due,startTime,endTime})) {message('Choose a date and an end later than the start.');return;}
     let screenshots;try {screenshots = quickScreenshots.value();} catch(error) {message(error.message);return;}
     const submit = $('#quick-form button[type=submit]');submit.disabled = true;
-    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:startTime?reminderValue($('#quick-reminder').value):0,screenshots});if (result.ok) {$('#quick-form').reset();quickScreenshots.clear();message('');}} finally {submit.disabled = false;}
+    try {const result = await action('create-task',{title,due,startTime,endTime,allDayReminderTime:startTime?'':allDayReminder.input.value,reminderMinutes:reminderValue($('#quick-reminder').value),screenshots});if (result.ok) {$('#quick-form').reset();quickScreenshots.clear();message('');}} finally {submit.disabled = false;}
   };
   $('#quick-start').oninput = ()=>{if($('#quick-start').value)$('#quick-date').value ||= today();updateDefaultEnd($('#quick-start'),$('#quick-end'));};
   $('#quick-main').onclick = ()=>{action('show-main');action('hide');};$('#quick-sticky').onclick = ()=>{action('new-sticky');action('hide');};
