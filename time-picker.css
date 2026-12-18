@@ -3,7 +3,7 @@
 .time-picker[hidden] {display:none}
 .time-columns {display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
 .time-columns section {min-width:0}.time-columns section>span {display:block;font-size:10px;color:var(--muted);padding:2px 5px 8px}
-.time-columns section>div {height:200px;overflow:auto;scrollbar-width:thin}
+.time-columns section>div {height:min(200px,calc(100vh - 110px));overflow:auto;scrollbar-width:thin}
 .time-columns button {display:block;width:100%;border:0;border-radius:5px;padding:7px 4px;background:transparent;color:inherit;font:inherit;line-height:1.2;text-align:center}
 .time-columns button:hover {background:#9c8a7125}.time-columns button[aria-pressed=true] {background:var(--accent);color:#fff9ef}
 [data-theme=dark] .time-columns button[aria-pressed=true] {color:#23251f}

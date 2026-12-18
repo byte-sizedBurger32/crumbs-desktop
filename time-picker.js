@@ -9,8 +9,9 @@ export function installTimePicker() {
   function place() {
     if (!field?.isConnected || !field.getClientRects().length) {close();return;}
     const rect = field.getBoundingClientRect();
+    const height = picker.offsetHeight;
     picker.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-240))}px`;
-    picker.style.top = `${Math.max(8,rect.bottom+286 < innerHeight ? rect.bottom+5 : rect.top-286)}px`;
+    picker.style.top = `${Math.max(8,rect.bottom+height+5 < innerHeight ? rect.bottom+5 : rect.top-height-5)}px`;
   }
   function select() {
     for (const button of picker.querySelectorAll('[data-part]')) {
