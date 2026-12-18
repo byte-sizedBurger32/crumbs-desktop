@@ -1,5 +1,6 @@
 import {MAX_IMAGE_BYTES,IMAGE_TYPES,validateAttachments} from './attachments.js';
 const escape = value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const removeIcon = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 3 6 6m0-6-6 6"/></svg>';
 export function imageFiles(event) {
   const files = [...(event.clipboardData?.files || [])];
   if (!files.length) for (const item of event.clipboardData?.items || []) if (item.kind === 'file') {const file = item.getAsFile();if (file) files.push(file);}
@@ -32,13 +33,13 @@ export class ScreenshotDraft {
   render() {
     const notes = this.getNotes?.() || [];
     this.noteStamp = notes.map(note=>`${note.id}:${note.title}`).join('|');
-    this.container.innerHTML = !this.images.length ? `<p class="paste-hint">${this.pending ? 'Reading screenshot…' : 'Paste a screenshot with Ctrl+V'}</p>` : `<div class="screenshot-thumbs">${this.images.map(image=>`<div class="screenshot-draft"><img src="${escape(image.dataUrl)}" alt="${escape(image.name)}"><button type="button" data-remove-image="${escape(image.id)}" aria-label="Remove screenshot">×</button></div>`).join('')}</div><label class="screenshot-destination">Save screenshots to<select data-image-destination aria-label="Screenshot destination"><option value="task">Task details</option><option value="new-note">A new note</option>${notes.map(note=>`<option value="note:${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select></label>${this.pending ? '<p class="paste-hint">Reading screenshot…</p>' : ''}`;
+    this.container.innerHTML = !this.images.length ? `<p class="paste-hint">${this.pending ? 'Reading screenshot…' : 'Paste a screenshot with Ctrl+V'}</p>` : `<div class="screenshot-thumbs">${this.images.map(image=>`<div class="screenshot-draft"><img src="${escape(image.dataUrl)}" alt="${escape(image.name)}"><button type="button" data-remove-image="${escape(image.id)}" aria-label="Remove screenshot">${removeIcon}</button></div>`).join('')}</div><label class="screenshot-destination">Save screenshots to<select data-image-destination aria-label="Screenshot destination"><option value="task">Task details</option><option value="new-note">A new note</option>${notes.map(note=>`<option value="note:${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select></label>${this.pending ? '<p class="paste-hint">Reading screenshot…</p>' : ''}`;
     const select = this.container.querySelector('select');if (select) {select.value = this.destination;if (!select.value) {const option = document.createElement('option');option.value = this.destination;option.textContent = 'Selected note was removed — choose another';option.selected = true;select.append(option);}}
     this.onChange?.(this.images.length,!!this.pending);
   }
 }
 export function attachmentGallery(item,label='Screenshots') {
-  return item.attachments?.length ? `<section class="attachment-gallery"><h3>${escape(label)}</h3><div>${item.attachments.map(image=>`<div class="saved-image"><button type="button" data-view-image="${escape(image.id)}" title="Open ${escape(image.name)}"><img src="${escape(image.dataUrl)}" alt="${escape(image.name)}"></button><button type="button" class="remove-saved-image" data-delete-image="${escape(image.id)}" aria-label="Remove screenshot">×</button></div>`).join('')}</div></section>` : '';
+  return item.attachments?.length ? `<section class="attachment-gallery"><h3>${escape(label)}</h3><div>${item.attachments.map(image=>`<div class="saved-image"><button type="button" data-view-image="${escape(image.id)}" title="Open ${escape(image.name)}"><img src="${escape(image.dataUrl)}" alt="${escape(image.name)}"></button><button type="button" class="remove-saved-image" data-delete-image="${escape(image.id)}" aria-label="Remove screenshot">${removeIcon}</button></div>`).join('')}</div></section>` : '';
 }
 export function installImageViewer(getData) {
   const dialog = document.createElement('dialog');dialog.className = 'image-viewer';dialog.innerHTML = '<header><span></span><button type="button" aria-label="Close screenshot">×</button></header><img alt="Screenshot">';document.body.append(dialog);

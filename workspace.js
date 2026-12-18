@@ -1,3 +1,4 @@
+import {installTimePicker} from './time-picker.js';
 import {emptyData, today, validateData, matching, markdownExport} from './model.js';
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
@@ -423,3 +424,6 @@ $('#restore-file').onchange = async event=>{const file = event.target.files[0];i
 $('#restore-dialog').addEventListener('close',()=>{ if ($('#restore-dialog').returnValue === 'restore' && pendingRestore) {checkpoint(); data = pendingRestore; state.taskId = null; state.noteId = null; $('#note-document').dataset.noteId = ''; storageError = ''; commit('Workspace restored');} pendingRestore = null; });
 window.addEventListener('storage',event=>{ if (event.key === 'crumbs.v1') { storageError = 'Another window changed the workspace. Export edits here, then reload before continuing.'; showSaveState(); } });
 render();
+
+installTimePicker();
+

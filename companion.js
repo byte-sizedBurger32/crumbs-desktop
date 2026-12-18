@@ -1,3 +1,4 @@
+import {installTimePicker} from './time-picker.js';
 import {monthDays,parseDay,shiftMonth} from './calendar.js';
 import {today} from './model.js';
 import {timeRange,defaultEnd,validSchedule} from './schedule.js';
@@ -84,3 +85,5 @@ document.addEventListener('keydown',event=>{
 });
 desktop.onWorkspaceChanged(next=>{if (!blocked) {data = next;renderContent();widgetScreenshots?.refreshNotes();quickScreenshots?.refreshNotes();}});desktop.onSettingsChanged(applySettings);
 applySettings(settings);renderContent();
+
+installTimePicker();

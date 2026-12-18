@@ -1,0 +1,12 @@
+.time-picker {position:fixed;z-index:100;width:232px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface,#f9f5eb);color:var(--ink);box-shadow:0 8px 24px #0002;font:12px "Segoe UI Variable","Segoe UI",sans-serif}
+[data-theme=dark] .time-picker {background:var(--surface,#23251f)}
+.time-picker[hidden] {display:none}
+.time-columns {display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+.time-columns section {min-width:0}.time-columns section>span {display:block;font-size:10px;color:var(--muted);padding:2px 5px 8px}
+.time-columns section>div {height:200px;overflow:auto;scrollbar-width:thin}
+.time-columns button {display:block;width:100%;border:0;border-radius:5px;padding:7px 4px;background:transparent;color:inherit;font:inherit;line-height:1.2;text-align:center}
+.time-columns button:hover {background:#9c8a7125}.time-columns button[aria-pressed=true] {background:var(--accent);color:#fff9ef}
+[data-theme=dark] .time-columns button[aria-pressed=true] {color:#23251f}
+.time-picker footer {display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:9px;padding-top:7px}
+.time-picker footer button {background:transparent;color:var(--accent);border:0;border-radius:5px;padding:5px 8px;font:inherit}
+.time-picker button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
