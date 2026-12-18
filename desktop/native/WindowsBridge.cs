@@ -90,7 +90,6 @@ class WindowsBridge {
         },null,NotificationDuration(),Timeout.Infinite);
     }
     static object Notify(Dictionary<string,object> request) {
-        string state=UserNotificationState();if(state!="AcceptsNotifications"&&state!="Unknown")return new {accepted=false,deferred=true,userState=state};
         string key=Convert.ToString(request["key"]);ShowToast(key,Convert.ToString(request["xml"]),false);
         return new {accepted=true,setting="Enabled",suppressPopup=false,userState=UserNotificationState()};
     }

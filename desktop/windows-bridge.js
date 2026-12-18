@@ -48,7 +48,7 @@ export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false}
     if(notificationBridge)return notificationBridge.createNotification(options);
     if(!enabled)return null;
     const notification=new EventEmitter(),key=randomUUID().replaceAll('-','');notifications.set(key,notification);notification.toastXml=options.toastXml;
-    notification.show=()=>request({type:'notify',key,xml:options.toastXml}).then(result=>{if(result.deferred){notifications.delete(key);notification.emit('deferred',result);return;}if(!notification.nativeFailed&&!notification.nativeClosed){notification.nativeShown=true;notification.emit('show');}}).catch(error=>{if(!notification.nativeClosed&&!notification.nativeFailed){notification.nativeFailed=true;notification.emit('failed',null,error.message);}});
+    notification.show=()=>request({type:'notify',key,xml:options.toastXml}).then(()=>{if(!notification.nativeFailed&&!notification.nativeClosed){notification.nativeShown=true;notification.emit('show');}}).catch(error=>{if(!notification.nativeClosed&&!notification.nativeFailed){notification.nativeFailed=true;notification.emit('failed',null,error.message);}});
     notification.close=()=>{notification.nativeClosed=true;request({type:'cancel',key}).catch(()=>{}).finally(()=>{notifications.delete(key);notification.emit('close');});};
     return notification;
   }

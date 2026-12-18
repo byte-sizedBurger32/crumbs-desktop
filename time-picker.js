@@ -23,6 +23,8 @@ export function installTimePicker() {
   function open(input) {
     if (input.disabled || input.readOnly) return;
     close();field = input;
+    const owner=input.closest('dialog[open]') || document.body;
+    if(picker.parentElement!==owner)owner.append(picker);
     if (!input.value || input.dataset.clockDefault==='true') commit(currentTime(),true);
     const match = /^(\d{2}):(\d{2})$/.exec(input.value);
     const now=new Date(),hours = match ? Number(match[1]) : now.getHours();hour = hours%12 || 12;minute = match ? Number(match[2]) : now.getMinutes();afternoon = hours>=12;
@@ -48,6 +50,7 @@ export function installTimePicker() {
     commit(`${pad(hour%12+(afternoon ? 12 : 0))}:${pad(minute)}`);select();
   });
   document.addEventListener('pointerdown',event=>{if (!picker.hidden && event.target !== field && !picker.contains(event.target)) close();});
+  document.addEventListener('close',event=>{if(field?.closest('dialog')===event.target)close();},true);
   document.addEventListener('keydown',event=>{if (event.key === 'Escape' && !picker.hidden) {event.preventDefault();event.stopImmediatePropagation();close();field?.focus();}},true);
   addEventListener('resize',place);document.addEventListener('scroll',event=>{if (!picker.hidden && !picker.contains(event.target)) place();},true);
   function mount() {

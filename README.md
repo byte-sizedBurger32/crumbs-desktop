@@ -2,7 +2,7 @@
 
 A Windows desktop app for tasks, notes, and screenshots. Plan work on a calendar, turn note passages into tasks, and keep a calendar widget or sticky note nearby. Data stays on your computer; no account or remote service is required.
 
-Current version: **1.5.0**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
+Current version: **1.5.1**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
 
 ## Features
 

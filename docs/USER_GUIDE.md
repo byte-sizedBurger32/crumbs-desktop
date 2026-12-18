@@ -68,7 +68,7 @@ Windows controls whether an accepted notification appears as a banner and plays 
 
 Crumbs uses native reminder-style Windows banners with a one-shot sound. The popup dismisses automatically after eight seconds, or your longer Windows accessibility duration, and a silent copy remains in Notification Center. Windows still controls whether presentation is allowed. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
 
-If Windows reports a fullscreen, presentation, or other busy state, Crumbs waits and retries while the reminder is current instead of silently counting it as delivered. The existing 15-minute catch-up window applies to start reminders; overdue task follow-ups remain available after longer absences.
+Crumbs submits due task and schedule notifications even while other apps are active. It does not delay delivery based on Windows' legacy Busy signal. Windows notification permissions and Do not disturb can still silence or hide banners. The existing 15-minute catch-up window applies to start reminders; overdue task follow-ups remain available after longer absences.
 
 Open the notification bell to revisit a sent reminder; clicking it opens and focuses the task even if you are searching or viewing notes. Changing a task's start, end, or date replaces the relevant upcoming reminder or overdue follow-up, including after an earlier notification fired. Task-created/deleted messages disappear after eight seconds, with Undo available until then; other status messages disappear after five seconds.
 
