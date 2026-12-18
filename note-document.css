@@ -1,0 +1,30 @@
+#toggle-document[aria-pressed=true] {color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+#note-canvas {flex:0 0 auto;min-height:240px;padding:0 0 28px}
+#note-images {flex:0 0 auto}#note-preview:has(img) {flex:0 0 auto}
+#note-preview figure {margin:12px 0}#note-preview img {display:block;max-width:100%;height:auto}
+.document-text {display:block;width:100%;min-height:48px;resize:none;overflow:hidden;border:0;border-radius:0;background:transparent;padding:5px 0;font:14px/1.9 "Segoe UI Variable","Segoe UI",sans-serif;color:var(--ink)}
+.document-text:focus {outline:0}.document-text::placeholder {color:var(--muted)}
+.document-image {margin:8px 0 12px;max-width:100%}.inline-image-frame {position:relative;max-width:100%;min-width:120px;line-height:0}
+.inline-image-frame>img {width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:3px}
+.image-resize-handle {position:absolute;right:0;bottom:0;width:14px;height:14px;padding:0;border:2px solid var(--surface);border-radius:2px;background:var(--accent);cursor:nwse-resize;touch-action:none}
+.document-image figcaption {display:flex;gap:12px;align-items:center;margin-top:7px;font-size:10px;color:var(--muted)}
+.document-image figcaption span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.document-image figcaption button {border:0;background:transparent;color:var(--accent);padding:3px 0;font-size:10px;white-space:nowrap}
+#note-images .saved-image {cursor:grab;padding-bottom:24px}
+.note-image-hint {font-size:11px;color:var(--muted);margin:0 0 12px}
+#note-images .annotate-attachment {position:absolute;bottom:0;left:0;height:22px;width:auto;border:0;background:transparent;color:var(--accent);font-size:10px;padding:3px 0;border-radius:0}
+.markup-editor {width:1000px;max-width:94vw;max-height:94vh;padding:16px;overflow:auto}
+.markup-editor>header {display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px;font-size:14px}
+.markup-editor button {font-size:12px;padding:7px 10px}
+.markup-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-bottom:12px}
+.markup-tools [aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--ink)}
+.markup-colors {display:flex;gap:5px;margin:0 8px}.markup-color {width:23px;height:23px;border-radius:50%;border:2px solid var(--surface);padding:0!important;outline:1px solid transparent}
+.markup-color[aria-pressed=true] {outline-color:var(--ink)}
+.markup-color.color-0 {background:#b94c35}.markup-color.color-1 {background:#d49b28}.markup-color.color-2 {background:#357d99}.markup-color.color-3 {background:#302d29}
+.markup-label {display:flex;gap:12px;align-items:center;margin-bottom:12px;font-size:12px}.markup-label input {flex:1}
+.markup-surface {overflow:auto;max-height:64vh;background:var(--frame);border:1px solid var(--line)}
+.markup-surface canvas {display:block;max-width:100%;height:auto;touch-action:none;cursor:crosshair}
+.markup-editor>footer {display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:11px;color:var(--muted);padding-top:13px}
+.markup-editor [data-save] {background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.markup-editor::backdrop {background:#0008}
+@media(max-width:600px){.markup-editor {padding:12px}.markup-tools {gap:4px}.markup-tools button {font-size:11px;padding:6px}.document-image figcaption{flex-wrap:wrap}}

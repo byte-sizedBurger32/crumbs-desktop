@@ -16,7 +16,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>desktop?.showMain());
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});

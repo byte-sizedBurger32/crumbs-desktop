@@ -77,3 +77,11 @@ There is no remote loading state: the initial view reads the local workspace syn
 `npm run dev:web` remains available only as a UI development harness.
 
 See [the design review and undo instructions](review/DESIGN_REVIEW.md) for section diffs.
+
+## Screenshots inside notes
+
+Drag a screenshot from the note's Screenshots strip into the writing area. Document mode places it between editable text blocks. Drag the image to move it, or drag its lower-right handle to resize it. The handle also supports Left/Right arrow keys. Removing an image from the page keeps its attachment in the strip.
+
+Choose Annotate on the image or in the strip to draw, highlight, or add text labels. Select Text, enter a label, then click the image to place it. Undo stroke and Clear marks edit the draft; Save annotations commits it. The original image remains intact. Reopen Annotate to change the marks. Placement, width, annotations, and originals are included in JSON backup/restore. Markdown export embeds the annotated image in its note position.
+
+Time fields use a picker that follows Crumbs' light and dark colors. You can also type a 24-hour HH:MM value; Down Arrow opens the picker and Escape closes it.

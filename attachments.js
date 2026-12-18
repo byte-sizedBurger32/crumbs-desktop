@@ -15,6 +15,18 @@ export function validateAttachments(attachments,ids = new Set()) {
     const header = atob(base64.slice(0,24));
     const valid = image.mime === 'image/png' ? header.startsWith('\x89PNG\r\n\x1a\n') : image.mime === 'image/jpeg' ? header.startsWith('\xff\xd8\xff') : header.startsWith('RIFF') && header.slice(8,12) === 'WEBP';
     if (!valid) throw Error('The screenshot content does not match its format.');
+    if (image.annotatedDataUrl !== undefined) validateAttachments([{id:'annotation-preview',name:'Preview',mime:'image/png',dataUrl:image.annotatedDataUrl}]);
+    if (image.annotations !== undefined) {
+      if (!Array.isArray(image.annotations) || image.annotations.length>500) throw Error('Invalid screenshot annotations.');
+      let points=0;
+      for (const mark of image.annotations) {
+        const unit=value=>Number.isFinite(value)&&value>=0&&value<=1;
+        if (!mark || !['pen','highlight','text'].includes(mark.tool) || !/^#[0-9a-f]{6}$/i.test(mark.color) || !Number.isFinite(mark.size) || mark.size<=0 || mark.size>.2) throw Error('Invalid screenshot annotation.');
+        if (mark.tool==='text') {if (!unit(mark.x)||!unit(mark.y)||typeof mark.text!=='string'||mark.text.length>500)throw Error('Invalid screenshot label.');}
+        else {if(!Array.isArray(mark.points)||!mark.points.length||mark.points.length>5000||mark.points.some(point=>!Array.isArray(point)||point.length!==2||!point.every(unit)))throw Error('Invalid screenshot stroke.');points+=mark.points.length;}
+      }
+      if(points>50000)throw Error('This screenshot has too many annotation points.');
+    }
     ids.add(image.id);
   }
 }
@@ -32,5 +44,5 @@ export function attachScreenshots(data,task,draft) {
   if (!task.noteIds.includes(note.id)) task.noteIds.push(note.id);
 }
 export function screenshotMarkdown(item) {
-  return (item.attachments || []).map(image=>`![${image.name.replace(/[\[\]\\]/g,'\\$&')}](${image.dataUrl})`).join('\n\n');
+  return (item.attachments || []).filter(image=>!item.body?.includes(`(crumbs-image:${image.id})`)).map(image=>`![${image.name.replace(/[\[\]\\]/g,'\\$&')}](${image.annotatedDataUrl || image.dataUrl})`).join('\n\n');
 }

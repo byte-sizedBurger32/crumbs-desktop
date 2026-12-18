@@ -1,4 +1,6 @@
 import {installTimePicker} from './time-picker.js';
+import {installNoteDocument} from './note-document.js';
+import {installImageMarkup} from './image-markup.js';
 import {emptyData, today, validateData, matching, markdownExport} from './model.js';
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
@@ -142,11 +144,11 @@ function renderNotes() {
   if (!note) { doc.dataset.noteId = ''; doc.innerHTML = '<div class="empty"><h2>Room to think</h2><p>Keep your notes here and turn a passage into a task.</p><button data-new-note>Write a note</button></div>'; return; }
   if (doc.dataset.noteId === note.id) {syncNoteImages(note);return;}
   doc.dataset.noteId = note.id;
-  doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><label class="note-tags">Tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label><label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${renderNote(note.body)}</div>`;
+  doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><label class="note-tags">Tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label><label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${renderNote(note.body,note.attachments)}</div>`;
   if (desktop) {const button = document.createElement('button');button.id = 'float-note';button.className = 'text-button';button.textContent = 'Float as sticky';button.onclick = ()=>desktop.action('float-note',{noteId:note.id});$('.document-toolbar').insertBefore(button,$('.document-toolbar>span'));}
   doc.insertAdjacentHTML('beforeend','<div id="note-images"></div>');syncNoteImages(note);
 }
-function syncNoteImages(note) {const host = $('#note-images');if (!host) return;const ids = (note.attachments || []).map(image=>image.id).join('|');if (host.dataset.images === ids) return;host.dataset.images = ids;host.innerHTML = attachmentGallery(note);}
+function syncNoteImages(note) {const host = $('#note-images');if (!host) return;const ids = JSON.stringify((note.attachments || []).map(image=>[image.id,image.annotatedDataUrl || image.dataUrl]));if (host.dataset.images === ids) return;host.dataset.images = ids;host.innerHTML = attachmentGallery(note);}
 function newNote(taskId) {
   checkpoint(); const task = taskById(taskId);
   const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : []};
@@ -266,7 +268,7 @@ document.addEventListener('input',event=>{
     const note = noteById(state.noteId);
     if (noteField === 'body') { data.tasks.forEach(task=>{if (task.source?.noteId === note.id) task.source = moveAnchor(task.source,note.body,input.value);}); hideSelection(); }
     note[noteField] = noteField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
-    if (noteField === 'body') $('#note-preview').innerHTML = renderNote(note.body);
+    if (noteField === 'body') $('#note-preview').innerHTML = renderNote(note.body,note.attachments);
     save(); render(); renderTaskEditorIfOpen();
   }
 });
@@ -427,3 +429,27 @@ render();
 
 installTimePicker();
 
+const annotateImage = installImageMarkup({
+  getImage:id=>data.notes.flatMap(note=>note.attachments || []).find(image=>image.id===id),
+  onSave:(id,patch,baseline)=>{
+    const image=data.notes.flatMap(note=>note.attachments || []).find(image=>image.id===id);
+    if(!image || JSON.stringify(image)!==baseline)throw Error('This screenshot changed in another window. Reopen the annotation editor before saving.');
+    const candidate={...image,...patch};validateData({...data,notes:data.notes.map(note=>({...note,attachments:note.attachments?.map(item=>item.id===id ? candidate : item)}))});
+    checkpoint();Object.assign(image,patch);$('#note-images').dataset.images='';save();render();notify('Annotations saved',true);
+  },onError:message=>notify(message)
+});
+installNoteDocument({
+  getNote:()=>noteById(state.noteId),
+  updateBody:(body,{typing=false}={})=>{
+    const note=noteById(state.noteId);if(!note || note.body===body)return;if(!typing)checkpoint();
+    data.tasks.forEach(task=>{if(task.source?.noteId===note.id)task.source=moveAnchor(task.source,note.body,body);});
+    note.body=body;$('#note-body').value=body;$('#note-preview').innerHTML=renderNote(body,note.attachments);hideSelection();save();render();renderTaskEditorIfOpen();
+  },annotate:annotateImage,onError:message=>notify(message),
+  onSelection:(input,offset,event)=>{
+    if(input.selectionEnd<=input.selectionStart){hideSelection();return;}
+    const note=noteById(state.noteId);selectedPassage={noteId:note.id,start:offset+input.selectionStart,end:offset+input.selectionEnd,body:note.body};
+    $('#selection-excerpt').textContent=input.value.slice(input.selectionStart,input.selectionEnd).trim();
+    const rect=input.getBoundingClientRect();$('#selection-menu').style.left=`${Math.max(10,Math.min(innerWidth-286,event.clientX || rect.left+20))}px`;$('#selection-menu').style.top=`${Math.max(58,Math.min(innerHeight-110,(event.clientY || rect.top+20)+15))}px`;$('#selection-menu').hidden=false;
+  }
+});
+document.addEventListener('focusin',event=>{if(event.target.matches('.document-text'))checkpoint();});
