@@ -32,6 +32,8 @@ export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false}
       }
     });
     worker.stderr.on('data',()=>{});
+    // Each write reports its own failure; without a listener, a closed pipe would also surface as an uncaught error.
+    worker.stdin.on('error',()=>{});
     worker.on('error',error=>{if(child===worker){child=null;fail(error.message);}});
     worker.on('exit',()=>{if(child===worker){child=null;fail('Windows media controls are temporarily unavailable.');}});
   }
