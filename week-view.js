@@ -1,0 +1,21 @@
+import {weekDays,parseDay} from './calendar.js';
+import {layoutTimedTasks,timeLabel,timeRange,clock} from './schedule.js';
+const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export function weekHTML(date,tasks,today) {
+  const days = weekDays(date);
+  const headers = days.map(day=>`<div class="week-date ${day === today ? 'today' : ''}"><span>${parseDay(day).toLocaleDateString(undefined,{weekday:'short'})}</span><button data-day="${day}" aria-label="Select ${escape(day)}">${parseDay(day).getDate()}</button></div>`).join('');
+  const allDay = days.map(day=>`<div class="all-day-cell" data-calendar-day="${day}" data-all-day="true">${tasks.filter(task=>task.due === day && !task.startTime).map(task=>`<button class="calendar-task ${task.completed ? 'is-complete' : ''}" draggable="true" data-task="${escape(task.id)}">${escape(task.title)}</button>`).join('')}</div>`).join('');
+  const columns = days.map(day=>{
+    const events = layoutTimedTasks(tasks.filter(task=>task.due === day)).map(item=>`<button class="calendar-task time-event ${item.task.completed ? 'is-complete' : ''}" draggable="true" data-task="${escape(item.task.id)}" data-start="${item.start}" data-end="${item.end}" data-column="${item.column}" data-columns="${item.columns}" title="${escape(item.task.title)} · ${escape(timeRange(item.task))}"><strong>${escape(item.task.title)}</strong><span>${escape(timeRange(item.task))}</span></button>`).join('');
+    const slots = Array.from({length:48},(_,index)=>`<button class="time-slot" data-add-day="${day}" data-add-time="${clock(index*30)}" aria-label="Add task on ${day} at ${escape(timeLabel(clock(index*30)))}"></button>`).join('');
+    return `<div class="timeline-day calendar-day" data-calendar-day="${day}">${slots}${events}</div>`;
+  }).join('');
+  return `<div class="week-header"><span class="time-zone" title="${escape(Intl.DateTimeFormat().resolvedOptions().timeZone)}">Local</span>${headers}</div><div class="all-day-row"><span>All day</span>${allDay}</div><div id="week-scroll" class="week-scroll"><div class="time-grid"><div class="hour-labels">${Array.from({length:24},(_,hour)=>`<span>${hour === 0 ? '' : escape(timeLabel(clock(hour*60)))}</span>`).join('')}</div>${columns}</div></div>`;
+}
+export function positionWeekEvents(root) {
+  root.querySelectorAll('.time-event').forEach(event=>{
+    const {start,end,column,columns} = event.dataset;
+    event.style.top = `${Number(start)*64/60}px`; event.style.height = `${Math.max(19,(Number(end)-Number(start))*64/60)}px`;
+    event.style.left = `calc(${Number(column)*100/Number(columns)}% + 2px)`; event.style.width = `calc(${100/Number(columns)}% - 4px)`;
+  });
+}

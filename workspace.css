@@ -74,6 +74,44 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .weekday-short {display:none}
 .calendar-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(98px,1fr)); flex:1; border-top:1px solid var(--line)}
 .week .calendar-grid {grid-template-rows:minmax(300px,1fr)}
+.hourly-week {overflow:hidden!important}
+.week-header,.all-day-row {display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));flex-shrink:0;border-bottom:1px solid var(--line)}
+.week-date {display:flex;align-items:center;justify-content:center;gap:7px;font-size:10px;color:var(--muted);padding:0 0 13px}
+.week-date>button {font-size:20px;padding:4px 7px;border:0;border-radius:50%;width:35px;height:35px;color:var(--ink)}
+.week-date.today>button {background:var(--accent);color:var(--surface)}
+.time-zone {font-size:9px;color:var(--muted);text-align:center;padding-top:12px}
+.all-day-row {min-height:40px;max-height:120px;overflow:auto}
+.all-day-row>span {font-size:9px;color:var(--muted);padding:12px 3px;text-align:center}
+.all-day-cell {min-width:0;padding:3px;border-left:1px solid var(--line)}
+.week-scroll {min-height:0;flex:1;overflow:auto}
+.time-grid {display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));height:1536px;min-height:1536px}
+.hour-labels {display:grid;grid-template-rows:repeat(24,64px)}
+.hour-labels>span {font-size:9px;line-height:1;color:var(--muted);text-align:right;padding-right:7px;transform:translateY(-5px)}
+.timeline-day.calendar-day {height:1536px;padding:0;border-bottom:0;border-right:0;border-left:1px solid var(--line);position:relative;min-width:0;overflow:hidden}
+.time-slot {display:block;width:100%;height:32px;border:0;border-top:1px solid color-mix(in srgb,var(--line) 45%,transparent);border-radius:0;padding:0;background:transparent}
+.time-slot:nth-child(2n+1) {border-top-color:var(--line)}
+.time-slot:hover {background:var(--tint);opacity:.45}
+.time-event.calendar-task {position:absolute;z-index:1;margin:0;white-space:normal;overflow:hidden;text-overflow:clip;border-left:2px solid var(--accent);padding:4px 5px;min-height:19px;border-radius:5px;line-height:1.4}
+.time-event>strong {display:block;font-size:10px;font-weight:500;overflow:hidden;max-height:2.6em;line-height:1.3;overflow-wrap:anywhere}
+.time-event>span {display:block;font-size:9px;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#time-properties {display:grid;gap:13px}.task-properties .all-day-setting input {width:15px;height:15px;justify-self:start}
+.capture input[type=time] {width:95px;font-size:11px;padding-inline:4px}
+.capture-time {display:flex;gap:5px;align-items:center;font-size:10px;color:var(--muted)}
+.settings {max-height:calc(100vh - 70px);overflow:auto;width:250px}
+#quick-access-settings {padding:7px 8px;font-size:11px}#quick-access-settings summary {cursor:default;padding:4px 0}
+#quick-access-settings label {display:block;margin-top:12px;line-height:1.6}#shortcut {display:block;width:100%;margin-top:5px;font-size:12px}
+#quick-access-settings input[type=checkbox] {vertical-align:middle}#shortcut-status {font-size:10px;line-height:1.5;color:var(--muted)}
+@media(max-width:700px) {
+  #calendar.hourly-week {height:610px;flex:0 0 610px;overflow:auto!important;position:relative}
+  .week-header,.all-day-row,.time-grid {min-width:720px;width:720px}
+  .week-scroll {display:contents}
+  .week-header {position:sticky;top:0;z-index:4;background:var(--surface)}
+  .all-day-row {position:sticky;top:55px;z-index:3;background:var(--surface)}
+  .week-header>.time-zone,.all-day-row>span {position:sticky;left:0;background:var(--surface);z-index:5}
+  .time-grid {flex:0 0 1536px}.hour-labels {position:sticky;left:0;z-index:2;background:var(--surface)}
+  .week-header {min-height:55px;align-items:center}.week-date {gap:5px;padding-bottom:6px}.week-date>button {font-size:17px;width:30px;height:30px}
+  .time-event.calendar-task {padding:4px 5px}.capture {flex-wrap:wrap}.capture-time {flex:1}.capture input[type=time] {width:100%;flex:1}
+}
 .calendar-day {min-width:0; min-height:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:6px 5px 8px; position:relative}
 .calendar-day:nth-child(7n) {border-right:0}
 .calendar-day.selected-day {background:color-mix(in srgb,var(--tint) 24%,transparent)}
@@ -201,6 +239,7 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 ::-webkit-scrollbar-thumb {background:var(--line); border:2px solid transparent; background-clip:content-box; border-radius:8px}
 @media(min-width:1600px) {body {grid-template-columns:220px minmax(0,1fr) 320px} .calendar-task {font-size:11px} #note-document {padding-inline:40px}}
 @media(max-width:1100px) and (min-width:701px) {
+  .capture {flex-wrap:wrap}.capture input:first-child {flex-basis:100%;width:100%}
   body {grid-template-columns:170px minmax(0,1fr) 260px} .sidebar {padding-inline:10px} .create-button {font-size:12px} .create-button kbd {display:none}
   #right-pane {padding-inline:17px} .view-header {padding:22px 17px} h1 {font-size:21px} #calendar-controls {gap:2px} #today {margin-right:4px;padding-inline:9px}
   .weekday-full {font-size:9px} #note-list {width:145px;flex-basis:145px} #note-document {padding-inline:18px} .note-title {font-size:24px}

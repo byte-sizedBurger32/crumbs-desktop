@@ -2,6 +2,9 @@ import {emptyData, today, validateData, matching, markdownExport} from './model.
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth} from './calendar.js';
 import {textAnchor, moveAnchor} from './anchors.js';
 import {renderNote} from './notes.js';
+import {defaultEnd,validSchedule,timeRange,movedSchedule} from './schedule.js';
+import {weekHTML,positionWeekEvents} from './week-view.js';
+import {mergeWorkspace} from './sync.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -13,6 +16,8 @@ try {
   if (desktop) { const result = desktop.loadWorkspace(); if (result.error) storageError = result.error; else data = validateData(result.data); }
   else { const saved = localStorage.getItem('crumbs.v1'); if (saved) data = validateData(JSON.parse(saved)); }
 } catch { storageError = 'Saved data could not be read. Existing data has not been overwritten. Restore a JSON backup to continue.'; }
+let savedBase = structuredClone(data), syncConflict = false;
+try {state.mode = localStorage.getItem('crumbs.calendarMode') === 'week' ? 'week' : 'month';$('#calendar-mode').value = state.mode;} catch {}
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 try { theme = localStorage.getItem('crumbs.theme') || theme; } catch {}
 function setTheme() {
@@ -24,10 +29,10 @@ setTheme();
 function save() {
   if (storageError.startsWith('Saved data') || storageError.startsWith('Another window')) { showSaveState(); return; }
   try {
-    if (desktop) { const result = desktop.saveWorkspace(data); if (result.error) throw Error(result.error); }
+    if (desktop) { const result = desktop.saveWorkspace(data,savedBase); if (result.error) {syncConflict = !!result.conflict; throw Error(result.error);} data = result.data || data; savedBase = structuredClone(data); }
     else localStorage.setItem('crumbs.v1',JSON.stringify(data));
     storageError = '';
-  } catch { storageError = 'Changes could not be saved. Export your workspace before closing Crumbs.'; }
+  } catch(error) { storageError = error.message || 'Changes could not be saved. Export your workspace before closing Crumbs.'; }
   showSaveState();
 }
 function showSaveState() { $('#save-state').textContent = storageError; $('#storage-status').textContent = storageError ? 'Save needs attention' : 'On this device'; }
@@ -39,7 +44,7 @@ function noteById(id) { return data.notes.find(note => note.id === id); }
 function shortDate(value) { return value ? parseDay(value).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'No date'; }
 function fullDate(value) { return parseDay(value).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}); }
 function taskRow(task) {
-  return `<div class="task-row ${task.completed ? 'is-complete' : ''}"><input class="task-check" type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button class="task-open" data-task="${escape(task.id)}"><span>${escape(task.title || 'Untitled task')}</span><small>${escape([task.due ? shortDate(task.due) : '',...task.tags,task.noteIds.length ? 'Linked note' : ''].filter(Boolean).join(' · '))}</small></button>${task.priority === 'high' ? '<span class="priority-dot" title="High priority" aria-label="High priority"></span>' : ''}</div>`;
+  return `<div class="task-row ${task.completed ? 'is-complete' : ''}"><input class="task-check" type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button class="task-open" data-task="${escape(task.id)}"><span>${escape(task.title || 'Untitled task')}</span><small>${escape([task.due ? shortDate(task.due) : '',task.startTime ? timeRange(task) : '',...task.tags,task.noteIds.length ? 'Linked note' : ''].filter(Boolean).join(' · '))}</small></button>${task.priority === 'high' ? '<span class="priority-dot" title="High priority" aria-label="High priority"></span>' : ''}</div>`;
 }
 function taskGroup(title,tasks,empty = '') {
   return `<section class="agenda-group"><h3>${escape(title)}<span>${tasks.length}</span></h3>${tasks.map(taskRow).join('') || `<p class="quiet">${escape(empty)}</p>`}</section>`;
@@ -78,10 +83,19 @@ function renderMiniCalendar() {
   $('#mini-calendar').innerHTML = `<div class="mini-heading"><span>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</span><button data-period="-1" aria-label="Previous month">‹</button><button data-period="1" aria-label="Next month">›</button></div><div class="mini-grid">${['M','T','W','T','F','S','S'].map(day=>`<span>${day}</span>`).join('')}${monthDays(state.date).map(day=>`<button data-day="${day}" aria-label="${escape(fullDate(day))}" class="${day === state.date ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.startsWith(month) ? '' : 'outside'}">${parseDay(day).getDate()}</button>`).join('')}</div>`;
 }
 function renderCalendar() {
+  if (state.mode === 'week') {
+    const scroll = innerWidth <= 700 && $('#calendar').classList.contains('hourly-week') ? $('#calendar').scrollTop : $('#week-scroll')?.scrollTop ?? 8*64-12;
+    const horizontal = $('#calendar').classList.contains('hourly-week') ? $('#calendar').scrollLeft : null;
+    $('#calendar').className = 'week hourly-week'; $('#calendar').innerHTML = weekHTML(state.date,data.tasks,today());
+    positionWeekEvents($('#calendar'));
+    if (innerWidth <= 700) {$('#calendar').scrollTop = scroll;$('#calendar').scrollLeft = horizontal ?? 4*95;}else $('#week-scroll').scrollTop = scroll;
+    return;
+  }
+  if ($('#calendar').classList.contains('hourly-week')) {$('#calendar').scrollTop = 0;$('#calendar').scrollLeft = 0;}
   const days = state.mode === 'month' ? monthDays(state.date) : weekDays(state.date);
   $('#calendar').className = state.mode;
   $('#calendar').innerHTML = `<div class="weekday-row">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>`<span><span class="weekday-full">${day}</span><span class="weekday-short">${day.slice(0,1)}</span></span>`).join('')}</div><div class="calendar-grid">${days.map(day => {
-    const tasks = data.tasks.filter(task => task.due === day).sort((a,b)=>Number(a.completed)-Number(b.completed));
+    const tasks = data.tasks.filter(task => task.due === day).sort((a,b)=>Number(a.completed)-Number(b.completed) || (a.startTime || '').localeCompare(b.startTime || ''));
     const limit = state.mode === 'week' ? tasks.length : 3;
     return `<div class="calendar-day ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${parseDay(day).getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>`<button class="calendar-task ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}" draggable="true" data-task="${escape(task.id)}" title="${escape(task.title)}"><span class="event-dot"></span>${escape(task.title || 'Untitled task')}</button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
   }).join('')}</div>`;
@@ -113,6 +127,7 @@ function renderTaskEditor() {
   $('#summary').hidden = true; $('#editor').hidden = false;
   const source = task.source, sourceNote = source && noteById(source.noteId);
   $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Due date<input type="date" data-task-field="due" value="${escape(task.due)}"></label><label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
+  $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label></div>`);
 }
 function renderNotes() {
   if (!noteById(state.noteId)) state.noteId = data.notes[0]?.id || null;
@@ -122,6 +137,7 @@ function renderNotes() {
   if (doc.dataset.noteId === note.id) return;
   doc.dataset.noteId = note.id;
   doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><label class="note-tags">Tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label><label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${renderNote(note.body)}</div>`;
+  if (desktop) {const button = document.createElement('button');button.id = 'float-note';button.className = 'text-button';button.textContent = 'Float as sticky';button.onclick = ()=>desktop.action('float-note',{noteId:note.id});$('.document-toolbar').insertBefore(button,$('.document-toolbar>span'));}
 }
 function newNote(taskId) {
   checkpoint(); const task = taskById(taskId);
@@ -129,16 +145,16 @@ function newNote(taskId) {
   data.notes.unshift(note); if (task) task.noteIds.push(note.id);
   state.notePreview = false; save(); openNote(note.id); $('#note-title').focus(); $('#note-title').select();
 }
-function createTask(title,due = '',noteId = null,source = null) {
+function createTask(title,due = '',noteId = null,source = null,schedule = {}) {
   checkpoint(); const note = noteById(noteId);
-  const task = {id:crypto.randomUUID(),title:title.trim().replace(/\s+/g,' ').slice(0,500) || 'Untitled task',due,priority:'none',completed:false,tags:note ? [...note.tags] : [],noteIds:note ? [note.id] : []};
+  const task = {id:crypto.randomUUID(),title:title.trim().replace(/\s+/g,' ').slice(0,500) || 'Untitled task',due,...schedule,priority:'none',completed:false,tags:note ? [...note.tags] : [],noteIds:note ? [note.id] : []};
   if (source) task.source = source;
   data.tasks.push(task); state.taskId = task.id; save(); render(); renderTaskEditor(); notify(source ? 'Task created from passage' : 'Task created',true);
   return task;
 }
-function showCapture(day = state.view === 'calendar' ? state.date : '') {
+function showCapture(day = state.view === 'calendar' ? state.date : '',time = '') {
   if (state.view === 'notes' || state.view === 'completed' || state.query) navigate('calendar');
-  $('#task-date').value = day; $('#capture').hidden = false; $('#task-title').focus();
+  $('#task-date').value = day; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
 }
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null; }
 function inspectSelection(event) {
@@ -191,7 +207,7 @@ document.addEventListener('click',event=>{
   if (button.dataset.note) openNote(button.dataset.note);
   if (button.dataset.passage) openPassage(button.dataset.passage);
   if (button.dataset.day) { state.date = button.dataset.day; state.taskId = null; if (state.view !== 'calendar') state.view = 'calendar'; state.query = ''; state.tag = ''; $('#search').value = ''; render(); }
-  if (button.dataset.addDay) { state.date = button.dataset.addDay; render(); showCapture(button.dataset.addDay); }
+  if (button.dataset.addDay) { state.date = button.dataset.addDay; const time = button.dataset.addTime || ''; render(); showCapture(button.dataset.addDay,time); }
   if (button.dataset.period) { state.date = shiftMonth(state.date,Number(button.dataset.period)); render(); }
   if (button.hasAttribute('data-new-note')) newNote();
   if (button.hasAttribute('data-close-task')) { state.taskId = null; renderRight(); }
@@ -205,6 +221,12 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('change',event=>{
   const input = event.target;
+  if (input.id === 'task-all-day') {
+    checkpoint(); const task = taskById(state.taskId);
+    if (input.checked) {task.startTime = ''; task.endTime = '';}
+    else {task.due ||= state.date; task.startTime = '09:00'; task.endTime = '10:00';}
+    commit(); renderTaskEditor();
+  }
   if (input.dataset.complete) { const task = taskById(input.dataset.complete); checkpoint(); task.completed = input.checked; commit(task.completed ? 'Task completed' : 'Task reopened'); renderTaskEditorIfOpen(); }
   if (input.id === 'connect-note' && input.value) { checkpoint(); taskById(state.taskId).noteIds.push(input.value); commit(); renderTaskEditor(); }
   if (input.id === 'connect-task' && input.value) { checkpoint(); taskById(input.value).noteIds.push(state.noteId); commit(); }
@@ -218,7 +240,16 @@ document.addEventListener('change',event=>{
 document.addEventListener('focusin',event=>{ if (event.target.dataset.taskField || event.target.dataset.noteField) checkpoint(); });
 document.addEventListener('input',event=>{
   const input = event.target, taskField = input.dataset.taskField, noteField = input.dataset.noteField;
-  if (taskField) { const task = taskById(state.taskId); task[taskField] = taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value; save(); render(); }
+  if (taskField) {
+    const task = taskById(state.taskId), candidate = {...task}; input.setCustomValidity('');
+    candidate[taskField] = taskField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
+    if (taskField === 'due' && !input.value) {candidate.startTime = ''; candidate.endTime = '';}
+    if (taskField === 'startTime' && input.value) {candidate.due ||= state.date; if (!candidate.endTime || candidate.endTime <= input.value) candidate.endTime = defaultEnd(input.value);}
+    if (!validSchedule(candidate)) {input.setCustomValidity('Choose an end time later than the start time, on the same day.'); input.reportValidity(); return;}
+    Object.assign(task,candidate); save(); render();
+    if (taskField === 'startTime') $('[data-task-field=endTime]').value = task.endTime;
+    if (taskField === 'due' && !task.due) renderTaskEditor();
+  }
   if (noteField) {
     const note = noteById(state.noteId);
     if (noteField === 'body') { data.tasks.forEach(task=>{if (task.source?.noteId === note.id) task.source = moveAnchor(task.source,note.body,input.value);}); hideSelection(); }
@@ -256,7 +287,7 @@ document.addEventListener('pointerdown',event=>{
   if (!event.target.closest('#selection-menu') && event.target.id !== 'note-body') hideSelection();
   if (!event.target.closest('#settings') && !event.target.closest('#settings-toggle')) closeSettings();
 });
-$('#calendar').addEventListener('dblclick',event=>{if (!event.target.closest('[data-task]')) { const day = event.target.closest('[data-calendar-day]')?.dataset.calendarDay; if (day) showCapture(day); }});
+$('#calendar').addEventListener('dblclick',event=>{if (!event.target.closest('[data-task]')) { const day = event.target.closest('[data-calendar-day]')?.dataset.calendarDay; if (day) showCapture(day,event.target.closest('[data-add-time]')?.dataset.addTime || ''); }});
 $('#calendar').addEventListener('click',event=>{
   if (event.target.closest('button')) return;
   const day = event.target.closest('[data-calendar-day]')?.dataset.calendarDay; if (!day) return;
@@ -269,22 +300,68 @@ $('#calendar').addEventListener('dragstart',event=>{ const id = event.target.clo
 $('#calendar').addEventListener('dragover',event=>{ if (event.target.closest('[data-calendar-day]')) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }});
 $('#calendar').addEventListener('drop',event=>{
   const day = event.target.closest('[data-calendar-day]')?.dataset.calendarDay, task = taskById(event.dataTransfer.getData('text/plain'));
-  if (!day || !task) return; event.preventDefault(); checkpoint(); task.due = day; state.date = day; commit('Task rescheduled'); renderTaskEditorIfOpen();
+  if (!day || !task) return; event.preventDefault();const candidate = {...task,due:day};
+  const timeline = event.target.closest('.timeline-day');
+  if (timeline) {
+    const value = event.target.closest('[data-add-time]')?.dataset.addTime || (()=>{const value = Math.max(0,Math.min(1410,Math.floor((event.clientY-timeline.getBoundingClientRect().top)/32)*30));return `${String(Math.floor(value/60)).padStart(2,'0')}:${String(value%60).padStart(2,'0')}`;})();
+    try {Object.assign(candidate,movedSchedule(task,value));} catch(error) {notify(error.message);return;}
+  } else if (event.target.closest('[data-all-day]')) {candidate.startTime = '';candidate.endTime = '';}
+  checkpoint();Object.assign(task,candidate);state.date = day;commit('Task rescheduled');renderTaskEditorIfOpen();
 });
-$('#capture').onsubmit = event=>{ event.preventDefault(); const title = $('#task-title').value.trim(); if (!title) return; createTask(title,$('#task-date').value); $('#task-title').value = ''; $('#capture').hidden = true; };
+$('#capture').onsubmit = event=>{
+  event.preventDefault(); const title = $('#task-title').value.trim(); if (!title) return;
+  const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
+  $('#task-end').setCustomValidity('');
+  if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
+  createTask(title,due,null,null,{startTime,endTime}); $('#task-title').value = ''; $('#capture').hidden = true;
+};
+$('#task-start').oninput = ()=>{if ($('#task-start').value && (!$('#task-end').value || $('#task-end').value <= $('#task-start').value)) $('#task-end').value = defaultEnd($('#task-start').value);$('#task-end').setCustomValidity('');};
+$('#task-end').oninput = ()=>$('#task-end').setCustomValidity('');
 $('#capture-close').onclick = ()=>{$('#capture').hidden = true;};
 $('#new-task').onclick = ()=>showCapture(); $('#new-note').onclick = ()=>newNote();
 $('#search').oninput = event=>{state.query = event.target.value; $('#capture').hidden = true; hideSelection(); render();};
 $('#previous').onclick = ()=>{state.date = state.mode === 'month' ? shiftMonth(state.date,-1) : addDays(state.date,-7); render();};
 $('#next').onclick = ()=>{state.date = state.mode === 'month' ? shiftMonth(state.date,1) : addDays(state.date,7); render();};
 $('#today').onclick = ()=>{state.date = today(); state.taskId = null; render();};
-$('#calendar-mode').onchange = event=>{state.mode = event.target.value; render();};
+$('#calendar-mode').onchange = event=>{state.mode = event.target.value;try {localStorage.setItem('crumbs.calendarMode',state.mode);} catch {}render();};
 $('#task-sort').onchange = renderList;
 $('#sidebar-toggle').onclick = ()=>document.body.classList.toggle('sidebar-collapsed');
 function closeSettings() { $('#settings').hidden = true; $('#settings-toggle').setAttribute('aria-expanded','false'); }
 $('#settings-toggle').onclick = ()=>{const open = $('#settings').hidden; $('#settings').hidden = !open; $('#settings-toggle').setAttribute('aria-expanded',String(open));};
 $('#theme').onclick = ()=>{theme = theme === 'dark' ? 'light' : 'dark'; try {localStorage.setItem('crumbs.theme',theme);} catch {} setTheme(); closeSettings();};
 $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.showDataFolder(); closeSettings();};
+for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','quit-app']) $('#'+id).hidden = !desktop;
+if (desktop) {
+  const applySettings = settings=>{
+    $('#shortcut').value = settings.shortcut;$('#widget-autostart').checked = settings.widgetAutoOpen;
+    $('#shortcut-status').textContent = settings.shortcutError || `${settings.shortcut} opens quick access.`;
+    theme = settings.theme;document.documentElement.dataset.theme = theme;$('#theme').textContent = theme === 'dark' ? 'Use light mode' : 'Use dark mode';
+    try {localStorage.setItem('crumbs.theme',theme);} catch {}
+  };
+  applySettings(desktop.bootstrap().settings);
+  const command = async(name,payload)=>{closeSettings();const result = await desktop.action(name,payload);if (result.error) notify(result.error);};
+  $('#open-widget').onclick = ()=>command('widget');$('#new-sticky').onclick = ()=>command('new-sticky');$('#open-quick').onclick = ()=>command('quick');$('#quit-app').onclick = ()=>command('quit');
+  $('#save-shortcut').onclick = async()=>{const result = await desktop.configure({shortcut:$('#shortcut').value.trim()});if (result.error) $('#shortcut-status').textContent = result.error;else applySettings(result.settings);};
+  $('#widget-autostart').onchange = async event=>{const result = await desktop.configure({widgetAutoOpen:event.target.checked});if (result.error) notify(result.error);};
+  desktop.onSettingsChanged(applySettings);
+  desktop.onCommand(command=>{if (command.noteId) openNote(command.noteId);if (command.taskId) {state.taskId = command.taskId;renderRight();}});
+  desktop.onWorkspaceChanged(next=>{
+    if (syncConflict || storageError) return;
+    const before = data,active = document.activeElement,field = active.dataset?.noteField || active.dataset?.taskField;
+    const activeId = active.id,taskField = active.dataset?.taskField,start = active.selectionStart,end = active.selectionEnd,scroll = active.scrollTop;
+    try {
+      data = validateData(next);savedBase = structuredClone(data);
+      undoStack = undoStack.map(snapshot=>{try {return validateData(mergeWorkspace(before,data,snapshot));} catch {return null;}}).filter(Boolean);
+      const note = noteById(state.noteId),oldNote = before.notes.find(note=>note.id === state.noteId);
+      if (JSON.stringify(note) !== JSON.stringify(oldNote)) $('#note-document').dataset.noteId = '';
+      const task = taskById(state.taskId),oldTask = before.tasks.find(task=>task.id === state.taskId);
+      if (JSON.stringify(task) !== JSON.stringify(oldTask)) $('#editor').dataset.taskId = '';
+      render();
+      const target = activeId ? document.getElementById(activeId) : taskField ? $(`[data-task-field="${taskField}"]`) : field ? $(`[data-note-field="${field}"]`) : null;
+      if (target) {target.focus();if (start != null && typeof target.setSelectionRange === 'function') {try {target.setSelectionRange(start,end);} catch {}}target.scrollTop = scroll;}
+    } catch(error) {notify(error.message);}
+  });
+}
 $('#dismiss').onclick = ()=>{$('#notice').hidden = true;};
 function undo() { if (!undoStack.length) return; data = undoStack.pop(); $('#note-document').dataset.noteId = ''; $('#editor').dataset.taskId = ''; hideSelection(); save(); render(); $('#notice').hidden = true; }
 $('#undo').onclick = undo;

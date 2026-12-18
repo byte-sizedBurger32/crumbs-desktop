@@ -1,3 +1,4 @@
+import {validSchedule} from './schedule.js';
 export const emptyData = () => ({ version: 1, tasks: [], notes: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 export function validateData(value) {
@@ -8,6 +9,7 @@ export function validateData(value) {
     ids.add(item.id);
   }
   for (const task of value.tasks) {
+    if (!validSchedule(task)) throw Error('Task times need a date and an end later than the start, within the same day.');
     if (typeof task.completed !== 'boolean' || !['none','low','medium','high'].includes(task.priority) || typeof task.due !== 'string' || (task.due && (!/^\d{4}-\d{2}-\d{2}$/.test(task.due) || Number.isNaN(Date.parse(task.due)) || new Date(task.due).toISOString().slice(0,10) !== task.due)) || !Array.isArray(task.noteIds) || task.noteIds.some(id => !value.notes.some(n => n.id === id))) throw Error('This export contains an invalid task or note link.');
     if (task.source != null) {
       const source = task.source, note = value.notes.find(n => n.id === source.noteId);
@@ -24,5 +26,5 @@ export function matching(data, query = '', tag = '') {
 }
 export function markdownExport(data) {
   const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}${t.source ? `\n  Source passage (${t.source.noteId}, ${t.source.start}:${t.source.end}${t.source.missing ? ', removed' : ''}): ${JSON.stringify(t.source.quote)}` : ''}`);
-  return `# Crumbs\n\n## Tasks\n\n${taskLines.join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}`).join('\n\n')}\n`;
+  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>data.tasks[index].startTime ? `${line}\n  Time: ${data.tasks[index].startTime}–${data.tasks[index].endTime} (local time)` : line).join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}`).join('\n\n')}\n`;
 }

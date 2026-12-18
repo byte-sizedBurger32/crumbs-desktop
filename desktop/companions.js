@@ -1,0 +1,148 @@
+import {app,BrowserWindow,Menu,Tray,globalShortcut,screen,nativeTheme,ipcMain} from 'electron';
+import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {randomUUID} from 'node:crypto';
+import {textAnchor} from '../anchors.js';
+
+export function createCompanions({root,store,getMain}) {
+  const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
+  const defaults = {shortcut:'Alt+Space',widgetAutoOpen:true,widgetOpacity:.76,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false;
+  try {if (existsSync(preferencesPath)) preferences = {...defaults,...JSON.parse(readFileSync(preferencesPath,'utf8'))};} catch {}
+  if (!Array.isArray(preferences.openStickies)) preferences.openStickies = [];
+  preferences.bounds ||= {};preferences.stickyPins ||= {};
+  const windows = new Map();
+  const testMode = !!process.env.CRUMBS_TEST_DATA;
+  function savePreferences() {
+    mkdirSync(path.dirname(preferencesPath),{recursive:true});writeFileSync(preferencesPath+'.tmp',JSON.stringify(preferences,null,2));renameSync(preferencesPath+'.tmp',preferencesPath);
+  }
+  function info(sender) {return windows.get(sender.id);}
+  function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
+  function settings() {return {...preferences,shortcutError,glassSupported:process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621};}
+  function broadcast(data,sender) {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send('workspace:changed',{data});
+    for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
+  }
+  function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('desktop:settings',settings());}
+  function showMain(command) {
+    const main = getMain(); if (!main) return; if (main.isMinimized()) main.restore();main.show();main.focus();
+    if (command) main.webContents.send('desktop:command',command);
+  }
+  function setTheme(theme) {
+    if (!['light','dark'].includes(theme)) return;
+    preferences.theme = theme;nativeTheme.themeSource = theme;
+    getMain()?.setTitleBarOverlay({color:theme === 'dark' ? '#252622' : '#f2eee7',symbolColor:theme === 'dark' ? '#ece8de' : '#342f2a',height:56});
+    savePreferences();broadcastSettings();
+  }
+  function locate(kind,noteId) {return [...windows.values()].find(meta=>meta.kind === kind && (kind !== 'sticky' || meta.noteId === noteId));}
+  function boundOptions(key,width,height) {
+    const saved = preferences.bounds[key], display = screen.getPrimaryDisplay().workArea;
+    if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return {width,height,x:display.x+display.width-width-30,y:display.y+45};
+    const intersects = screen.getAllDisplays().some(({workArea:r})=>saved.x+80>r.x && saved.x<r.x+r.width-40 && saved.y+40>r.y && saved.y<r.y+r.height-40);
+    return intersects ? {x:saved.x,y:saved.y,width:Math.max(280,Math.min(800,Number(saved.width)||width)),height:Math.max(220,Math.min(1000,Number(saved.height)||height))} : {width,height};
+  }
+  function open(kind,noteId = '') {
+    if (!['widget','quick','sticky'].includes(kind)) throw Error('Unknown window.');
+    if (kind === 'sticky' && !store.read().data?.notes.some(note=>note.id === noteId)) throw Error('Note not found.');
+    const previous = locate(kind,noteId);
+    if (previous && !previous.window.isDestroyed()) {previous.window.show();previous.window.focus();return previous.window;}
+    const key = kind === 'sticky' ? `sticky:${noteId}` : kind;
+    const size = kind === 'widget' ? [410,610] : kind === 'sticky' ? [320,350] : [540,250];
+    const options = boundOptions(key,...size);
+    if (kind === 'quick') {delete options.x;delete options.y;options.width = 540;options.height = 250;}
+    const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:kind === 'widget',backgroundColor:kind === 'widget' ? '#00000000' : kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    if (kind === 'widget' && settings().glassSupported) {try {win.setBackgroundMaterial('acrylic');} catch {}}
+    const webContentsId = win.webContents.id;
+    windows.set(webContentsId,{window:win,kind,noteId,key});
+    win.webContents.on('will-navigate',event=>event.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    win.once('ready-to-show',()=>{if (!testMode) win.show();});
+    win.on('close',()=>{
+      if (kind !== 'quick') {preferences.bounds[key] = win.getBounds();if (kind === 'sticky' && !quitting) preferences.openStickies = preferences.openStickies.filter(id=>id !== noteId);savePreferences();}
+    });
+    win.on('closed',()=>windows.delete(webContentsId));
+    win.loadURL(`crumbs://app/companion.html?kind=${kind}${noteId ? `&note=${encodeURIComponent(noteId)}` : ''}`);
+    if (kind === 'sticky' && !preferences.openStickies.includes(noteId)) {preferences.openStickies.push(noteId);savePreferences();}
+    return win;
+  }
+  function newSticky() {
+    const result = store.mutate(data=>{const note = {id:randomUUID(),title:'Sticky note',body:'',tags:[]};data.notes.unshift(note);return note.id;});
+    return open('sticky',result.result);
+  }
+  function toggleQuick(payload={}) {
+    const quick = locate('quick');
+    if (quick?.window.isVisible() && quick.window.isFocused()) {quick.window.hide();return;}
+    const win = open('quick');if (!testMode) {win.show();win.focus();}
+    const focus = ()=>win.webContents.send('companion:focus',{due:typeof payload?.due === 'string' ? payload.due : ''});
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load',focus);else focus();
+  }
+  function registerShortcut(shortcut) {
+    if (typeof shortcut !== 'string' || shortcut.length > 80 || !shortcut.includes('+')) return {error:'Use a shortcut such as Alt+Space or Alt+Q.'};
+    const old = preferences.shortcut;
+    if (globalShortcut.isRegistered(shortcut)) {preferences.shortcut = shortcut;shortcutError = '';return {ok:true};}
+    let registered = false;try {registered = globalShortcut.register(shortcut,toggleQuick);} catch {}
+    if (!registered) return {error:'That shortcut is unavailable. Choose another, such as Alt+Q.'};
+    if (old !== shortcut) globalShortcut.unregister(old);
+    preferences.shortcut = shortcut;shortcutError = '';return {ok:true};
+  }
+  ipcMain.on('desktop:bootstrap',event=>{event.returnValue = trusted(event.sender) ? {settings:settings(),window:info(event.sender) ? {kind:info(event.sender).kind,noteId:info(event.sender).noteId,pinned:info(event.sender).window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};});
+  ipcMain.handle('desktop:configure',(event,patch)=>{
+    if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
+    if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
+    if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
+    if (Number.isFinite(patch.widgetOpacity)) preferences.widgetOpacity = Math.max(.25,Math.min(.97,patch.widgetOpacity));
+    if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;locate('widget')?.window.setAlwaysOnTop(patch.widgetPinned);}
+    savePreferences();broadcastSettings();return {ok:true,settings:settings()};
+  });
+  ipcMain.on('companion:edit-note',(event,{noteId,field,value,expected}={})=>{
+    const meta = info(event.sender);if (!trusted(event.sender) || meta?.kind !== 'sticky' || meta.noteId !== noteId) {event.returnValue = {error:'Unrecognized note.'};return;}
+    try {event.returnValue = store.editNote(noteId,field,value,expected,event.sender);} catch(error) {event.returnValue = {error:error.message};}
+  });
+  ipcMain.handle('desktop:action',async(event,action,payload={})=>{
+    if (!trusted(event.sender)) return {error:'Unrecognized window.'};
+    try {
+      const meta = info(event.sender);
+      if (action === 'widget') open('widget');
+      else if (action === 'quick') toggleQuick(payload);
+      else if (action === 'new-sticky') newSticky();
+      else if (action === 'float-note') open('sticky',payload.noteId);
+      else if (action === 'show-main') showMain(payload);
+      else if (action === 'hide') meta?.window.hide();
+      else if (action === 'close') meta?.window.close();
+      else if (action === 'quit') app.quit();
+      else if (action === 'pin' && meta) {meta.window.setAlwaysOnTop(!meta.window.isAlwaysOnTop());if (meta.kind === 'widget') preferences.widgetPinned = meta.window.isAlwaysOnTop();if (meta.kind === 'sticky') preferences.stickyPins[meta.noteId] = meta.window.isAlwaysOnTop();savePreferences();return {ok:true,pinned:meta.window.isAlwaysOnTop()};}
+      else if (action === 'toggle-task') return store.mutate(data=>{const task = data.tasks.find(task=>task.id === payload.id);if (!task) throw Error('Task not found.');task.completed = !task.completed;},event.sender);
+      else if (action === 'create-task') {
+        const result = store.mutate(data=>{
+          const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
+          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',completed:false,priority:'none',tags:[],noteIds:[]};data.tasks.push(task);return task.id;
+        });
+        if (meta?.kind === 'quick') meta.window.hide();
+        return {ok:true,id:result.result,data:result.data};
+      } else if (action === 'selection-task' && meta?.kind === 'sticky') {
+        const result = store.mutate(data=>{
+          const note = data.notes.find(note=>note.id === meta.noteId);if (!note || note.body !== payload.expected) throw Error('The note changed. Select the passage again.');
+          const source = textAnchor(note.id,note.body,payload.start,payload.end);
+          if (!source.quote.trim()) throw Error('Select some text first.');
+          const task = {id:randomUUID(),title:source.quote.trim().replace(/\s+/g,' ').slice(0,500),due:'',completed:false,priority:'none',tags:[...note.tags],noteIds:[note.id],source};data.tasks.push(task);return task.id;
+        });showMain({taskId:result.result});return {ok:true,data:result.data};
+      }
+      return {ok:true};
+    } catch(error) {return {error:error.message};}
+  });
+  function start() {
+    tray = new Tray(path.join(root,'assets','crumbs.ico'));tray.setToolTip('Crumbs — Alt+Space for quick access');
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget')},{label:'New sticky note',click:newSticky},{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
+    tray.on('click',toggleQuick);tray.on('double-click',()=>showMain());
+    if (!testMode) {const result = registerShortcut(preferences.shortcut);if (result.error) shortcutError = result.error;}
+    app.on('before-quit',()=>{quitting = true;});
+    app.on('will-quit',()=>{globalShortcut.unregisterAll();if (tray && !tray.isDestroyed()) tray.destroy();});
+    if (!testMode) getMain().once('show',()=>{
+      if (preferences.widgetAutoOpen) open('widget');
+      const notes = store.read().data?.notes || [];
+      preferences.openStickies.filter(id=>notes.some(note=>note.id === id)).forEach(id=>open('sticky',id));
+    });
+  }
+  function attachMain(win) {win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});}
+  return {trusted,broadcast,setTheme,start,attachMain,showMain};
+}
