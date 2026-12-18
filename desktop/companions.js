@@ -39,6 +39,10 @@ export function createCompanions({root,store,getMain}) {
     savePreferences();broadcastSettings();
   }
   function locate(kind,noteId) {return [...windows.values()].find(meta=>meta.kind === kind && (kind !== 'sticky' || meta.noteId === noteId));}
+  function setLayer(win,level) {
+    if (win.isDestroyed() || win.isAlwaysOnTop() === level) return;
+    win.setAlwaysOnTop(level,process.platform === 'win32' ? 'normal' : 'floating');
+  }
   function syncWidget() {
     const widget = locate('widget');if (!widget || widget.window.isDestroyed() || quitting) return;
     const main = getMain(), mainOpen = main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
@@ -46,9 +50,9 @@ export function createCompanions({root,store,getMain}) {
     if (widgetSuppressed) {widgetSuppressed = false;widget.window.showInactive();}
     const focused = BrowserWindow.getFocusedWindow(), focusedMeta = focused && info(focused.webContents);
     const level = preferences.widgetPinned && !['sticky','quick'].includes(focusedMeta?.kind);
-    if (widget.window.isAlwaysOnTop() !== level) widget.window.setAlwaysOnTop(level);
+    setLayer(widget.window,level);
   }
-  function raiseSticky(win) {const widget = locate('widget');if (widget?.window.isAlwaysOnTop()) widget.window.setAlwaysOnTop(false);win.moveTop();}
+  function raiseSticky(win) {const widget = locate('widget');if (widget) setLayer(widget.window,false);win.moveTop();}
   function centerQuick(win,height = win.getBounds().height) {
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     height = Math.min(Math.max(250,height),area.height-40);
@@ -74,6 +78,7 @@ export function createCompanions({root,store,getMain}) {
     if (kind === 'widget' && settings().glassSupported) {try {win.setBackgroundMaterial('acrylic');} catch {}}
     const webContentsId = win.webContents.id;
     windows.set(webContentsId,{window:win,kind,noteId,key});
+    if (kind === 'quick' || (kind === 'sticky' && preferences.stickyPins[noteId])) setLayer(win,true);
     win.webContents.on('will-navigate',event=>event.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     win.once('ready-to-show',()=>{
       if (testMode) return;
@@ -141,7 +146,7 @@ export function createCompanions({root,store,getMain}) {
       else if (action === 'capture-size' && meta?.kind === 'quick') {centerQuick(meta.window,payload.expanded ? 510 : 250);}
       else if (action === 'pin' && meta) {
         const pinned = meta.kind === 'widget' ? !preferences.widgetPinned : !meta.window.isAlwaysOnTop();
-        if (meta.kind === 'widget') {preferences.widgetPinned = pinned;syncWidget();}else meta.window.setAlwaysOnTop(pinned);
+        if (meta.kind === 'widget') {preferences.widgetPinned = pinned;syncWidget();}else setLayer(meta.window,pinned);
         if (meta.kind === 'sticky') preferences.stickyPins[meta.noteId] = pinned;
         savePreferences();broadcastSettings();return {ok:true,pinned};
       }
