@@ -128,7 +128,7 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .is-complete.calendar-task {background:transparent; color:var(--muted); text-decoration:line-through}
 .is-complete .task-open>span {color:var(--muted); text-decoration:line-through}
 .more-tasks {font-size:10px; padding:3px 5px; border:0; color:var(--muted)}
-.capture {display:flex; gap:7px; margin:0 18px 16px; padding:7px; border:1px solid var(--line); border-radius:11px; background:var(--field); flex-shrink:0}
+.capture {display:flex;flex-wrap:wrap;gap:7px;margin:0 18px 16px;padding:7px;border:1px solid var(--line);border-radius:11px;background:var(--field);flex-shrink:0}
 .capture input:first-child {flex:1; border:0; background:transparent; font-size:12px}
 .capture input[type=date] {width:132px; font-size:11px; background:transparent}
 .capture button {font-size:12px; white-space:nowrap}

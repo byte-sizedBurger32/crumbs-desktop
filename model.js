@@ -1,12 +1,14 @@
 import {validSchedule} from './schedule.js';
+import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './attachments.js';
 export const emptyData = () => ({ version: 1, tasks: [], notes: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 export function validateData(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export (version 1).');
-  const ids = new Set();
+  const ids = new Set(),imageIds = new Set();
   for (const item of [...value.tasks, ...value.notes]) {
     if (!item || typeof item.id !== 'string' || ids.has(item.id) || typeof item.title !== 'string' || !Array.isArray(item.tags) || item.tags.some(t => typeof t !== 'string')) throw Error('This export contains invalid or duplicate items.');
     ids.add(item.id);
+    validateAttachments(item.attachments,imageIds);
   }
   for (const task of value.tasks) {
     if (!validSchedule(task)) throw Error('Task times need a date and an end later than the start, within the same day.');
@@ -17,6 +19,7 @@ export function validateData(value) {
     }
   }
   if (value.notes.some(n => typeof n.body !== 'string')) throw Error('This export contains an invalid note.');
+  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_WORKSPACE_BYTES) throw Error('This workspace exceeds 64 MB. Export a copy, then remove some screenshots to continue saving.');
   return { version: 1, tasks: value.tasks, notes: value.notes };
 }
 export function matching(data, query = '', tag = '') {
@@ -26,5 +29,5 @@ export function matching(data, query = '', tag = '') {
 }
 export function markdownExport(data) {
   const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.title}${t.due ? ` — due ${t.due}` : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}${t.source ? `\n  Source passage (${t.source.noteId}, ${t.source.start}:${t.source.end}${t.source.missing ? ', removed' : ''}): ${JSON.stringify(t.source.quote)}` : ''}`);
-  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>data.tasks[index].startTime ? `${line}\n  Time: ${data.tasks[index].startTime}–${data.tasks[index].endTime} (local time)` : line).join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}`).join('\n\n')}\n`;
+  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>{const task=data.tasks[index];return line+(task.startTime ? `\n  Time: ${task.startTime}–${task.endTime} (local time)` : '')+(task.attachments?.length ? `\n\n${screenshotMarkdown(task)}` : '');}).join('\n')}\n\n## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.body}${n.attachments?.length ? `\n\n${screenshotMarkdown(n)}` : ''}`).join('\n\n')}\n`;
 }

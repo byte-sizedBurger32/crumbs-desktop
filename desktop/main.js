@@ -1,10 +1,11 @@
 import {app,BrowserWindow,Menu,protocol,net,ipcMain,dialog,shell} from 'electron';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {validateData} from '../model.js';
 import {createStore} from './store.js';
 import {createCompanions} from './companions.js';
+import {MAX_TRANSFER_BYTES} from '../attachments.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 app.setName('Crumbs');app.setAppUserModelId('local.crumbs.desktop');
@@ -15,7 +16,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>desktop?.showMain());
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
@@ -42,7 +43,7 @@ else {
       });
     });
     ipcMain.handle('workspace:export',async(event,format,contents)=>{
-      if (!trusted(event.sender) || !['json','md'].includes(format) || typeof contents !== 'string' || contents.length>40*1024*1024) throw Error('Invalid export.');
+      if (!trusted(event.sender) || !['json','md'].includes(format) || typeof contents !== 'string' || new TextEncoder().encode(contents).byteLength>MAX_TRANSFER_BYTES) throw Error('Invalid or oversized export.');
       const {filePath,canceled} = await dialog.showSaveDialog(window,{title:'Export Crumbs',defaultPath:`crumbs-${new Date().toISOString().slice(0,10)}.${format}`,filters:[{name:format === 'json' ? 'Crumbs workspace' : 'Markdown',extensions:[format]}]});
       if (canceled || !filePath) return {canceled:true};
       try {writeFileSync(filePath,contents,'utf8');return {ok:true};} catch {return {error:'The export could not be written. Choose another folder.'};}
@@ -51,7 +52,7 @@ else {
       if (!trusted(event.sender)) throw Error('Unrecognized app window.');
       const result = await dialog.showOpenDialog(window,{title:'Restore Crumbs workspace',properties:['openFile'],filters:[{name:'Crumbs workspace',extensions:['json']}]});
       if (result.canceled) return {canceled:true};
-      try {const text = readFileSync(result.filePaths[0],'utf8');if (text.length>20*1024*1024) throw Error();return {data:validateData(JSON.parse(text))};} catch {return {error:'Choose a valid Crumbs JSON export smaller than 20 MB.'};}
+      try {if (statSync(result.filePaths[0]).size>MAX_TRANSFER_BYTES) throw Error('This export is too large.');const text = readFileSync(result.filePaths[0],'utf8');return {data:validateData(JSON.parse(text))};} catch(error) {return {error:error.code ? 'The selected file could not be read.' : error.message || 'Choose a valid Crumbs JSON export.'};}
     });
     function createWindow() {
       window = new BrowserWindow({width:1340,height:860,minWidth:880,minHeight:600,title:'Crumbs',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2eee7',symbolColor:'#342f2a',height:56},icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f2eee7',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});

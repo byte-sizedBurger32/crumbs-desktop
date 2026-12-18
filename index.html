@@ -8,6 +8,7 @@
   <title>Crumbs</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="screenshots.css">
 </head>
 <body>
   <header class="titlebar">
@@ -31,7 +32,7 @@
   </aside>
   <main id="main">
     <header class="view-header"><h1 id="page-title"></h1><div id="calendar-controls"><button id="previous" class="icon-button" aria-label="Previous period">‹</button><button id="next" class="icon-button" aria-label="Next period">›</button><button id="today">Today</button><select id="calendar-mode" aria-label="Calendar view"><option value="month">Month</option><option value="week">Week</option></select></div><label id="task-controls" hidden>Sort by<select id="task-sort" aria-label="Sort tasks"><option value="due">Due date</option><option value="priority">Priority</option><option value="title">Title</option></select></label></header>
-    <form id="capture" class="capture" hidden><input id="task-title" aria-label="New task title" placeholder="What needs doing?" required maxlength="500" autocomplete="off"><input id="task-date" type="date" aria-label="New task due date"><label class="capture-time">Start<input id="task-start" type="time" aria-label="New task start time"></label><label class="capture-time">End<input id="task-end" type="time" aria-label="New task end time"></label><button type="submit" class="primary">Add task</button><button id="capture-close" type="button" class="icon-button" aria-label="Cancel task">×</button></form>
+    <form id="capture" class="capture" hidden><input id="task-title" aria-label="New task title" placeholder="What needs doing?" required maxlength="500" autocomplete="off"><input id="task-date" type="date" aria-label="New task due date"><label class="capture-time">Start<input id="task-start" type="time" aria-label="New task start time"></label><label class="capture-time">End<input id="task-end" type="time" aria-label="New task end time"></label><button type="submit" class="primary">Add task</button><button id="capture-close" type="button" class="icon-button" aria-label="Cancel task">×</button><div id="capture-media" class="capture-media"></div></form>
     <section id="calendar" aria-label="Task calendar"></section>
     <section id="list" aria-label="Tasks and notes" hidden></section>
     <section id="note-workspace" aria-label="Notes workspace" hidden><div id="note-list"></div><article id="note-document"></article></section>

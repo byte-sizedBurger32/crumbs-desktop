@@ -4,11 +4,12 @@ import path from 'node:path';
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../anchors.js';
+import {attachScreenshots} from '../attachments.js';
 
 export function createCompanions({root,store,getMain}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
   const defaults = {shortcut:'Alt+Space',widgetAutoOpen:true,widgetOpacity:.76,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
-  let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false;
+  let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) preferences = {...defaults,...JSON.parse(readFileSync(preferencesPath,'utf8'))};} catch {}
   if (!Array.isArray(preferences.openStickies)) preferences.openStickies = [];
   preferences.bounds ||= {};preferences.stickyPins ||= {};
@@ -26,6 +27,8 @@ export function createCompanions({root,store,getMain}) {
   }
   function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('desktop:settings',settings());}
   function showMain(command) {
+    const widget = locate('widget');
+    if (preferences.widgetPinned && widget) {widgetSuppressed = true;widget.window.hide();}
     const main = getMain(); if (!main) return; if (main.isMinimized()) main.restore();main.show();main.focus();
     if (command) main.webContents.send('desktop:command',command);
   }
@@ -36,17 +39,33 @@ export function createCompanions({root,store,getMain}) {
     savePreferences();broadcastSettings();
   }
   function locate(kind,noteId) {return [...windows.values()].find(meta=>meta.kind === kind && (kind !== 'sticky' || meta.noteId === noteId));}
+  function syncWidget() {
+    const widget = locate('widget');if (!widget || widget.window.isDestroyed() || quitting) return;
+    const main = getMain(), mainOpen = main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
+    if (preferences.widgetPinned && mainOpen) {widgetSuppressed = true;widget.window.hide();return;}
+    if (widgetSuppressed) {widgetSuppressed = false;widget.window.showInactive();}
+    const focused = BrowserWindow.getFocusedWindow(), focusedMeta = focused && info(focused.webContents);
+    const level = preferences.widgetPinned && !['sticky','quick'].includes(focusedMeta?.kind);
+    if (widget.window.isAlwaysOnTop() !== level) widget.window.setAlwaysOnTop(level);
+  }
+  function raiseSticky(win) {const widget = locate('widget');if (widget?.window.isAlwaysOnTop()) widget.window.setAlwaysOnTop(false);win.moveTop();}
+  function centerQuick(win,height = win.getBounds().height) {
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    height = Math.min(Math.max(250,height),area.height-40);
+    win.setBounds({width:540,height,x:Math.round(area.x+(area.width-540)/2),y:Math.round(area.y+(area.height-height)/2)});
+  }
   function boundOptions(key,width,height) {
     const saved = preferences.bounds[key], display = screen.getPrimaryDisplay().workArea;
     if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return {width,height,x:display.x+display.width-width-30,y:display.y+45};
     const intersects = screen.getAllDisplays().some(({workArea:r})=>saved.x+80>r.x && saved.x<r.x+r.width-40 && saved.y+40>r.y && saved.y<r.y+r.height-40);
     return intersects ? {x:saved.x,y:saved.y,width:Math.max(280,Math.min(800,Number(saved.width)||width)),height:Math.max(220,Math.min(1000,Number(saved.height)||height))} : {width,height};
   }
-  function open(kind,noteId = '') {
+  function open(kind,noteId = '',explicit = false) {
     if (!['widget','quick','sticky'].includes(kind)) throw Error('Unknown window.');
     if (kind === 'sticky' && !store.read().data?.notes.some(note=>note.id === noteId)) throw Error('Note not found.');
+    if (kind === 'widget' && explicit && preferences.widgetPinned) getMain()?.hide();
     const previous = locate(kind,noteId);
-    if (previous && !previous.window.isDestroyed()) {previous.window.show();previous.window.focus();return previous.window;}
+    if (previous && !previous.window.isDestroyed()) {if (kind === 'sticky') raiseSticky(previous.window);previous.window.show();previous.window.focus();if (kind === 'widget') syncWidget();return previous.window;}
     const key = kind === 'sticky' ? `sticky:${noteId}` : kind;
     const size = kind === 'widget' ? [410,610] : kind === 'sticky' ? [320,350] : [540,250];
     const options = boundOptions(key,...size);
@@ -56,9 +75,17 @@ export function createCompanions({root,store,getMain}) {
     const webContentsId = win.webContents.id;
     windows.set(webContentsId,{window:win,kind,noteId,key});
     win.webContents.on('will-navigate',event=>event.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-    win.once('ready-to-show',()=>{if (!testMode) win.show();});
+    win.once('ready-to-show',()=>{
+      if (testMode) return;
+      if (kind === 'sticky') raiseSticky(win);
+      if (kind === 'widget' && preferences.widgetPinned && getMain()?.isVisible() && !getMain().isMinimized()) {widgetSuppressed = true;return;}
+      win.show();if (kind === 'widget') syncWidget();
+    });
+    win.on('focus',()=>{if (kind === 'sticky') raiseSticky(win);syncWidget();});
+    win.on('blur',()=>{setTimeout(syncWidget,0);});
     win.on('close',()=>{
       if (kind !== 'quick') {preferences.bounds[key] = win.getBounds();if (kind === 'sticky' && !quitting) preferences.openStickies = preferences.openStickies.filter(id=>id !== noteId);savePreferences();}
+      if (kind === 'widget') widgetSuppressed = false;
     });
     win.on('closed',()=>windows.delete(webContentsId));
     win.loadURL(`crumbs://app/companion.html?kind=${kind}${noteId ? `&note=${encodeURIComponent(noteId)}` : ''}`);
@@ -73,6 +100,7 @@ export function createCompanions({root,store,getMain}) {
     const quick = locate('quick');
     if (quick?.window.isVisible() && quick.window.isFocused()) {quick.window.hide();return;}
     const win = open('quick');if (!testMode) {win.show();win.focus();}
+    centerQuick(win);
     const focus = ()=>win.webContents.send('companion:focus',{due:typeof payload?.due === 'string' ? payload.due : ''});
     if (win.webContents.isLoading()) win.webContents.once('did-finish-load',focus);else focus();
   }
@@ -91,7 +119,7 @@ export function createCompanions({root,store,getMain}) {
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
     if (Number.isFinite(patch.widgetOpacity)) preferences.widgetOpacity = Math.max(.25,Math.min(.97,patch.widgetOpacity));
-    if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;locate('widget')?.window.setAlwaysOnTop(patch.widgetPinned);}
+    if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;syncWidget();}
     savePreferences();broadcastSettings();return {ok:true,settings:settings()};
   });
   ipcMain.on('companion:edit-note',(event,{noteId,field,value,expected}={})=>{
@@ -102,7 +130,7 @@ export function createCompanions({root,store,getMain}) {
     if (!trusted(event.sender)) return {error:'Unrecognized window.'};
     try {
       const meta = info(event.sender);
-      if (action === 'widget') open('widget');
+      if (action === 'widget') open('widget','',true);
       else if (action === 'quick') toggleQuick(payload);
       else if (action === 'new-sticky') newSticky();
       else if (action === 'float-note') open('sticky',payload.noteId);
@@ -110,12 +138,19 @@ export function createCompanions({root,store,getMain}) {
       else if (action === 'hide') meta?.window.hide();
       else if (action === 'close') meta?.window.close();
       else if (action === 'quit') app.quit();
-      else if (action === 'pin' && meta) {meta.window.setAlwaysOnTop(!meta.window.isAlwaysOnTop());if (meta.kind === 'widget') preferences.widgetPinned = meta.window.isAlwaysOnTop();if (meta.kind === 'sticky') preferences.stickyPins[meta.noteId] = meta.window.isAlwaysOnTop();savePreferences();return {ok:true,pinned:meta.window.isAlwaysOnTop()};}
+      else if (action === 'capture-size' && meta?.kind === 'quick') {centerQuick(meta.window,payload.expanded ? 510 : 250);}
+      else if (action === 'pin' && meta) {
+        const pinned = meta.kind === 'widget' ? !preferences.widgetPinned : !meta.window.isAlwaysOnTop();
+        if (meta.kind === 'widget') {preferences.widgetPinned = pinned;syncWidget();}else meta.window.setAlwaysOnTop(pinned);
+        if (meta.kind === 'sticky') preferences.stickyPins[meta.noteId] = pinned;
+        savePreferences();broadcastSettings();return {ok:true,pinned};
+      }
       else if (action === 'toggle-task') return store.mutate(data=>{const task = data.tasks.find(task=>task.id === payload.id);if (!task) throw Error('Task not found.');task.completed = !task.completed;},event.sender);
       else if (action === 'create-task') {
         const result = store.mutate(data=>{
           const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
-          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',completed:false,priority:'none',tags:[],noteIds:[]};data.tasks.push(task);return task.id;
+          const task = {id:randomUUID(),title,due:payload.due || '',startTime:payload.startTime || '',endTime:payload.endTime || '',completed:false,priority:'none',tags:[],noteIds:[]};
+          attachScreenshots(data,task,payload.screenshots);data.tasks.push(task);return task.id;
         });
         if (meta?.kind === 'quick') meta.window.hide();
         return {ok:true,id:result.result,data:result.data};
@@ -132,7 +167,7 @@ export function createCompanions({root,store,getMain}) {
   });
   function start() {
     tray = new Tray(path.join(root,'assets','crumbs.ico'));tray.setToolTip('Crumbs — Alt+Space for quick access');
-    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget')},{label:'New sticky note',click:newSticky},{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget','',true)},{label:'New sticky note',click:newSticky},{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
     tray.on('click',toggleQuick);tray.on('double-click',()=>showMain());
     if (!testMode) {const result = registerShortcut(preferences.shortcut);if (result.error) shortcutError = result.error;}
     app.on('before-quit',()=>{quitting = true;});
@@ -143,6 +178,9 @@ export function createCompanions({root,store,getMain}) {
       preferences.openStickies.filter(id=>notes.some(note=>note.id === id)).forEach(id=>open('sticky',id));
     });
   }
-  function attachMain(win) {win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});}
+  function attachMain(win) {
+    for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
+    win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});
+  }
   return {trusted,broadcast,setTheme,start,attachMain,showMain};
 }

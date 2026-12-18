@@ -43,11 +43,23 @@ This opens Crumbs in its own desktop window. Build the Windows app with `npm run
 - **Alt+Space** opens or hides a compact Quick task window while Crumbs is running. Escape dismisses it and keeps the draft. The title alone is enough to capture a task; date and times are optional. Change the shortcut in **… → Quick access settings**. If Windows or another app has claimed the shortcut, Crumbs reports that and keeps the previously working shortcut.
 - The system-tray icon offers Open Crumbs, Quick task, Calendar widget, New sticky note, and Quit Crumbs. Clicking it opens Quick task. Your desktop shortcut brings the main window back, including when it is hidden in the tray.
 - The **calendar widget opens with Crumbs by default**, as requested. It is a separate frameless, translucent month calendar with a day agenda. Drag its header to move it, adjust its Glass slider to change the background opacity, and use the pin button for Always on top. Opacity, pinning, and position persist. Toggle startup behavior in Quick access settings.
+- A pinned widget hides while the main Crumbs window is visible. It returns when the main window is minimized or hidden in the tray, keeping its pin preference. Focused sticky notes take priority over the widget without changing that preference.
+- **+ Task** in the widget opens a task form inside that same widget, with the selected date prefilled. Back or Escape returns to its calendar and keeps the draft. **Alt+Space** continues to open the separate centered capture panel.
 - **… → New sticky note** makes an independently movable and resizable note window. In an existing note, **Float as sticky** opens the same content. Edits save into the same note and sync with the main app. Closing a sticky leaves its note in Notes. Open stickies return when Crumbs starts; their position and pin choice persist.
 - Select text in a sticky and use **Create task from selection** to keep a precise source reference, just as in the main notes editor.
 - Closing the main window hides it in the system tray so the shortcut and widget stay available. Use **… → Quit Crumbs** or Quit Crumbs in the tray menu to stop the application. This does not configure automatic launch at Windows sign-in.
 
 The glass widget uses Windows acrylic blur on Windows 11 22H2 or later, with a translucent background fallback on other systems. Text keeps its normal opacity when adjusting the Glass slider. The windows share one local workspace; saves merge independent field changes and reject conflicting changes instead of silently replacing another window's edits.
+
+## Screenshot attachments
+
+Paste a screenshot with **Ctrl+V** while creating a task in the main window, calendar widget, or Alt+Space panel. A preview appears with a **Save screenshots to** chooser:
+
+- **Task details** keeps the screenshots directly on the new task.
+- **A new note** creates a screenshot note and links the task to it.
+- An existing note adds the screenshots there and links the new task to that note, leaving its text and passage references unchanged.
+
+Click a saved thumbnail to view the image at full size. Remove a thumbnail with its × button; saved-image removal supports Undo. Screenshots are stored locally inside the workspace and included in JSON export/restore. Markdown export embeds image data URLs, whose display depends on the Markdown viewer. Supported images are PNG, JPEG, and WebP, up to 8 MB each; the workspace limit is 64 MB. Text paste keeps its usual behavior. No image is uploaded.
 
 The desktop app stores tasks and notes in `%APPDATA%/Crumbs/workspace.json`, using an atomic file replacement on save. **… → Show data folder** opens this location. Theme preferences live in the app's own profile. Export JSON for a portable backup; JSON is the restore format and includes precise passage references. Markdown is for reading in another editor and includes source quotes and offsets. Existing version-1 workspaces remain compatible. If you entered data in the earlier browser prototype, export its JSON and restore it in the desktop app; the app does not automatically read your browser profile.
 
@@ -58,7 +70,7 @@ npm install
 npm test
 ```
 
-Desktop tests launch real Electron apps in isolated data folders and check persistence across restart, the absence of a menu bar, native file dialogs, renderer isolation, widget opacity/pinning, sticky synchronization and source links, quick capture, and global-shortcut registration. Unit tests cover calendar boundaries, time validation, overlap layout, multi-window conflict handling, source-range movement/deletion, safe note rendering, and export preservation. The visual/browser suite checks both themes at 1440px and 390px, selection from raw and formatted notes, repeated passages, timed/date rescheduling, undo, search, and restore. It uses locally installed Microsoft Edge through Playwright and its own temporary development server. Tests do not populate your workspace or open startup widgets; startup behavior is checked in the regular desktop build. Screenshots are written to `output/previews/`.
+Desktop tests launch real Electron apps in isolated data folders and check persistence across restart, native file dialogs, renderer isolation, widget suppression/restoration, sticky focus priority, inline widget capture, centered quick capture, screenshot routing, saved settings, and global-shortcut registration. Unit tests cover calendar boundaries, schedule/attachment validation, overlap layout, multi-window conflicts, source-range movement/deletion, safe note rendering, and export preservation. Browser checks cover the existing calendar/note workflows plus pasted-image previews, every destination, full-size viewing, removal/undo, and portable restore. Both themes are checked at 1440px and 390px. Native tests run serially so focus checks do not interfere with each other. They use isolated profiles and synthetic paste events, without modifying the user's clipboard or workspace. Screenshots are written to `output/previews/`.
 
 There is no remote loading state: the initial view reads the local workspace synchronously. Empty lists, no search results, invalid imports, corrupt stored data, and write failures have explicit states. This version does not include reminders, recurrence, automatic backups, encryption, or device sync. The packaged build is a development distribution, without an installer or code signing.
 

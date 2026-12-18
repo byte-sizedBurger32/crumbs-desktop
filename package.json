@@ -11,7 +11,7 @@
     "dev:web": "node server.js",
     "package": "node scripts/package.js",
     "build:icon": "node scripts/build-icon.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

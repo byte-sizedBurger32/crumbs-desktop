@@ -5,6 +5,8 @@ import {renderNote} from './notes.js';
 import {defaultEnd,validSchedule,timeRange,movedSchedule} from './schedule.js';
 import {weekHTML,positionWeekEvents} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
+import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
+import {ScreenshotDraft,attachmentGallery,installImageViewer} from './screenshot-ui.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -17,6 +19,8 @@ try {
   else { const saved = localStorage.getItem('crumbs.v1'); if (saved) data = validateData(JSON.parse(saved)); }
 } catch { storageError = 'Saved data could not be read. Existing data has not been overwritten. Restore a JSON backup to continue.'; }
 let savedBase = structuredClone(data), syncConflict = false;
+const captureScreenshots = new ScreenshotDraft({zone:$('#capture'),container:$('#capture-media'),getNotes:()=>data.notes,onError:message=>notify(message)});
+installImageViewer(()=>data);
 try {state.mode = localStorage.getItem('crumbs.calendarMode') === 'week' ? 'week' : 'month';$('#calendar-mode').value = state.mode;} catch {}
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 try { theme = localStorage.getItem('crumbs.theme') || theme; } catch {}
@@ -128,28 +132,31 @@ function renderTaskEditor() {
   const source = task.source, sourceNote = source && noteById(source.noteId);
   $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Due date<input type="date" data-task-field="due" value="${escape(task.due)}"></label><label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${escape(source.quote)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
   $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label></div>`);
+  $('#delete-task').insertAdjacentHTML('beforebegin',attachmentGallery(task));
 }
 function renderNotes() {
   if (!noteById(state.noteId)) state.noteId = data.notes[0]?.id || null;
-  $('#note-list').innerHTML = `<div class="note-list-heading"><span>${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}</span><button data-new-note class="icon-button" aria-label="Create note">+</button></div>${data.notes.map(note=>`<button class="note-list-item ${note.id === state.noteId ? 'selected' : ''}" data-note="${escape(note.id)}"><strong>${escape(note.title || 'Untitled note')}</strong><span>${escape(note.body.split('\n').find(line=>line.trim()) || 'Empty note')}</span></button>`).join('')}`;
+  $('#note-list').innerHTML = `<div class="note-list-heading"><span>${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}</span><button data-new-note class="icon-button" aria-label="Create note">+</button></div>${data.notes.map(note=>`<button class="note-list-item ${note.id === state.noteId ? 'selected' : ''}" data-note="${escape(note.id)}"><strong>${escape(note.title || 'Untitled note')}</strong><span>${escape(note.body.split('\n').find(line=>line.trim()) || (note.attachments?.length ? `${note.attachments.length} screenshot${note.attachments.length === 1 ? '' : 's'}` : 'Empty note'))}</span></button>`).join('')}`;
   const note = noteById(state.noteId), doc = $('#note-document');
   if (!note) { doc.dataset.noteId = ''; doc.innerHTML = '<div class="empty"><h2>Room to think</h2><p>Keep your notes here and turn a passage into a task.</p><button data-new-note>Write a note</button></div>'; return; }
-  if (doc.dataset.noteId === note.id) return;
+  if (doc.dataset.noteId === note.id) {syncNoteImages(note);return;}
   doc.dataset.noteId = note.id;
   doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><label class="note-tags">Tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label><label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${renderNote(note.body)}</div>`;
   if (desktop) {const button = document.createElement('button');button.id = 'float-note';button.className = 'text-button';button.textContent = 'Float as sticky';button.onclick = ()=>desktop.action('float-note',{noteId:note.id});$('.document-toolbar').insertBefore(button,$('.document-toolbar>span'));}
+  doc.insertAdjacentHTML('beforeend','<div id="note-images"></div>');syncNoteImages(note);
 }
+function syncNoteImages(note) {const host = $('#note-images');if (!host) return;const ids = (note.attachments || []).map(image=>image.id).join('|');if (host.dataset.images === ids) return;host.dataset.images = ids;host.innerHTML = attachmentGallery(note);}
 function newNote(taskId) {
   checkpoint(); const task = taskById(taskId);
   const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : []};
   data.notes.unshift(note); if (task) task.noteIds.push(note.id);
   state.notePreview = false; save(); openNote(note.id); $('#note-title').focus(); $('#note-title').select();
 }
-function createTask(title,due = '',noteId = null,source = null,schedule = {}) {
-  checkpoint(); const note = noteById(noteId);
+function createTask(title,due = '',noteId = null,source = null,schedule = {},screenshots = null) {
+  const next = structuredClone(data),note = noteById(noteId);
   const task = {id:crypto.randomUUID(),title:title.trim().replace(/\s+/g,' ').slice(0,500) || 'Untitled task',due,...schedule,priority:'none',completed:false,tags:note ? [...note.tags] : [],noteIds:note ? [note.id] : []};
   if (source) task.source = source;
-  data.tasks.push(task); state.taskId = task.id; save(); render(); renderTaskEditor(); notify(source ? 'Task created from passage' : 'Task created',true);
+  attachScreenshots(next,task,screenshots);next.tasks.push(task);validateData(next);checkpoint();data = next;state.taskId = task.id;save();render();renderTaskEditor();notify(source ? 'Task created from passage' : 'Task created',true);
   return task;
 }
 function showCapture(day = state.view === 'calendar' ? state.date : '',time = '') {
@@ -218,6 +225,10 @@ document.addEventListener('click',event=>{
   if (button.id === 'delete-task') removeTask(state.taskId);
   if (button.id === 'delete-note') removeNote(state.noteId);
   if (button.id === 'toggle-preview') {state.notePreview = !state.notePreview; hideSelection(); $('#note-document').dataset.noteId = ''; renderNotes();}
+  if (button.dataset.deleteImage) {
+    checkpoint();for (const item of [...data.tasks,...data.notes]) if (item.attachments?.some(image=>image.id === button.dataset.deleteImage)) item.attachments = item.attachments.filter(image=>image.id !== button.dataset.deleteImage);
+    commit('Screenshot removed');renderTaskEditorIfOpen();
+  }
 });
 document.addEventListener('change',event=>{
   const input = event.target;
@@ -313,7 +324,8 @@ $('#capture').onsubmit = event=>{
   const startTime = $('#task-start').value, endTime = $('#task-end').value || (startTime ? defaultEnd(startTime) : ''), due = $('#task-date').value;
   $('#task-end').setCustomValidity('');
   if (!validSchedule({due,startTime,endTime})) {$('#task-end').setCustomValidity('Choose a date, start time, and a later end time.');$('#task-end').reportValidity();return;}
-  createTask(title,due,null,null,{startTime,endTime}); $('#task-title').value = ''; $('#capture').hidden = true;
+  try {createTask(title,due,null,null,{startTime,endTime},captureScreenshots.value());} catch(error) {notify(error.message);return;}
+  captureScreenshots.clear();$('#task-title').value = '';$('#capture').hidden = true;
 };
 $('#task-start').oninput = ()=>{if ($('#task-start').value && (!$('#task-end').value || $('#task-end').value <= $('#task-start').value)) $('#task-end').value = defaultEnd($('#task-start').value);$('#task-end').setCustomValidity('');};
 $('#task-end').oninput = ()=>$('#task-end').setCustomValidity('');
@@ -351,6 +363,7 @@ if (desktop) {
     const activeId = active.id,taskField = active.dataset?.taskField,start = active.selectionStart,end = active.selectionEnd,scroll = active.scrollTop;
     try {
       data = validateData(next);savedBase = structuredClone(data);
+      captureScreenshots.refreshNotes();
       undoStack = undoStack.map(snapshot=>{try {return validateData(mergeWorkspace(before,data,snapshot));} catch {return null;}}).filter(Boolean);
       const note = noteById(state.noteId),oldNote = before.notes.find(note=>note.id === state.noteId);
       if (JSON.stringify(note) !== JSON.stringify(oldNote)) $('#note-document').dataset.noteId = '';
@@ -358,7 +371,7 @@ if (desktop) {
       if (JSON.stringify(task) !== JSON.stringify(oldTask)) $('#editor').dataset.taskId = '';
       render();
       const target = activeId ? document.getElementById(activeId) : taskField ? $(`[data-task-field="${taskField}"]`) : field ? $(`[data-note-field="${field}"]`) : null;
-      if (target) {target.focus();if (start != null && typeof target.setSelectionRange === 'function') {try {target.setSelectionRange(start,end);} catch {}}target.scrollTop = scroll;}
+      if (target) {suppressSelection = true;target.focus();if (start != null && typeof target.setSelectionRange === 'function') {try {target.setSelectionRange(start,end);} catch {}}target.scrollTop = scroll;setTimeout(()=>{suppressSelection=false;},100);}
     } catch(error) {notify(error.message);}
   });
 }
@@ -366,6 +379,7 @@ $('#dismiss').onclick = ()=>{$('#notice').hidden = true;};
 function undo() { if (!undoStack.length) return; data = undoStack.pop(); $('#note-document').dataset.noteId = ''; $('#editor').dataset.taskId = ''; hideSelection(); save(); render(); $('#notice').hidden = true; }
 $('#undo').onclick = undo;
 document.addEventListener('keydown',event=>{
+  if (document.querySelector('dialog[open]')) return;
   const editable = event.target.matches('input,textarea,select,[contenteditable=true]');
   if (event.key === 'Escape') { hideSelection(); closeSettings(); if (!$('#capture').hidden) $('#capture').hidden = true; else {state.taskId = null; renderRight();} }
   if (event.ctrlKey || event.metaKey) {
@@ -405,7 +419,7 @@ $('#restore').onclick = async ()=>{
   closeSettings(); if (!desktop) {$('#restore-file').click(); return;}
   try { const result = await desktop.importFile(); if (result.error) notify(result.error); else if (result.data) confirmRestore(result.data); } catch {notify('Choose a valid Crumbs JSON export.');}
 };
-$('#restore-file').onchange = async event=>{ const file = event.target.files[0]; if (!file) return; try { if (file.size > 20*1024*1024) throw Error('Choose an export smaller than 20 MB.'); confirmRestore(JSON.parse(await file.text())); } catch(error) {notify(error.message);} event.target.value = ''; };
+$('#restore-file').onchange = async event=>{const file = event.target.files[0];if (!file) return;try {if (file.size>MAX_TRANSFER_BYTES) throw Error('This JSON export is too large to restore.');confirmRestore(JSON.parse(await file.text()));} catch(error) {notify(error.message);}event.target.value = '';};
 $('#restore-dialog').addEventListener('close',()=>{ if ($('#restore-dialog').returnValue === 'restore' && pendingRestore) {checkpoint(); data = pendingRestore; state.taskId = null; state.noteId = null; $('#note-document').dataset.noteId = ''; storageError = ''; commit('Workspace restored');} pendingRestore = null; });
 window.addEventListener('storage',event=>{ if (event.key === 'crumbs.v1') { storageError = 'Another window changed the workspace. Export edits here, then reload before continuing.'; showSaveState(); } });
 render();
