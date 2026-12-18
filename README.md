@@ -42,14 +42,14 @@ This opens Crumbs in its own desktop window. Build the Windows app with `npm run
 
 - **Alt+Space** opens or hides a compact Quick task window while Crumbs is running. Escape dismisses it and keeps the draft. The title alone is enough to capture a task; date and times are optional. Change the shortcut in **… → Quick access settings**. If Windows or another app has claimed the shortcut, Crumbs reports that and keeps the previously working shortcut.
 - The system-tray icon offers Open Crumbs, Quick task, Calendar widget, New sticky note, and Quit Crumbs. Clicking it opens Quick task. Your desktop shortcut brings the main window back, including when it is hidden in the tray.
-- The **calendar widget opens with Crumbs by default**, as requested. It is a separate frameless, translucent month calendar with a day agenda. Drag its header to move it, adjust its Glass slider to change the background opacity, and use the pin button for Always on top. Opacity, pinning, and position persist. Toggle startup behavior in Quick access settings.
+- The **calendar widget opens with Crumbs by default**, as requested. It is a separate frameless, translucent month calendar with a day agenda. Drag its header to move it, adjust its Opacity slider from 40% to 100%, and use the pin button for Always on top. Opacity, pinning, and position persist. Toggle startup behavior in Quick access settings.
 - A pinned widget hides while the main Crumbs window is visible. It returns when the main window is minimized or hidden in the tray, keeping its pin preference. Focused sticky notes take priority over the widget without changing that preference.
 - **+ Task** in the widget opens a task form inside that same widget, with the selected date prefilled. Back or Escape returns to its calendar and keeps the draft. **Alt+Space** continues to open the separate centered capture panel.
 - **… → New sticky note** makes an independently movable and resizable note window. In an existing note, **Float as sticky** opens the same content. Edits save into the same note and sync with the main app. Closing a sticky leaves its note in Notes. Open stickies return when Crumbs starts; their position and pin choice persist.
 - Select text in a sticky and use **Create task from selection** to keep a precise source reference, just as in the main notes editor.
 - Closing the main window hides it in the system tray so the shortcut and widget stay available. Use **… → Quit Crumbs** or Quit Crumbs in the tray menu to stop the application. This does not configure automatic launch at Windows sign-in.
 
-The glass widget uses Windows acrylic blur on Windows 11 22H2 or later, with a translucent background fallback on other systems. Text keeps its normal opacity when adjusting the Glass slider. The windows share one local workspace; saves merge independent field changes and reject conflicting changes instead of silently replacing another window's edits.
+The widget uses native window opacity, defaulting to 90%. Its Opacity slider fades the whole window, including text and controls. Windows supplies the rounded window outline. The windows share one local workspace; saves merge independent field changes and reject conflicting changes instead of silently replacing another window's edits.
 
 ## Screenshot attachments
 

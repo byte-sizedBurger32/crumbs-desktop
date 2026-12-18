@@ -1,16 +1,19 @@
 import {app,BrowserWindow,Menu,Tray,globalShortcut,screen,nativeTheme,ipcMain} from 'electron';
 import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../anchors.js';
 import {attachScreenshots} from '../attachments.js';
 
 export function createCompanions({root,store,getMain}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
-  const defaults = {shortcut:'Alt+Space',widgetAutoOpen:true,widgetOpacity:.76,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  const defaults = {shortcut:'Alt+Space',widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
   let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false, widgetSuppressed = false;
-  try {if (existsSync(preferencesPath)) preferences = {...defaults,...JSON.parse(readFileSync(preferencesPath,'utf8'))};} catch {}
+  try {if (existsSync(preferencesPath)) {
+    const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
+    preferences = {...defaults,...saved};
+    if (saved.widgetOpacityVersion !== 1) {preferences.widgetOpacity = .9;preferences.widgetOpacityVersion = 1;}
+  }} catch {}
   if (!Array.isArray(preferences.openStickies)) preferences.openStickies = [];
   preferences.bounds ||= {};preferences.stickyPins ||= {};
   const windows = new Map();
@@ -20,7 +23,7 @@ export function createCompanions({root,store,getMain}) {
   }
   function info(sender) {return windows.get(sender.id);}
   function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
-  function settings() {return {...preferences,shortcutError,glassSupported:process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621};}
+  function settings() {return {...preferences,shortcutError};}
   function broadcast(data,sender) {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send('workspace:changed',{data});
     for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
@@ -74,8 +77,8 @@ export function createCompanions({root,store,getMain}) {
     const size = kind === 'widget' ? [410,610] : kind === 'sticky' ? [320,350] : [540,250];
     const options = boundOptions(key,...size);
     if (kind === 'quick') {delete options.x;delete options.y;options.width = 540;options.height = 250;}
-    const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:kind === 'widget',backgroundColor:kind === 'widget' ? '#00000000' : kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
-    if (kind === 'widget' && settings().glassSupported) {try {win.setBackgroundMaterial('acrylic');} catch {}}
+    const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:false,backgroundColor:kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    if (kind === 'widget') win.setOpacity(preferences.widgetOpacity);
     const webContentsId = win.webContents.id;
     windows.set(webContentsId,{window:win,kind,noteId,key});
     if (kind === 'quick' || (kind === 'sticky' && preferences.stickyPins[noteId])) setLayer(win,true);
@@ -123,7 +126,10 @@ export function createCompanions({root,store,getMain}) {
     if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
-    if (Number.isFinite(patch.widgetOpacity)) preferences.widgetOpacity = Math.max(.25,Math.min(.97,patch.widgetOpacity));
+    if (Number.isFinite(patch.widgetOpacity)) {
+      preferences.widgetOpacity = Math.max(.4,Math.min(1,patch.widgetOpacity));
+      const widget = locate('widget');if (widget) widget.window.setOpacity(preferences.widgetOpacity);
+    }
     if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;syncWidget();}
     savePreferences();broadcastSettings();return {ok:true,settings:settings()};
   });
