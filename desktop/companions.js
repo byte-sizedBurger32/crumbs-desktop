@@ -115,10 +115,12 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   function registerShortcut(shortcut) {
     if (typeof shortcut !== 'string' || shortcut.length > 80 || !shortcut.includes('+')) return {error:'Use a shortcut such as Alt+Space or Alt+Q.'};
     const old = preferences.shortcut;
-    if (globalShortcut.isRegistered(shortcut)) {preferences.shortcut = shortcut;shortcutError = '';return {ok:true};}
+    // Electron throws for key names it cannot parse.
+    let existing = false;try {existing = globalShortcut.isRegistered(shortcut);} catch {return {error:'That shortcut is not recognized. Use a shortcut such as Alt+Space or Alt+Q.'};}
+    if (existing) {preferences.shortcut = shortcut;shortcutError = '';return {ok:true};}
     let registered = false;try {registered = globalShortcut.register(shortcut,toggleQuick);} catch {}
     if (!registered) return {error:'That shortcut is unavailable. Choose another, such as Alt+Q.'};
-    if (old !== shortcut) globalShortcut.unregister(old);
+    if (old !== shortcut) try {globalShortcut.unregister(old);} catch {}
     preferences.shortcut = shortcut;shortcutError = '';return {ok:true};
   }
   ipcMain.on('desktop:bootstrap',event=>{event.returnValue = trusted(event.sender) ? {settings:settings(),window:info(event.sender) ? {kind:info(event.sender).kind,noteId:info(event.sender).noteId,pinned:info(event.sender).window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};});

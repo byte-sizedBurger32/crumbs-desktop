@@ -19,7 +19,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>desktop?.showMain());
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css']);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css']);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
@@ -41,7 +41,7 @@ else {
       if (!trusted(event.sender) || !item || !['tasks','notes','selection'].includes(item.type)) return null;
       return new Promise(resolve=>{
         let action = null;
-        const entries = item.type === 'selection' ? [{label:'Create task from selection',click:()=>{action = 'create-task';}},{type:'separator'},{role:'copy'},{role:'paste'}] : [{label:'Open',click:()=>{action = 'open';}}];
+        const entries = item.type === 'selection' ? [{label:'Create task from selection',click:()=>{action = 'create-task';}},{label:'Create schedule from selection',click:()=>{action='create-schedule';}},{type:'separator'},{role:'copy'},{role:'paste'}] : [{label:'Open',click:()=>{action = 'open';}}];
         if (item.type === 'tasks') entries.push({label:item.completed ? 'Mark incomplete' : 'Complete task',click:()=>{action = 'complete';}});
         if (item.type !== 'selection') entries.push({type:'separator'},{label:item.type === 'tasks' ? 'Delete task' : 'Delete note',click:()=>{action = 'delete';}});
         Menu.buildFromTemplate(entries).popup({window:BrowserWindow.fromWebContents(event.sender),callback:()=>resolve(action)});
@@ -74,7 +74,7 @@ else {
     Menu.setApplicationMenu(null);createWindow();desktop.start();
     const registrationError=registerNotificationShortcut();
     windows=createWindowsBridge({root,onMedia:state=>{for(const win of BrowserWindow.getAllWindows())if(!win.isDestroyed())win.webContents.send('media:changed',state);}});
-    reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:taskId=>desktop.showMain(taskId ? {taskId,fromNotification:true} : undefined),onStatus:()=>desktop.broadcastSettings()});
+    reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : undefined),onStatus:()=>desktop.broadcastSettings()});
     desktop.broadcastSettings();
     app.on('activate',()=>desktop.showMain());
   });

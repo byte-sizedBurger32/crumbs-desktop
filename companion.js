@@ -1,4 +1,5 @@
 import {installMediaControls} from './media-controls.js';
+import {scheduleOccurrences} from './schedules.js';
 import {reminderOptions,reminderValue} from './reminders.js';
 import {installTimePicker} from './time-picker.js';
 import {monthDays,parseDay,shiftMonth} from './calendar.js';
@@ -64,9 +65,9 @@ if (meta.kind === 'widget') {
 function renderContent() {
   if (meta.kind === 'widget') {
     $('#month').textContent = parseDay(selected).toLocaleDateString(undefined,{month:'long',year:'numeric'});
-    $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map(day=>`<span>${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${data.tasks.some(task=>task.due === day && !task.completed) ? '' : 'empty'}"></i></button>`).join('');
-    const tasks = data.tasks.filter(task=>task.due === selected).sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
-    $('#widget-agenda').innerHTML = `<h2>${parseDay(selected).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h2>${tasks.map(task=>`<div class="widget-task ${task.completed ? 'done' : ''}"><input type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button data-task="${escape(task.id)}"><span>${escape(task.title)}</span><small>${escape(timeRange(task))}</small></button></div>`).join('') || '<p class="quiet">Nothing scheduled.</p>'}`;
+    $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map(day=>`<span>${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${(data.tasks.some(task=>task.due === day && !task.completed) || scheduleOccurrences(data.schedules,[day]).length>0) ? '' : 'empty'}"></i></button>`).join('');
+    const tasks = [...data.tasks.filter(task=>task.due === selected),...scheduleOccurrences(data.schedules,[selected])].sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
+    $('#widget-agenda').innerHTML = `<h2>${parseDay(selected).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h2>${tasks.map(task=>`<div class="widget-task ${task.completed ? 'done' : ''}">${task.scheduleId ? '<span class="widget-routine-edge" aria-hidden="true"></span>' : `<input type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}>`}<button ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${selected}"` : `data-task="${escape(task.id)}"`}><span>${escape(task.title)}</span><small>${escape(timeRange(task))}</small></button></div>`).join('') || '<p class="quiet">Nothing scheduled.</p>'}`;
   }
   if (meta.kind === 'sticky' && !blocked) {
     const note = data.notes.find(note=>note.id === meta.noteId);if (!note) return;
@@ -77,7 +78,7 @@ function renderContent() {
     }
   }
 }
-document.addEventListener('click',event=>{const button = event.target.closest('button');if (button?.dataset.day) {selected = button.dataset.day;renderContent();}if (button?.dataset.task) action('show-main',{taskId:button.dataset.task});});
+document.addEventListener('click',event=>{const button = event.target.closest('button');if (button?.dataset.day) {selected = button.dataset.day;renderContent();}if (button?.dataset.task) action('show-main',{taskId:button.dataset.task});if(button?.dataset.schedule)action('show-main',{scheduleId:button.dataset.schedule,date:button.dataset.occurrence});});
 document.addEventListener('change',event=>{if (event.target.dataset.complete) action('toggle-task',{id:event.target.dataset.complete});});
 $('#close').onclick = ()=>action(meta.kind === 'quick' ? 'hide' : 'close');
 if ($('#pin')) $('#pin').onclick = async()=>{const result = await action('pin');if (result.ok) {meta.pinned = result.pinned;$('#pin').setAttribute('aria-pressed',String(result.pinned));}};

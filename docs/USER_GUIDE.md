@@ -8,6 +8,16 @@ Month view shows work by date. Week view uses an hourly timeline, with untimed w
 
 The side summary shows the selected day, overdue tasks, and undated tasks. Search finds task titles, note titles/bodies, and tags. Task lists can be sorted by due date, priority, or title. Session Undo is available for supported changes; it is not a backup.
 
+## Weekly schedule
+
+Use **Schedule** in the sidebar for things that repeat every week, such as classes or regular appointments. **+ Add routine** asks for a title, weekdays, start and end times, a start date, an optional end date, and a reminder. A routine starts and ends on the same day.
+
+The Schedule view shows one week at a time with a list of all routines below it. Routines also appear in the month and week calendars and the calendar widget. Use the **Tasks** and **Schedule** checkboxes above the main calendar to show or hide either one.
+
+Select a routine to edit it, link notes, or delete it. Changes apply to every week; a single occurrence cannot be moved, skipped, or completed. To end a routine and keep its earlier dates, set **Until**. Deleting it removes it from all dates, with Undo available during the session.
+
+To start a routine from a note, choose **Create schedule**, or select text and choose **Create schedule from selection**. The routine keeps a link to that note or exact passage.
+
 ## Notes and screenshots
 
 Create a note with **New note** or **Ctrl+Shift+N**. From task details, create or link a note. From a note, create a task or select text and choose **Create task from selection**. The resulting task retains the passage reference. Opening its source returns to the selected text; removed text retains its saved quote in the task.
@@ -32,17 +42,23 @@ Closing the main window hides it in the tray. The tray menu can reopen Crumbs, q
 
 ## Task reminders
 
-Timed tasks notify at start by default. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. All-day tasks do not notify until they have a start time. **... > Task reminders** controls reminders globally.
+Timed tasks notify at start by default. Routines notify for each occurrence using the same choices. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. All-day tasks do not notify until they have a start time. **... > Task reminders** controls reminders globally.
 
-Clicking a notification opens its task and calendar date. Keep Crumbs running, including in the tray, for scheduling. Recently missed reminders catch up within 15 minutes of their reminder time; older reminders are skipped. Completed/deleted tasks and Off reminders do not fire. Accepted deliveries are remembered locally to prevent repeats after restart.
+Clicking a notification opens its task and calendar date. Keep Crumbs running, including in the tray, for scheduling. Recently missed reminders catch up within 15 minutes of their reminder time; older reminders are skipped. Completed/deleted tasks and Off reminders do not fire. Overdue follow-ups, described below, are not limited to 15 minutes. Accepted deliveries are remembered locally to prevent repeats after restart.
+
+### Overdue tasks
+
+Crumbs asks once about an unfinished task after its end time, or at 9:00 AM the next day for an all-day task. Click the notification, or open the task, to choose **Mark done** or **Reschedule**. Rescheduling sets a new deadline, which can notify again. If several tasks are overdue, one notification covers them and each is listed in the bell. Tasks with their reminder set to Off are skipped, as are tasks without a date. Routines do not become overdue.
+
+### Notification display
 
 Windows controls whether an accepted notification appears as a banner and plays sound. If it appears only in Notification Center, inspect **Windows Settings > System > Notifications > Crumbs** for notification banners and sound, and check Do not disturb and its automatic rules. If other apps alert normally, Crumbs can still have different per-app settings. Crumbs does not silently change those Windows preferences.
 
-Version 1.2 uses native short-duration Windows banners with a one-shot reminder sound, explicitly allowing a popup. This is a request to Windows, not a guarantee that a banner or sound was presented. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
+Crumbs uses native short-duration Windows banners with a one-shot reminder sound, explicitly allowing a popup. This is a request to Windows, not a guarantee that a banner or sound was presented. Delivery failures are shown in Crumbs' options menu. There is no user-facing test-notification button.
 
 Windows banners dismiss automatically using the Windows display-duration preference. Open the notification bell to revisit a sent reminder; clicking it opens and focuses the task even if you are searching or viewing notes. Task-created/deleted messages disappear after eight seconds, with Undo available until then; other status messages disappear after five seconds.
 
-The bell opens the latest 50 sent task reminders for tasks still in the workspace. A dot indicates unseen reminders; opening the inbox marks the listed reminders read. Click a row to open its task. The widget bell opens this same inbox in the main window. The bell does not list every newly created task or other apps' notifications.
+The bell opens the latest 50 sent reminders for tasks and routines still in the workspace, including overdue tasks grouped under one banner. A dot indicates unseen reminders; opening the inbox marks the listed reminders read. Click a row to open its task. The widget bell opens this same inbox in the main window. The bell does not list every newly created task or other apps' notifications.
 
 ## Media controls
 

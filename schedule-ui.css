@@ -1,0 +1,25 @@
+.calendar-layers {display:flex;gap:14px;align-items:center;padding:0 22px 10px;font-size:11px;color:var(--muted)}
+.calendar-layers label {display:flex;align-items:center;gap:5px}
+.calendar-layers input,.weekday-choices input {accent-color:var(--accent)}
+.calendar-task.routine-event {border-left:3px solid var(--accent);background:var(--tint);color:var(--accent-ink)}
+.routine-event .event-dot {display:none}
+#schedule-view {overflow:auto;min-height:0;padding:0 22px 28px}
+.timetable-day {display:grid;grid-template-columns:100px minmax(0,1fr);border-bottom:1px solid var(--line);padding:15px 0;gap:20px}
+.timetable-day h2,.routine-list h2 {font-size:12px;font-weight:600;margin:4px 0}
+.timetable-day>div {display:grid;gap:7px}
+.timetable-day button {display:flex;align-items:center;gap:20px;text-align:left;border:0;border-left:3px solid var(--accent);border-radius:0;padding:9px 12px;background:var(--tint)}
+.timetable-day time {font-size:11px;min-width:125px;color:var(--muted)}
+.timetable-day strong {font-weight:500}
+.routine-list {margin-top:28px}
+.routine-row {display:flex;width:100%;text-align:left;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}
+.routine-row strong {font-weight:500}.routine-row span {font-size:11px;color:var(--muted)}
+.routine-title {font-size:23px;font-weight:500;overflow-wrap:anywhere;margin-block:20px 12px}
+#schedule-dialog,#reschedule-dialog {width:480px;max-width:calc(100vw - 28px);max-height:calc(100dvh - 40px);overflow:auto}
+#schedule-form>label,#reschedule-form>label,.routine-form-pair label {display:grid;gap:7px;font-size:12px}
+#schedule-form,#reschedule-form {display:grid;gap:18px}
+#schedule-form fieldset {border:0;padding:0;margin:0;min-width:0}#schedule-form legend {padding:0 0 10px;font-size:12px}
+.weekday-choices {display:flex;justify-content:space-between;gap:5px}.weekday-choices label {display:grid;justify-items:center;gap:8px;font-size:11px}
+.routine-form-pair {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#schedule-error:empty,#reschedule-error:empty {display:none}#schedule-error,#reschedule-error {color:var(--danger);margin:0}
+.overdue-review {padding-block:12px;margin-bottom:15px;border-block:1px solid var(--line)}.overdue-review p {margin:0 0 10px}.overdue-review div {display:flex;gap:8px}
+@media(max-width:700px){nav button{font-size:10px;padding:8px 5px;gap:4px}nav svg{width:13px;height:13px;flex-basis:13px}.calendar-layers{padding-inline:14px}#schedule-view{padding-inline:14px}.timetable-day{grid-template-columns:75px minmax(0,1fr);gap:8px}.timetable-day button{display:grid;gap:6px}.timetable-day time{min-width:0}.routine-row{display:grid;gap:5px}.routine-row span{line-height:1.7}body:has(#schedule-editor:not([hidden])) #right-pane{position:fixed;inset:56px 0 0;z-index:5;overflow:auto;border:0}}

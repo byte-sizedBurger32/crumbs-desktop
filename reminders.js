@@ -1,4 +1,10 @@
+import {dateKey,addDays} from './calendar.js';
+import {scheduleOccurrences} from './schedules.js';
 export const REMINDER_OPTIONS = [0,5,10,15,30,60,120,1440];
+export function reminderCandidates(data,now=Date.now()) {
+  const day=dateKey(new Date(now));
+  return [...data.tasks,...scheduleOccurrences(data.schedules,[addDays(day,-1),day,addDays(day,1)]).map(item=>({...item,id:item.scheduleId}))];
+}
 export function reminderLabel(value) {return value===null ? 'Off' : value===0 ? 'At start time' : value===1440 ? '1 day before' : value>=60 ? `${value/60} hour${value===60?'':'s'} before` : `${value} minutes before`;}
 export function reminderOptions(selected=0) {return [null,...REMINDER_OPTIONS].map(value=>`<option value="${value===null?'off':value}" ${value===selected?'selected':''}>${reminderLabel(value)}</option>`).join('');}
 export function reminderValue(value) {return value==='off' ? null : Number(value);}
@@ -7,6 +13,16 @@ export function taskReminder(task) {
   const before=task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
   const start=new Date(`${task.due}T${task.startTime}:00`).getTime();if(!Number.isFinite(start))return null;
   return {key:JSON.stringify([task.id,task.due,task.startTime,before,start]),taskId:task.id,start,at:start-before*60000,before};
+}
+export function taskFollowUp(task) {
+  if(task.completed || task.reminderMinutes===null || !/^\d{4}-\d{2}-\d{2}$/.test(task.due || ''))return null;
+  const deadline=new Date(`${task.due}T${task.endTime || '09:00'}:00`);
+  if(!task.endTime)deadline.setDate(deadline.getDate()+1);
+  const at=deadline.getTime();if(!Number.isFinite(at))return null;
+  return {key:JSON.stringify([task.id,'overdue',task.due,task.startTime || '',task.endTime || '',at]),taskId:task.id,start:at,at,kind:'overdue'};
+}
+export function pendingFollowUps(tasks,now,delivered={}) {
+  return tasks.flatMap(task=>{const reminder=taskFollowUp(task);return reminder && reminder.at<=now && !Object.hasOwn(delivered,reminder.key) ? [{...reminder,task}] : [];}).sort((a,b)=>b.at-a.at);
 }
 export function pendingReminders(tasks,now,delivered={}) {
   return tasks.flatMap(task=>{const reminder=taskReminder(task);return reminder && !Object.hasOwn(delivered,reminder.key) && reminder.at<=now && now-reminder.at<=15*60000 && now-reminder.start<=15*60000 ? [{...reminder,task}] : [];}).sort((a,b)=>a.at-b.at);
