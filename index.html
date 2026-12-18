@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8f5ef">
+  <title>Crumbs</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="wordmark" href="#today">Crumbs<span aria-hidden="true">.</span></a>
+    <nav aria-label="Workspace">
+      <button data-view="today" class="nav-item">Today</button>
+      <button data-view="tasks" class="nav-item">All tasks</button>
+      <button data-view="notes" class="nav-item">Notes</button>
+      <button data-view="completed" class="nav-item">Completed</button>
+    </nav>
+    <div class="tag-nav"><h2>Tags</h2><div id="tags"></div></div>
+    <div class="sidebar-bottom">
+      <button id="theme">Switch theme</button>
+      <button id="export">Export data</button>
+      <button id="restore">Restore data</button>
+      <input id="restore-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </aside>
+  <main id="main">
+    <header class="page-header"><div><p id="dateline"></p><h1 id="page-title">Today</h1></div><button id="new-note" hidden>New note</button></header>
+    <div class="tools"><label class="search"><span>Search</span><input id="search" type="search" placeholder="Tasks and notes" autocomplete="off"></label><label class="sort">Sort<select id="sort"><option value="due">Due date</option><option value="priority">Priority</option><option value="title">Title</option></select></label></div>
+    <form id="capture" class="capture"><input id="task-title" aria-label="New task title" placeholder="What needs doing?" required maxlength="500" autocomplete="off"><button type="submit">Add task <span aria-hidden="true">↵</span></button></form>
+    <section id="list" aria-label="Tasks and notes"></section>
+    <p id="save-state" role="status"></p>
+  </main>
+  <aside id="editor" class="editor" aria-label="Details" hidden></aside>
+  <div id="notice" class="notice" role="status" hidden><span></span><button id="undo">Undo</button><button id="dismiss" aria-label="Dismiss notification">×</button></div>
+  <dialog id="restore-dialog"><form method="dialog"><h2>Replace your workspace?</h2><p>Restore replaces all current tasks and notes. Export your current workspace first if you want to keep it.</p><div class="dialog-actions"><button value="cancel">Cancel</button><button value="restore" class="primary">Replace and restore</button></div></form></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
