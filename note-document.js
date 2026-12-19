@@ -18,9 +18,9 @@ function atVisualEdge(input,previous,offset=input.selectionStart){
   mirror.append(first,document.createTextNode(input.value.slice(0,offset)),caret,document.createTextNode(input.value.slice(offset)),last);document.body.append(mirror);
   const edge=Math.abs(caret.getBoundingClientRect().top-(previous?first:last).getBoundingClientRect().top)<1;mirror.remove();return edge;
 }
-export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onRange,onUndo,onPasteFragment,onClearSelection,onError}) {
+export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onRange,onUndo,onPasteFragment,getRichSelection,focusRich,replaceRich,onClearSelection,onError}) {
   const modes=new Map();let activeNote='',lastStamp='',lastHost,resize;
-  const selection=installDocumentSelection({getNote,updateBody:body=>apply(body),caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,onClear:onClearSelection,onError});
+  const selection=installDocumentSelection({getNote,updateBody:body=>apply(body),caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,getRichSelection,focusRich,replaceRich,onClear:onClearSelection,onError});
   function grow(input) {input.style.height='auto';input.style.height=`${Math.max(48,input.scrollHeight)}px`;}
   function refresh(force=false) {
     selection.sync();
@@ -30,11 +30,13 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     if (!toggle) {toggle=document.createElement('button');toggle.type='button';toggle.id='toggle-document';toggle.className='text-button';toggle.textContent='Document';toolbar.insertBefore(toggle,toolbar.querySelector('span'));}
     let host=doc.querySelector('#note-canvas');if (!host) {host=document.createElement('div');host.id='note-canvas';host.setAttribute('aria-label','Note document');doc.querySelector('#note-preview').after(host);}
     const preview=doc.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true';
-    const enabled=!preview && (modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image'));
+    const rich=doc.dataset.richEditor==='true'&&!preview;
+    toggle.hidden=doc.dataset.richEditor==='true';
+    const enabled=!rich && !preview && (modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image'));
     if(enabled && !modes.has(note.id))modes.set(note.id,true);
     toggle.setAttribute('aria-pressed',String(enabled));host.hidden=!enabled;
-    doc.querySelector('#note-body').hidden=enabled || preview;
-    doc.querySelector('#note-preview').hidden=enabled || !preview;
+    doc.querySelector('#note-body').hidden=rich || enabled || preview;
+    doc.querySelector('#note-preview').hidden=rich || enabled || !preview;
     for (const image of doc.querySelectorAll('#note-images .saved-image')) {
       const id=image.querySelector('[data-view-image]')?.dataset.viewImage;
       image.draggable=true;image.dataset.dragImage=id;
@@ -43,6 +45,7 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     }
     const gallery=doc.querySelector('#note-images .attachment-gallery');
     if(gallery && !gallery.querySelector('.note-image-hint'))gallery.querySelector('h3').insertAdjacentHTML('afterend','<p class="note-image-hint">Drag a screenshot into the note.</p>');
+    if(rich){if(host.childNodes.length)host.replaceChildren();return;}
     const stamp=JSON.stringify([note.id,note.body,note.attachments]);
     if (!enabled || (!force && stamp===lastStamp && activeNote===note.id && host===lastHost)) return;
     activeNote=note.id;lastStamp=stamp;lastHost=host;
@@ -110,5 +113,5 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     resize={figure};finishResize();
   });
   new MutationObserver(()=>refresh()).observe(document.querySelector('#note-workspace'),{childList:true,subtree:true});refresh();
-  refresh.selection=selection;return refresh;
+  refresh.selection=selection;refresh.updateBody=updateBody;return refresh;
 }

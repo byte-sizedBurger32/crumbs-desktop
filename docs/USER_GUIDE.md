@@ -123,8 +123,20 @@ Schedules accept details and links. Open a particular date in Calendar or Schedu
 
 New reminders open the inbox overlay in app windows already running without opening the main window. The newest row has a distinct background and bold title. Click the bell again or press Escape to close it. Settings → Reminder sound chooses female/male narration, Windows sound, or silence; Preview voice identifies the installed voice used and reports a default-voice fallback when needed.
 
-### v1.12 snapshot: linked tasks and selection
+### v1.12: linked tasks and selection
 
 A note’s Linked tasks list shows active tasks. Completing one keeps the note link but hides it from this list. Reopen it in Completed to show it here again.
 
 In Document, drag across text blocks and screenshots, extend selection with Shift+arrows, or press Ctrl+A to select the whole note body. Selected images receive a tint and outline. Copy/cut, delete, typing, plain-text paste, and formatting act on the mixed selection; removing an image from the page keeps its attachment in Screenshots. Ctrl+Z undoes the document-range edit. Escape clears the selection. Preview also highlights selected screenshots and supports image-only passage links.
+
+### v1.12: direct note formatting
+
+Select text and choose Bold, Italic, or Underline (Ctrl+B/I/U). The note switches to Rich text so formatting is visible and editable without Preview. Markdown switches to source editing; Rich text returns to the visual editor. Checkbox items can be clicked, and tables contain editable cells. Clicking in a table shows row and column controls. Tab moves to the next cell and adds a row when needed. Ctrl+Z undoes edits and formatting; Ctrl+Shift+Z redoes them.
+
+Font changes in rich text apply to the current selection, or to the next text typed if the cursor is collapsed. To change the whole note intentionally, select its body with Ctrl+A before choosing a font. Pending bold/italic/underline and font changes can be undone without undoing earlier note-wide preferences. Multiline underline remains visual when the note is reopened.
+
+Selecting note text opens a menu with bold, italic, underline, font, and color controls above the task and schedule actions. The menu stays open so you can apply several. Text color is also in the toolbar, where it applies to the selection or to what you type next. Choose Default color to remove a color.
+
+Screenshots stored with a note stay in a panel at the bottom of the note while you scroll. Click Screenshots to collapse or expand it. Drag a screenshot from the panel to place it in the writing.
+
+To detach a passage, open the task or schedule and choose Unlink passage. The note stays linked and its text does not change. Completed tasks are not listed when connecting a task or adding a passage; reopen a task to choose it.

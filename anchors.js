@@ -2,6 +2,8 @@
 export const itemPassages=item=>[item.source,...(item.passages || [])].filter(Boolean);
 export function moveItemPassages(item,id,before,after){if(item.source?.noteId===id)item.source=moveAnchor(item.source,before,after);if(item.passages)item.passages=item.passages.map(source=>source.noteId===id?moveAnchor(source,before,after):source);}
 export function removeItemPassages(item,id){if(item.source?.noteId===id)delete item.source;if(item.passages)item.passages=item.passages.filter(source=>source.noteId!==id);}
+// The index follows itemPassages: the original source first, then added passages.
+export function unlinkPassage(item,index){if(!itemPassages(item)[index])return false;if(item.source&&index===0)delete item.source;else item.passages.splice(index-(item.source?1:0),1);return true;}
 export function textAnchor(noteId, body, start, end) {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > body.length) throw Error('Select a passage first.');
   return { noteId, start, end, quote: body.slice(start,end), originalQuote: body.slice(start,end), missing: false };

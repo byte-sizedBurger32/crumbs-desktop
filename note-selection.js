@@ -1,8 +1,8 @@
 import {noteParts} from './note-images.js';
 import {renderNote} from './notes.js';
 
-export function previewSelection(root){
-  const selection=window.getSelection();if(!root||selection.isCollapsed||!selection.rangeCount)return null;
+export function previewSelection(root,{collapsed=false}={}){
+  const selection=window.getSelection();if(!root||(!collapsed&&selection.isCollapsed)||!selection.rangeCount)return null;
   const range=selection.getRangeAt(0);if(!root.contains(range.startContainer)||!root.contains(range.endContainer))return null;
   function edge(element,end){
     const image=element.nodeType===Node.ELEMENT_NODE&&element.closest('[data-source-start]');if(image)return Number(image.dataset[end?'sourceEnd':'sourceStart']);
@@ -18,13 +18,14 @@ export function previewSelection(root){
     return edge(element,end);
   }
   const start=offset(range.startContainer,range.startOffset,false),end=offset(range.endContainer,range.endOffset,true),fragment=range.cloneContents();
+  fragment.querySelectorAll('figcaption').forEach(caption=>caption.remove());
   fragment.querySelectorAll('img').forEach(image=>image.replaceWith(document.createTextNode(`[${image.alt||'Screenshot'}]`)));
-  return start!==null&&end!==null&&end>start?{start,end,visibleText:fragment.textContent,rect:range.getBoundingClientRect()}:null;
+  return start!==null&&end!==null&&(end>start||collapsed&&end===start)?{start,end,visibleText:fragment.textContent,rect:range.getBoundingClientRect()}:null;
 }
 
 // Textareas keep native editing/IME behavior. A document range bridges their
 // boundaries, treating each screenshot placement as one selectable object.
-export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,onError=()=>{},onClear=()=>{}}){
+export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,getRichSelection=()=>null,focusRich=()=>{},replaceRich=()=>{},onError=()=>{},onClear=()=>{}}){
   let range,drag,frame=0,scrollFrame=0,suppressClick=false,externalEdit=false;
   const layer=document.createElement('div');layer.className='note-selection-layer';layer.setAttribute('aria-hidden','true');document.body.append(layer);
   const host=()=>{const canvas=document.querySelector('#note-canvas');return canvas&&!canvas.closest('[hidden]')?canvas:null;};
@@ -69,7 +70,7 @@ export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisu
     const before=scroller.scrollTop;scroller.scrollTop+=step;if(scroller.scrollTop===before)return;const offset=point(drag.x,drag.y,drag.anchor);if(offset!==null)set(drag.anchor,offset);scrollFrame=requestAnimationFrame(autoScroll);
   }
   function replace(text){const selected=current();if(!selected)return false;const body=selected.body.slice(0,selected.start)+text+selected.body.slice(selected.end);clear();updateBody(body);externalEdit=true;requestAnimationFrame(()=>focusAt(selected.start+text.length));return true;}
-  function focusAt(offset){const canvas=host();if(!canvas)return;const input=[...canvas.querySelectorAll('.document-text')].find(el=>offset>=Number(el.dataset.start)&&offset<=Number(el.dataset.end));if(input){input.dataset.restoringSelection='true';input.focus({preventScroll:true});delete input.dataset.restoringSelection;const at=Math.max(0,Math.min(input.value.length,offset-Number(input.dataset.start)));input.setSelectionRange(at,at);}else canvas.querySelector('.document-image [data-view-image]')?.focus({preventScroll:true});}
+  function focusAt(offset){const canvas=host();if(!canvas){focusRich(offset);return;}const input=[...canvas.querySelectorAll('.document-text')].find(el=>offset>=Number(el.dataset.start)&&offset<=Number(el.dataset.end));if(input){input.dataset.restoringSelection='true';input.focus({preventScroll:true});delete input.dataset.restoringSelection;const at=Math.max(0,Math.min(input.value.length,offset-Number(input.dataset.start)));input.setSelectionRange(at,at);}else canvas.querySelector('.document-image [data-view-image]')?.focus({preventScroll:true});}
   document.addEventListener('pointerdown',event=>{
     const canvas=host();if(!canvas)return;
     if(event.target.closest('#selection-menu,.note-formatting'))return;
@@ -101,18 +102,18 @@ export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisu
   document.addEventListener('keyup',event=>{if(current()&&host()?.contains(event.target))event.stopImmediatePropagation();},true);
   const fragmentType='application/x-crumbs-note-fragment';
   function copy(event){
-    const note=getNote(),selected=current()||previewSelection(document.querySelector('#note-preview'));if(!selected||!note)return false;
-    const raw=note.body.slice(selected.start,selected.end),ids=new Set(noteParts(raw).filter(part=>part.kind==='image').map(part=>part.id));
+    const note=getNote(),selected=current()||getRichSelection()||previewSelection(document.querySelector('#note-preview'));if(!selected||!note||selected.end<=selected.start)return false;
+    const raw=selected.fragmentBody??note.body.slice(selected.start,selected.end),ids=new Set(noteParts(raw).filter(part=>part.kind==='image').map(part=>part.id));
     const fragment=JSON.stringify({version:1,body:raw,images:(note.attachments||[]).filter(image=>ids.has(image.id))}),encoded=fragment.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     event.preventDefault();event.clipboardData.setData('text/plain',raw);event.clipboardData.setData(fragmentType,fragment);event.clipboardData.setData('text/html',`<div data-crumbs-fragment="${encoded}">${renderNote(raw,note.attachments)}</div>`);return true;
   }
   document.addEventListener('copy',copy);
-  document.addEventListener('cut',event=>{const editable=!!current();if(copy(event)&&editable)replace('');});
+  document.addEventListener('cut',event=>{const editable=!!current(),rich=getRichSelection();if(copy(event)){if(editable)replace('');else if(rich)replaceRich('');}});
   document.querySelector('#note-document').addEventListener('paste',event=>{
-    if(!event.target.closest('#note-canvas,#note-body,#note-preview')||!onPasteFragment)return;
+    if(!event.target.closest('#note-canvas,#note-body,#note-preview,#note-rich-editor')||!onPasteFragment)return;
     let raw=event.clipboardData.getData(fragmentType);if(!raw){const html=event.clipboardData.getData('text/html');if(html.length<64*1024*1024){const match=html.match(/\bdata-crumbs-fragment\s*=\s*(["'])(.*?)\1/s);if(match)raw=match[2].replace(/&(amp|lt|gt|quot|#39);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[name]));}}
     if(!raw)return;event.preventDefault();event.stopImmediatePropagation();
-    const selected=current(),input=event.target.closest('textarea'),offset=Number(input?.dataset.start||0),start=selected?.start??(input?offset+input.selectionStart:getNote().body.length),end=selected?.end??(input?offset+input.selectionEnd:start);
+    const selected=current()||getRichSelection(),input=event.target.closest('textarea'),offset=Number(input?.dataset.start||0),start=selected?.start??(input?offset+input.selectionStart:getNote().body.length),end=selected?.end??(input?offset+input.selectionEnd:start);
     try{if(raw.length>64*1024*1024)throw Error('The copied selection is too large.');const fragment=JSON.parse(raw),caret=onPasteFragment(fragment,start,end);clear();externalEdit=true;requestAnimationFrame(()=>focusAt(caret??start+fragment.body.length));}catch(error){onError(error.message);}
   },true);
   document.addEventListener('paste',event=>{if(!current()||event.clipboardData.files.length||!event.clipboardData.types.includes('text/plain'))return;event.preventDefault();replace(event.clipboardData.getData('text/plain'));});
