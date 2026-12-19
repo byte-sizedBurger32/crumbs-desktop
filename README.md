@@ -2,7 +2,7 @@
 
 A Windows desktop app for tasks, notes, and screenshots. Plan work on a calendar, turn note passages into tasks, and keep a calendar widget or sticky note nearby. Data stays on your computer; no account or remote service is required.
 
-Current version: **1.10.0**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
+Current version: **1.10.1**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
 
 ## Features
 
@@ -14,7 +14,7 @@ Current version: **1.10.0**. See the [changelog](CHANGELOG.md) and [release note
 - Light/dark themes, window pinning, and adjustable widget opacity.
 - Windows reminders for tasks and routines, overdue follow-ups, a notification bell inbox, and click-to-open behavior.
 - Chosen due-day reminder times for all-day tasks, followed by a 9 AM next-morning check if incomplete.
-- Media playback controls and app volume for supported browsers and music players.
+- Media playback controls for supported browsers and music players, plus Windows system volume.
 - Current local time defaults when adding a task time.
 - Optional passphrase lock that encrypts tasks, notes, and screenshots.
 - Local autosave, JSON backup/restore, and Markdown export.

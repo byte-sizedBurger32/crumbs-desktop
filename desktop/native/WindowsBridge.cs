@@ -11,7 +11,7 @@ using Windows.Media.Control;
 using Windows.UI.Notifications;
 using Windows.Data.Xml.Dom;
 
-// Runs out of process with hidden standard I/O. No global media keys or master-volume writes.
+// Runs out of process with hidden standard I/O. Playback remains scoped to the selected media session; volume controls the default Windows output.
 class WindowsBridge {
     const string AppId = "local.crumbs.desktop";
     static readonly object OutputLock = new object();
@@ -50,7 +50,7 @@ class WindowsBridge {
                 var media=Await(session.TryGetMediaPropertiesAsync());if(string.IsNullOrWhiteSpace(media.Title))continue;
                 var controls=info.Controls;string id=source+"|"+session.GetHashCode();Sessions[id]=session;
                 result.Add(new {id=id,source=SourceName(source),title=Text(media.Title),artist=Text(media.Artist),playing=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
-                    canPlay=controls.IsPlayEnabled,canPause=controls.IsPauseEnabled,canNext=controls.IsNextEnabled,canPrevious=controls.IsPreviousEnabled,volume=Audio.Volume(processes,null)});
+                    canPlay=controls.IsPlayEnabled,canPause=controls.IsPauseEnabled,canNext=controls.IsNextEnabled,canPrevious=controls.IsPreviousEnabled});
             }catch { }
         }
         return new {ready=true,sessions=result,error=MediaError};
@@ -63,7 +63,6 @@ class WindowsBridge {
         else if(action=="pause"&&controls.IsPauseEnabled)ok=Await(session.TryPauseAsync());
         else if(action=="next"&&controls.IsNextEnabled)ok=Await(session.TrySkipNextAsync());
         else if(action=="previous"&&controls.IsPreviousEnabled)ok=Await(session.TrySkipPreviousAsync());
-        else if(action=="volume") {int volume=Convert.ToInt32(request["value"]);if(volume<0||volume>100)throw new Exception("Invalid volume.");ok=Audio.Volume(Processes(session.SourceAppUserModelId),volume).HasValue;}
         if(!ok)throw new Exception("This media app could not perform that action.");
         return Poll();
     }
@@ -102,6 +101,12 @@ class WindowsBridge {
                 Dictionary<string,object> request;lock(OutputLock)request=Json.Deserialize<Dictionary<string,object>>(line);id=request["id"];string type=Convert.ToString(request["type"]);object result;
                 if(type=="poll")result=Poll();
                 else if(type=="media")result=Control(request);
+                else if(type=="volume") {
+                    int? level=null;bool? muted=null;
+                    if(request.ContainsKey("value")){if(!(request["value"] is int)||(int)request["value"]<0||(int)request["value"]>100)throw new Exception("Choose a volume from 0 to 100.");level=(int)request["value"];}
+                    if(request.ContainsKey("muted")){if(!(request["muted"] is bool))throw new Exception("Invalid mute state.");muted=(bool)request["muted"];}
+                    result=new {ready=true,systemVolume=SystemAudio.Volume(level,muted)};
+                }
                 else if(type=="notify")result=Notify(request);
                 else if(type=="notification-state")result=new {userState=UserNotificationState(),setting=ToastNotificationManager.CreateToastNotifier(AppId).Setting.ToString(),historyCount=ToastNotificationManager.History.GetHistory(AppId).Count};
                 else if(type=="cancel") {string key=Convert.ToString(request["key"]);lock(Toasts) {ToastNotification toast;if(Toasts.TryGetValue(key,out toast)){ToastNotificationManager.CreateToastNotifier(AppId).Hide(toast);Toasts.Remove(key);}}result=new {ok=true};}
@@ -113,26 +118,22 @@ class WindowsBridge {
     }
 }
 
-static class Audio {
-    public static int? Volume(string[] processNames,int? value) {
-        IMMDeviceEnumerator enumerator=null;IMMDevice device=null;object managerObject=null;IAudioSessionEnumerator sessions=null;int? current=null;bool changed=false;
+static class SystemAudio {
+    public static object Volume(int? value,bool? mute) {
+        IMMDeviceEnumerator enumerator=null;IMMDevice device=null;object endpointObject=null;
         try {
-            enumerator=(IMMDeviceEnumerator)new DeviceEnumerator();Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(0,1,out device));
-            var iid=typeof(IAudioSessionManager2).GUID;Marshal.ThrowExceptionForHR(device.Activate(ref iid,23,IntPtr.Zero,out managerObject));
-            Marshal.ThrowExceptionForHR(((IAudioSessionManager2)managerObject).GetSessionEnumerator(out sessions));int count;sessions.GetCount(out count);
-            for(int i=0;i<count;i++) {
-                IAudioSessionControl control=null;
-                try {
-                    sessions.GetSession(i,out control);var details=(IAudioSessionControl2)control;uint pid;details.GetProcessId(out pid);if(pid==0)continue;
-                    string name;using(var process=Process.GetProcessById((int)pid))name=process.ProcessName;
-                    if(!processNames.Any(allowed=>string.Equals(allowed,name,StringComparison.OrdinalIgnoreCase)))continue;
-                    var volume=(ISimpleAudioVolume)control;float level;bool muted;Marshal.ThrowExceptionForHR(volume.GetMasterVolume(out level));Marshal.ThrowExceptionForHR(volume.GetMute(out muted));
-                    if(!current.HasValue)current=muted?0:(int)Math.Round(level*100);
-                    if(value.HasValue){var context=Guid.Empty;Marshal.ThrowExceptionForHR(volume.SetMasterVolume(value.Value/100f,ref context));if(value.Value>0)volume.SetMute(false,ref context);current=value;changed=true;}
-                }catch { }finally{if(control!=null)Marshal.ReleaseComObject(control);}
-            }
-        }catch { }finally {if(sessions!=null)Marshal.ReleaseComObject(sessions);if(managerObject!=null)Marshal.ReleaseComObject(managerObject);if(device!=null)Marshal.ReleaseComObject(device);if(enumerator!=null)Marshal.ReleaseComObject(enumerator);}
-        return value.HasValue&&!changed ? null : current;
+            enumerator=(IMMDeviceEnumerator)new DeviceEnumerator();Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(0,0,out device));
+            var iid=typeof(IAudioEndpointVolume).GUID;Marshal.ThrowExceptionForHR(device.Activate(ref iid,23,IntPtr.Zero,out endpointObject));
+            var endpoint=(IAudioEndpointVolume)endpointObject;var context=Guid.Empty;
+            if(value.HasValue)Marshal.ThrowExceptionForHR(endpoint.SetMasterVolumeLevelScalar(value.Value/100f,ref context));
+            if(mute.HasValue)Marshal.ThrowExceptionForHR(endpoint.SetMute(mute.Value,ref context));
+            else if(value.HasValue && value.Value>0)Marshal.ThrowExceptionForHR(endpoint.SetMute(false,ref context));
+            float level;bool muted;string deviceId;
+            Marshal.ThrowExceptionForHR(endpoint.GetMasterVolumeLevelScalar(out level));Marshal.ThrowExceptionForHR(endpoint.GetMute(out muted));Marshal.ThrowExceptionForHR(device.GetId(out deviceId));
+            return new {level=(int)Math.Round(level*100),muted=muted,deviceId=deviceId};
+        }finally {
+            if(endpointObject!=null)Marshal.ReleaseComObject(endpointObject);if(device!=null)Marshal.ReleaseComObject(device);if(enumerator!=null)Marshal.ReleaseComObject(enumerator);
+        }
     }
 }
 [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class DeviceEnumerator { }
@@ -142,34 +143,15 @@ static class Audio {
 }
 [ComImport,Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMMDevice {
     [PreserveSig]int Activate(ref Guid iid,int context,IntPtr parameters,[MarshalAs(UnmanagedType.IUnknown)]out object result);
+    [PreserveSig]int OpenPropertyStore(int access,out IntPtr properties);
+    [PreserveSig]int GetId([MarshalAs(UnmanagedType.LPWStr)]out string id);
 }
-[ComImport,Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioSessionManager2 {
-    [PreserveSig]int GetAudioSessionControl(IntPtr id,int flags,out IntPtr control);
-    [PreserveSig]int GetSimpleAudioVolume(IntPtr id,int flags,out IntPtr volume);
-    [PreserveSig]int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
-}
-[ComImport,Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioSessionEnumerator {
-    [PreserveSig]int GetCount(out int count);[PreserveSig]int GetSession(int index,out IAudioSessionControl session);
-}
-[ComImport,Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioSessionControl {
-    [PreserveSig]int GetState(out int state);
-    [PreserveSig]int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)]out string name);
-    [PreserveSig]int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)]string name,ref Guid context);
-    [PreserveSig]int GetIconPath([MarshalAs(UnmanagedType.LPWStr)]out string path);
-    [PreserveSig]int SetIconPath([MarshalAs(UnmanagedType.LPWStr)]string path,ref Guid context);
-    [PreserveSig]int GetGroupingParam(out Guid grouping);[PreserveSig]int SetGroupingParam(ref Guid grouping,ref Guid context);
-    [PreserveSig]int RegisterAudioSessionNotification(IntPtr client);[PreserveSig]int UnregisterAudioSessionNotification(IntPtr client);
-}
-[ComImport,Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioSessionControl2 {
-    [PreserveSig]int GetState(out int state);[PreserveSig]int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)]out string name);
-    [PreserveSig]int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)]string name,ref Guid context);
-    [PreserveSig]int GetIconPath([MarshalAs(UnmanagedType.LPWStr)]out string path);[PreserveSig]int SetIconPath([MarshalAs(UnmanagedType.LPWStr)]string path,ref Guid context);
-    [PreserveSig]int GetGroupingParam(out Guid grouping);[PreserveSig]int SetGroupingParam(ref Guid grouping,ref Guid context);
-    [PreserveSig]int RegisterAudioSessionNotification(IntPtr client);[PreserveSig]int UnregisterAudioSessionNotification(IntPtr client);
-    [PreserveSig]int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)]out string id);[PreserveSig]int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)]out string id);
-    [PreserveSig]int GetProcessId(out uint processId);[PreserveSig]int IsSystemSoundsSession();[PreserveSig]int SetDuckingPreference(bool optOut);
-}
-[ComImport,Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISimpleAudioVolume {
-    [PreserveSig]int SetMasterVolume(float level,ref Guid context);[PreserveSig]int GetMasterVolume(out float level);
+[ComImport,Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IAudioEndpointVolume {
+    [PreserveSig]int RegisterControlChangeNotify(IntPtr notify);[PreserveSig]int UnregisterControlChangeNotify(IntPtr notify);
+    [PreserveSig]int GetChannelCount(out uint count);
+    [PreserveSig]int SetMasterVolumeLevel(float level,ref Guid context);[PreserveSig]int SetMasterVolumeLevelScalar(float level,ref Guid context);
+    [PreserveSig]int GetMasterVolumeLevel(out float level);[PreserveSig]int GetMasterVolumeLevelScalar(out float level);
+    [PreserveSig]int SetChannelVolumeLevel(uint channel,float level,ref Guid context);[PreserveSig]int SetChannelVolumeLevelScalar(uint channel,float level,ref Guid context);
+    [PreserveSig]int GetChannelVolumeLevel(uint channel,out float level);[PreserveSig]int GetChannelVolumeLevelScalar(uint channel,out float level);
     [PreserveSig]int SetMute([MarshalAs(UnmanagedType.Bool)]bool mute,ref Guid context);[PreserveSig]int GetMute([MarshalAs(UnmanagedType.Bool)]out bool mute);
 }

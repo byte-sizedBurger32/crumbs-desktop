@@ -92,9 +92,9 @@ The bell opens the latest 50 sent reminders for tasks and routines still in the 
 
 ## Media controls
 
-When a supported browser or music player exposes a playing or paused Windows media session, controls appear at the bottom of the main sidebar and above the widget footer. They disappear when there is no eligible session. Play/pause controls that session; previous and next are enabled only when the source supports them. If several sources are available, choose one from the source selector.
+When a supported browser or music player exposes a playing or paused Windows media session, controls appear at the bottom of the main sidebar and above the widget footer. Playback controls disappear when there is no eligible session; System volume remains available when Windows has an output device. Play/pause controls that session; previous and next are enabled only when the source supports them. If several sources are available, choose one from the source selector.
 
-Volume targets the selected browser/player's audio sessions on the default output device. It does not change master volume or other executable names. The volume slider is hidden if no matching audio session is available. Browser volume affects that browser's audio, including other tabs.
+**System volume** controls Windows master volume for the current default output device and affects all apps. Its percentage and mute status stay synchronized with Windows volume controls and keyboard volume keys, including while the slider remains focused. Adjustments take effect continuously while dragging; the main window and widget follow the same system level. Raising the slider above zero unmutes Windows. The slider remains available without an active media player and follows changes to the default output device. YouTube's own player volume and individual app mixer settings remain independent.
 
 Known browsers and music players are included; game and unknown application executables are not. Windows does not identify a browser tab as a game, so game audio inside a supported browser cannot be separated from the rest of that browser's audio. Apps that do not publish Windows media controls cannot provide play/next/previous through Crumbs.
 
