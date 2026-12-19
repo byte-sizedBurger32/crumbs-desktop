@@ -65,6 +65,11 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
       place();
     }catch(failure){fail(failure.message);}
   }
+  // PAN leaves by closing, never by hiding. Windows discards mouse presses on a no-focus window that was hidden
+  // and shown again around another app, so a reused window keeps blinking but cannot be clicked or dragged.
+  function close() {
+    const old=win;win=null;loaded=false;drag=null;layout=null;shape=[];if(old&&!old.isDestroyed())old.destroy();
+  }
   function render() {
     if(stopped)return;
     if(wanted()&&!win&&available())open();
@@ -72,7 +77,7 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
     if(loaded){place();win.webContents.send('pan:state',state());}
     if(!loaded||hideWindow)return;
     if(wanted()||celebrating&&enabled()&&!fullScreen&&win.isVisible()){if(!win.isVisible()){win.showInactive();win.setAlwaysOnTop(true,'floating');}}
-    else if(win.isVisible())win.hide();
+    else close();
   }
   /** Shows a bubble. `onShown` runs once the page confirms it drew it; otherwise onUnavailable runs. */
   function present(next,onShown) {
