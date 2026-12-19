@@ -14,10 +14,17 @@ app.setName('Crumbs');app.setAppUserModelId(APP_ID);
 if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-let window,desktop,reminders,windows,unlockWindow;
+let window,desktop,reminders,windows,unlockWindow,createMainWindow,mainLoaded=false,mainReady=false;
+function loadMain() {
+  if (!window) createMainWindow();
+  if (!mainLoaded) {
+    mainLoaded=true;window.once('ready-to-show',()=>{mainReady=true;});window.loadURL('crumbs://app/');
+  }
+  return !mainReady;
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance',()=>{if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
+  app.on('second-instance',(_event,args)=>{if(args.includes(STARTUP_ARGUMENT))return;if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
   app.whenReady().then(()=>{
     const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','time-picker.js','time-picker.css','note-images.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css','unlock.html','unlock.js','unlock.css','tag-input.js','tag-input.css','calendar-filters.js','all-day-reminder.js','task-color.js','task-color.css']);
     protocol.handle('crumbs',request=>{
@@ -47,7 +54,7 @@ else {
       win.webContents.on('will-navigate',event=>event.preventDefault());
     }
     function begin() {
-    desktop = createCompanions({root,store,getMain:()=>window,onPreferencesChanged:()=>reminders?.refresh(),getNotificationStatus:()=>reminders?.status(),testNotification:()=>reminders?.test()});
+    desktop = createCompanions({root,store,getMain:()=>window,loadMain,onPreferencesChanged:()=>reminders?.refresh(),getNotificationStatus:()=>reminders?.status(),testNotification:()=>reminders?.test()});
     const trusted = sender=>desktop.trusted(sender);
     ipcMain.on('lock:enabled',event=>{event.returnValue = trusted(event.sender) && store.encrypted();});
     ipcMain.handle('lock:change',async(event,payload)=>{
@@ -99,9 +106,10 @@ else {
       });
       desktop.attachMain(window);
       window.once('ready-to-show',()=>{if (!process.env.CRUMBS_TEST_DATA && !process.argv.includes(STARTUP_ARGUMENT)) window.show();});
-      window.loadURL('crumbs://app/');
+      if (!process.argv.includes(STARTUP_ARGUMENT)) loadMain();
     }
-    Menu.setApplicationMenu(null);createWindow();desktop.start();
+    createMainWindow=createWindow;
+    Menu.setApplicationMenu(null);if (!process.argv.includes(STARTUP_ARGUMENT)) createWindow();desktop.start();
     const registrationError=registerNotificationShortcut();
     windows=createWindowsBridge({root,onMedia:state=>{for(const win of BrowserWindow.getAllWindows())if(!win.isDestroyed())win.webContents.send('media:changed',state);}});
     reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : undefined),onStatus:()=>desktop.broadcastSettings()});

@@ -1,5 +1,7 @@
 # Using Crumbs
 
+The running app version appears beside the Crumbs name in the main window and in companion headers, starting with v1.10.0.
+
 ## Tasks and calendars
 
 Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task. Empty time fields start at the current local minute. Automatic capture defaults refresh while the form is visible and at submission. A time you type or choose deliberately is preserved, as is a selected calendar slot. Converting an all-day task to a timed task also uses the current time.
@@ -30,6 +32,8 @@ Create a note with **New note** or **Ctrl+Shift+N**. From task details, create o
 
 Each note shows its tags in the note list, search results, and above its writing area. Untagged notes show **Tags: None**. Note cards keep tags to one line with a **+N** count for additional tags; hover over the count to see them, or open the note for the full list. Use **Edit tags** to assign or remove tags.
 
+Pasted screenshots and writing remain visible when switching notes or reopening them. Preview shows the images; returning to Edit restores the document editor for image notes.
+
 Preview supports headings, lists, checkboxes, links, and inline code. Checking a box in preview updates the note. Document mode is available for arranging text and screenshots.
 
 While writing a standalone note, paste a screenshot with **Ctrl+V**, drop an image file, or choose **Insert screenshot**. It appears in the note without creating a task. Click the image for screenshot actions or choose its inline **Create task** action; the task links back to that note and screenshot. The writing before and after the image is retained.
@@ -54,7 +58,7 @@ Resize the widget and scroll its content vertically. **+ Sticky note** creates a
 
 **Alt+Space** opens centered quick capture while Crumbs is running. Escape dismisses the panel and retains its draft. Change the shortcut or widget startup preference in **... > Quick access settings**. Opening a sticky from a note edits that same note. Closing a sticky does not delete its note.
 
-Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Packaged Windows builds enable **Start with Windows** on first launch. After signing in following a shutdown or restart, Crumbs opens the calendar widget with the main window hidden. Turn this off in **... > Quick access settings**. **Open widget with Crumbs** separately controls widget creation on a manual launch. If the workspace has a passphrase lock, unlock it before the widget opens. Keep the app folder in a permanent location; after moving it, launch Crumbs once to update its startup path. Development and automated test runs do not register Windows startup.
+Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Packaged Windows builds enable **Start with Windows** on first launch. After signing in following a shutdown or restart, Crumbs opens the calendar widget first and loads the main workspace when you open it. Startup uses a task for your Windows user with no configured delay, rather than the delayed Run entry used by v1.9. Registration runs in the background. If Windows rejects the task, Crumbs keeps standard startup and shows an explanation in Quick access settings. Turn this off in **... > Quick access settings**. **Open widget with Crumbs** separately controls widget creation on a manual launch. If the workspace has a passphrase lock, unlock it before the widget opens. Keep the app folder in a permanent location; after moving it, launch Crumbs once to update its startup path. Use the in-app startup toggle to enable or disable startup; the current-user task is also visible as **Crumbs Startup** followed by your user SID in Task Scheduler. Development and automated test runs do not register Windows startup.
 
 ## Passphrase lock
 

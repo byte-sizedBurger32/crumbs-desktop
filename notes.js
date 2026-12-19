@@ -1,3 +1,4 @@
+import {noteParts} from './note-images.js';
 const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function inline(text,start) {
   const pattern = /`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -14,10 +15,16 @@ function inline(text,start) {
 export function renderNote(body,attachments=[]) {
   let offset = 0, result = '', inList = false;
   for (const line of body.split('\n')) {
-    const heading = line.match(/^(#{1,3}) /), checkbox = /^- \[[ x]\] /.test(line), list = /^- /.test(line) && !checkbox;
-    const placement = /^!\[([^\]\n]*)\]\(crumbs-image:([A-Za-z0-9-]+)\)(?:\{width=(\d+)\})?$/.exec(line);
+    const parts=noteParts(line),hasImage=parts.some(part=>part.kind==='image');
+    const heading = line.match(/^(#{1,3}) /), checkbox = /^- \[[ x]\] /.test(line), list = /^- /.test(line) && !checkbox && !hasImage;
     if (!list && inList) {result += '</ul>'; inList = false;}
-    if (placement) {const image=attachments.find(image=>image.id===placement[2]);result+=image ? `<figure><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}" width="${Math.max(120,Math.min(1200,Number(placement[3])||480))}"></figure>` : '<p>Screenshot removed</p>';}
+    if (hasImage) {
+      result+=parts.map(part=>{
+        if(part.kind==='text')return part.text ? `<p>${inline(part.text,offset+part.start)}</p>` : '';
+        const image=attachments.find(image=>image.id===part.id);
+        return image ? `<figure><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}" width="${part.width}"></figure>` : '<p>Screenshot removed</p>';
+      }).join('');
+    }
     else if (heading) { const level = heading[1].length+1; result += `<h${level}>${inline(line.slice(heading[0].length),offset+heading[0].length)}</h${level}>`; }
     else if (checkbox) result += `<p class="preview-checkbox"><input type="checkbox" data-preview-check="${offset+3}" aria-label="${escape(line.slice(6))}" ${line[3] === 'x' ? 'checked' : ''}>${inline(line.slice(6),offset+6)}</p>`;
     else if (list) {if (!inList) {result += '<ul>'; inList = true;} result += `<li>${inline(line.slice(2),offset+2)}</li>`;}

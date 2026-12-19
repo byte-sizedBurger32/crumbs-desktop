@@ -5,12 +5,12 @@ import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../anchors.js';
 import {attachScreenshots} from '../attachments.js';
 import {parseTags} from '../tag-input.js';
-import {configureStartup,STARTUP_ARGUMENT} from './startup.js';
+import {configureStartup,STARTUP_ARGUMENT,STARTUP_REGISTRATION_VERSION} from './startup.js';
 
-export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
+export function createCompanions({root,store,getMain,loadMain=()=>false,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
   const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
-  let preferences = structuredClone(defaults), shortcutError = '', startupError = '', tray, quitting = false, widgetSuppressed = false;
+  let preferences = structuredClone(defaults), shortcutError = '', startupError = '', startupUpdate=Promise.resolve(), tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
     preferences = {...defaults,...saved};
@@ -25,7 +25,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   }
   function info(sender) {return windows.get(sender.id);}
   function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
-  function settings() {return {...preferences,startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError,shortcutError,notificationStatus:getNotificationStatus()};}
+  function settings() {return {...preferences,appVersion:app.getVersion(),startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError:startupError || preferences.startupWarning || '',shortcutError,notificationStatus:getNotificationStatus()};}
   function broadcast(data,sender) {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send('workspace:changed',{data});
     for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
@@ -34,8 +34,13 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   function showMain(command) {
     const widget = locate('widget');
     if (widget) {widgetSuppressed = true;widget.window.hide();}
-    const main = getMain(); if (!main) return; if (main.isMinimized()) main.restore();main.show();main.focus();
-    if (command) {const send=()=>{if(!main.isDestroyed())main.webContents.send('desktop:command',command);};if(main.webContents.isLoadingMainFrame())main.webContents.once('did-finish-load',send);else send();}
+    const loading=loadMain(),main = getMain(); if (!main) return;
+    const reveal=()=>{
+      if (main.isDestroyed()) return;
+      if (main.isMinimized()) main.restore();main.show();main.focus();
+      if (command) {const send=()=>{if(!main.isDestroyed())main.webContents.send('desktop:command',command);};if(main.webContents.isLoadingMainFrame())main.webContents.once('did-finish-load',send);else send();}
+    };
+    if (loading) main.once('ready-to-show',reveal);else reveal();
   }
   function setTheme(theme) {
     if (!['light','dark'].includes(theme)) return;
@@ -126,11 +131,19 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
     preferences.shortcut = shortcut;shortcutError = '';return {ok:true};
   }
   ipcMain.on('desktop:bootstrap',event=>{event.returnValue = trusted(event.sender) ? {settings:settings(),window:info(event.sender) ? {kind:info(event.sender).kind,noteId:info(event.sender).noteId,pinned:info(event.sender).window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};});
-  ipcMain.handle('desktop:configure',(event,patch)=>{
+  function updateStartup(enabled) {
+    startupUpdate=startupUpdate.catch(()=>{}).then(async()=>{
+      const result=await configureStartup(app,enabled);
+      preferences.startWithWindows=enabled;startupError='';preferences.startupWarning=result.warning || '';
+      if (result.method!=='none') {preferences.startupPath=process.execPath;preferences.startupVersion=STARTUP_REGISTRATION_VERSION;preferences.startupMethod=result.method;}
+      savePreferences();broadcastSettings();
+    });
+    return startupUpdate;
+  }
+  ipcMain.handle('desktop:configure',async(event,patch)=>{
     if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
     if (typeof patch.startWithWindows === 'boolean') {
-      try {configureStartup(app,patch.startWithWindows);startupError = '';} catch {return {error:'Windows startup could not be updated. Try again.',settings:settings()};}
-      preferences.startWithWindows = patch.startWithWindows;
+      try {await updateStartup(patch.startWithWindows);} catch {return {error:'Windows startup could not be updated. Try again.',settings:settings()};}
     }
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
@@ -193,12 +206,12 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   });
   function start() {
     // Migrate existing profiles once. Later launches preserve changes made in
-    // Windows Startup Apps, and refresh the path if the portable app moves.
+    // Windows Task Scheduler, and refresh the path if the portable app moves.
     if (process.platform === 'win32' && app.isPackaged && !testMode) {
       const executable = process.execPath;
-      if (preferences.startupPath !== executable) {
-        try {configureStartup(app,preferences.startWithWindows !== false);preferences.startupPath = executable;savePreferences();}
-        catch {startupError = 'Windows startup could not be enabled. Try the startup setting again.';}
+      if (preferences.startupPath !== executable || preferences.startupVersion !== STARTUP_REGISTRATION_VERSION) {
+        // Registration runs in the background so it cannot hold up the widget.
+        updateStartup(preferences.startWithWindows !== false).catch(()=>{startupError='Windows startup could not be updated. Try the startup setting again.';broadcastSettings();});
       }
     }
     tray = new Tray(path.join(root,'assets','crumbs.ico'));tray.setToolTip('Crumbs — Alt+Space for quick access');
@@ -207,12 +220,13 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
     if (!testMode) {const result = registerShortcut(preferences.shortcut);if (result.error) shortcutError = result.error;}
     app.on('before-quit',()=>{quitting = true;});
     app.on('will-quit',()=>{globalShortcut.unregisterAll();if (tray && !tray.isDestroyed()) tray.destroy();});
-    getMain().once('ready-to-show',()=>{
+    const restoreCompanions=()=>{
       if (testMode && !process.argv.includes(STARTUP_ARGUMENT)) return;
       if (process.argv.includes(STARTUP_ARGUMENT) || preferences.widgetAutoOpen) open('widget');
       const notes = store.read().data?.notes || [];
       preferences.openStickies.filter(id=>notes.some(note=>note.id === id)).forEach(id=>open('sticky',id));
-    });
+    };
+    if (process.argv.includes(STARTUP_ARGUMENT)) restoreCompanions();else getMain().once('ready-to-show',restoreCompanions);
   }
   function attachMain(win) {
     setLayer(win,!!preferences.mainPinned);

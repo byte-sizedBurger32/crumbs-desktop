@@ -1,4 +1,6 @@
-export const placementPattern = () => /^!\[([^\]\n]*)\]\(crumbs-image:([A-Za-z0-9-]+)\)(?:\{width=(\d+)\})?$/gm;
+export const NOTE_IMAGE_DRAG_TYPE='application/x-crumbs-note-image';
+// Paragraph editing can put a placement directly beside prose.
+export const placementPattern = () => /!\[([^\]\n]*)\]\(crumbs-image:([A-Za-z0-9-]+)\)(?:\{width=(\d+)\})?/g;
 export function noteParts(body) {
   const parts = [];let cursor = 0;
   for (const match of body.matchAll(placementPattern())) {

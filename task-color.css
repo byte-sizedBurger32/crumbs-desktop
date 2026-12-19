@@ -11,5 +11,8 @@
 .task-properties .color-picker{display:grid;grid-template-columns:55px minmax(0,1fr);font-size:11px}.task-properties .color-picker label{display:block}
 .calendar-task[data-color]:not(.is-complete){color:var(--ink);background:color-mix(in srgb,var(--item) 22%,var(--surface));box-shadow:inset 3px 0 var(--item);padding-left:8px}
 .calendar-task[data-color] .event-dot{display:none}.time-event.calendar-task[data-color]{border-left-color:var(--item)}
-.task-row[data-color],.widget-task[data-color]{box-shadow:inset 3px 0 var(--item);padding-left:10px}
+.task-row[data-color],.widget-task[data-color]{position:relative;padding-left:14px}
+.task-row[data-color]::before,.widget-task[data-color]::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--item);pointer-events:none}
+#list>.task-row[data-color]::before{top:15px;bottom:15px}
+.widget-task[data-color]::before{top:8px;bottom:8px}
 .calendar-task.continues-before{border-top-left-radius:0;border-bottom-left-radius:0}.calendar-task.continues-after{border-top-right-radius:0;border-bottom-right-radius:0}

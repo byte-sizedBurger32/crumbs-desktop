@@ -30,6 +30,7 @@ kbd {font:10px "Segoe UI",sans-serif; color:var(--muted); white-space:nowrap}
 #main-pin[aria-pressed=true] {color:var(--accent);background:var(--tint)}
 .wordmark {font:600 21px Georgia,serif; letter-spacing:-.5px; margin-left:3px}
 .wordmark>span {color:var(--accent)}
+.app-version {font-size:10px;color:var(--muted);white-space:nowrap}
 .title-divider {height:16px; width:1px; background:var(--line); margin:0 8px 0 13px}
 #location {font-size:12px; color:var(--muted)}
 .search {display:flex; align-items:center; gap:8px; margin-left:auto; width:clamp(180px,24vw,300px); background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:0 9px}
@@ -199,7 +200,7 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .delete-button {color:var(--danger); padding:6px 0; border:0; font-size:11px; margin-top:32px}
 .delete-button:hover {background:transparent; text-decoration:underline}
 #list {overflow:auto; padding:0 27px 30px}
-#list>.task-row {padding:15px 0; border-bottom:1px solid var(--line)}
+#list>.task-row {padding-block:15px; border-bottom:1px solid var(--line)}
 .note-result {display:block; width:100%; text-align:left; padding:18px 0; border:0; border-bottom:1px solid var(--line); border-radius:0}
 .note-result>span {font-size:10px; color:var(--muted); display:block; margin-bottom:5px}
 .note-result strong {font-size:14px; font-weight:500}

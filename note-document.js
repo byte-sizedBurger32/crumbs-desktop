@@ -1,6 +1,5 @@
-import {noteParts,imagePlacement} from './note-images.js';
+import {noteParts,imagePlacement,NOTE_IMAGE_DRAG_TYPE as dragType} from './note-images.js';
 const escape = value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const dragType='application/x-crumbs-note-image';
 function caretAtPoint(input,x,y) {
   const box=input.getBoundingClientRect(),style=getComputedStyle(input),mirror=document.createElement('div');
   for (const key of ['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize']) mirror.style[key]=style[key];
@@ -11,7 +10,7 @@ function caretAtPoint(input,x,y) {
   mirror.remove();return low;
 }
 export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onError}) {
-  const modes=new Map();let activeNote='',lastStamp='',resize;
+  const modes=new Map();let activeNote='',lastStamp='',lastHost,resize;
   function grow(input) {input.style.height='auto';input.style.height=`${Math.max(48,input.scrollHeight)}px`;}
   function refresh(force=false) {
     const note=getNote(),doc=document.querySelector('#note-document');if (!doc || !note || doc.dataset.noteId!==note.id) return;
@@ -19,20 +18,23 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     let toggle=doc.querySelector('#toggle-document');
     if (!toggle) {toggle=document.createElement('button');toggle.type='button';toggle.id='toggle-document';toggle.className='text-button';toggle.textContent='Document';toolbar.insertBefore(toggle,toolbar.querySelector('span'));}
     let host=doc.querySelector('#note-canvas');if (!host) {host=document.createElement('div');host.id='note-canvas';host.setAttribute('aria-label','Note document');doc.querySelector('#note-preview').after(host);}
-    const enabled=modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image');
+    const preview=doc.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true';
+    const enabled=!preview && (modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image'));
     if(enabled && !modes.has(note.id))modes.set(note.id,true);
     toggle.setAttribute('aria-pressed',String(enabled));host.hidden=!enabled;
-    if (enabled) {doc.querySelector('#note-body').hidden=true;doc.querySelector('#note-preview').hidden=true;}
+    doc.querySelector('#note-body').hidden=enabled || preview;
+    doc.querySelector('#note-preview').hidden=enabled || !preview;
     for (const image of doc.querySelectorAll('#note-images .saved-image')) {
       const id=image.querySelector('[data-view-image]')?.dataset.viewImage;
       image.draggable=true;image.dataset.dragImage=id;
+      image.querySelector('img').draggable=false;
       if (!image.querySelector('[data-annotate-image]')) image.insertAdjacentHTML('beforeend',`<button type="button" class="annotate-attachment" data-annotate-image="${escape(id)}">Annotate</button>`);
     }
     const gallery=doc.querySelector('#note-images .attachment-gallery');
     if(gallery && !gallery.querySelector('.note-image-hint'))gallery.querySelector('h3').insertAdjacentHTML('afterend','<p class="note-image-hint">Drag a screenshot into the note.</p>');
     const stamp=JSON.stringify([note.id,note.body,note.attachments]);
-    if (!enabled || (!force && stamp===lastStamp && activeNote===note.id)) return;
-    activeNote=note.id;lastStamp=stamp;
+    if (!enabled || (!force && stamp===lastStamp && activeNote===note.id && host===lastHost)) return;
+    activeNote=note.id;lastStamp=stamp;lastHost=host;
     host.innerHTML=noteParts(note.body).map(part=>{
       if (part.kind==='text') return `<textarea class="document-text" aria-label="Note paragraph" data-start="${part.start}" data-end="${part.end}" placeholder="Write here…" spellcheck="true">${escape(part.text)}</textarea>`;
       const image=note.attachments?.find(image=>image.id===part.id);
@@ -44,8 +46,12 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
   function apply(body,options) {updateBody(body,options);lastStamp='';refresh(true);}
   document.addEventListener('click',event=>{
     const button=event.target.closest('button');if (!button) return;const note=getNote();
-    if (button.id==='toggle-document') {const enabled=button.getAttribute('aria-pressed')!=='true';modes.set(note.id,enabled);if(!enabled){document.querySelector('#note-body').hidden=false;document.querySelector('#note-preview').hidden=true;}refresh(true);}
-    if (button.id==='toggle-preview' && note) {modes.set(note.id,false);queueMicrotask(()=>refresh(true));}
+    if (button.id==='toggle-document') {
+      const enabled=button.getAttribute('aria-pressed')!=='true';
+      if(enabled && document.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true')document.querySelector('#toggle-preview').click();
+      modes.set(note.id,enabled);refresh(true);
+    }
+    if (button.id==='toggle-preview' && note) queueMicrotask(()=>refresh(true));
     if (button.dataset.annotateImage) annotate(button.dataset.annotateImage).catch(error=>onError(error.message));
     if (button.hasAttribute('data-remove-placement')) {const figure=button.closest('figure');apply(note.body.slice(0,Number(figure.dataset.start))+note.body.slice(Number(figure.dataset.end)));}
   });

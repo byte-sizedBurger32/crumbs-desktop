@@ -2,7 +2,7 @@ import {installNotificationInbox} from './notification-inbox.js';
 import {installAllDayReminder} from './all-day-reminder.js';
 import {availableTags,parseTags,installTagInputs} from './tag-input.js';
 import {filteredItems,installCalendarFilters} from './calendar-filters.js';
-import {imagePlacement} from './note-images.js';
+import {imagePlacement,noteParts,NOTE_IMAGE_DRAG_TYPE} from './note-images.js';
 import {installMediaControls} from './media-controls.js';
 import {reminderOptions,reminderValue,taskFollowUp} from './reminders.js';
 import {validRoutine,scheduleOccurrences} from './schedules.js';
@@ -169,7 +169,7 @@ function renderList() {
   const rank = {high:0,medium:1,low:2,none:3}, sort = $('#task-sort').value;
   const tasks = found.tasks.filter(task => searching || state.tag || (state.view === 'completed' ? task.completed : !task.completed)).sort((a,b)=>sort === 'title' ? a.title.localeCompare(b.title) : sort === 'priority' ? rank[a.priority]-rank[b.priority] || a.title.localeCompare(b.title) : (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
   const notes = searching || state.tag ? found.notes : [];
-  $('#list').innerHTML = tasks.map(taskRow).join('') + notes.map(note=>`<button class="note-result" data-note="${escape(note.id)}"><span>Note</span><strong>${escape(note.title || 'Untitled note')}</strong><p>${escape(note.body.slice(0,160))}</p><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('') || `<div class="empty"><h2>${searching ? 'No matches' : state.view === 'completed' ? 'No completed tasks yet' : 'No tasks here yet'}</h2><p>${searching ? 'Try another title, tag, or phrase from a note.' : 'Add a task when you’re ready.'}</p></div>`;
+  $('#list').innerHTML = tasks.map(taskRow).join('') + notes.map(note=>`<button class="note-result" data-note="${escape(note.id)}"><span>Note</span><strong>${escape(note.title || 'Untitled note')}</strong><p>${escape(noteExcerpt(note).slice(0,160))}</p><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('') || `<div class="empty"><h2>${searching ? 'No matches' : state.view === 'completed' ? 'No completed tasks yet' : 'No tasks here yet'}</h2><p>${searching ? 'Try another title, tag, or phrase from a note.' : 'Add a task when you’re ready.'}</p></div>`;
   if((searching || state.tag) && found.schedules.length){if(!tasks.length&&!notes.length)$('#list').innerHTML='';$('#list').insertAdjacentHTML('beforeend',routineRows(found.schedules));}
 }
 function renderRight() {
@@ -211,9 +211,13 @@ function noteTagsHTML(note,compact=false) {
   const hidden = compact ? note.tags.slice(1) : [];
   return `<span class="note-tag-label">Tags:</span> ${visible.length ? visible.map(tag=>`<span class="note-tag" title="${escape(tag)}">#${escape(tag)}</span>`).join(' ') : '<span class="quiet">None</span>'}${hidden.length ? ` <span class="note-tag-overflow" title="${escape(hidden.join(', '))}" aria-label="${hidden.length} more ${hidden.length === 1 ? 'tag' : 'tags'}">+${hidden.length}</span>` : ''}`;
 }
+function noteExcerpt(note) {
+  const text=noteParts(note.body).filter(part=>part.kind==='text').map(part=>part.text).join('\n');
+  return text.split('\n').find(line=>line.trim()) || (note.attachments?.length ? `${note.attachments.length} screenshot${note.attachments.length === 1 ? '' : 's'}` : 'Empty note');
+}
 function renderNotes() {
   if (!noteById(state.noteId)) state.noteId = data.notes[0]?.id || null;
-  $('#note-list').innerHTML = `<div class="note-list-heading"><span>${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}</span><button data-new-note class="icon-button" aria-label="Create note">+</button></div>${data.notes.map(note=>`<button class="note-list-item ${note.id === state.noteId ? 'selected' : ''}" data-note="${escape(note.id)}"><strong>${escape(note.title || 'Untitled note')}</strong><span>${escape(note.body.split('\n').find(line=>line.trim()) || (note.attachments?.length ? `${note.attachments.length} screenshot${note.attachments.length === 1 ? '' : 's'}` : 'Empty note'))}</span><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('')}`;
+  $('#note-list').innerHTML = `<div class="note-list-heading"><span>${data.notes.length} ${data.notes.length === 1 ? 'note' : 'notes'}</span><button data-new-note class="icon-button" aria-label="Create note">+</button></div>${data.notes.map(note=>`<button class="note-list-item ${note.id === state.noteId ? 'selected' : ''}" data-note="${escape(note.id)}"><strong>${escape(note.title || 'Untitled note')}</strong><span>${escape(noteExcerpt(note))}</span><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('')}`;
   const note = noteById(state.noteId), doc = $('#note-document');
   if (!note) { doc.dataset.noteId = ''; doc.innerHTML = '<div class="empty"><h2>Room to think</h2><p>Keep your notes here and turn a passage into a task.</p><button data-new-note>Write a note</button></div>'; return; }
   if (doc.dataset.noteId === note.id) {$('#note-tag-summary').innerHTML = noteTagsHTML(note);syncNoteImages(note);return;}
@@ -264,7 +268,12 @@ function placeNoteImages(id,images,position) {
 function noteInsertionPosition(target){if(target?.matches('#note-body,.document-text'))return Number(target.dataset.start || 0)+target.selectionStart;return noteById(state.noteId)?.body.length || 0;}
 $('#note-document').addEventListener('paste',event=>{const files=imageFiles(event);if(!files.length || !event.target.closest('#note-body,#note-canvas,#note-preview'))return;event.preventDefault();event.stopPropagation();insertNoteImages(files,noteInsertionPosition(event.target));});
 $('#note-document').addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault();});
-$('#note-document').addEventListener('drop',event=>{const files=[...(event.dataTransfer?.files || [])].filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();event.stopPropagation();insertNoteImages(files,noteInsertionPosition(event.target));}});
+$('#note-document').addEventListener('drop',event=>{
+  // Chromium can include a PNG file in an internal image drag. Let the
+  // placement handler reuse its attachment instead of importing that file.
+  if(event.dataTransfer?.types.includes(NOTE_IMAGE_DRAG_TYPE))return;
+  const files=[...(event.dataTransfer?.files || [])].filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();event.stopPropagation();insertNoteImages(files,noteInsertionPosition(event.target));}
+});
 function createTask(title,due = '',noteId = null,source = null,schedule = {},screenshots = null) {
   const next = structuredClone(data),note = noteById(noteId);
   const task = {id:crypto.randomUUID(),title:title.trim().replace(/\s+/g,' ').slice(0,500) || 'Untitled task',due,...schedule,priority:'none',completed:false,tags:note ? [...note.tags] : [],noteIds:note ? [note.id] : []};
@@ -526,6 +535,7 @@ $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.s
 for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','notification-settings','passphrase-settings','quit-app']) $('#'+id).hidden = !desktop;
 if (desktop) {
   const applySettings = settings=>{
+    $('#app-version').textContent=settings.appVersion ? `v${settings.appVersion}` : '';$('#app-version').hidden=!settings.appVersion;
     $('#main-pin').hidden = false;$('#main-pin').setAttribute('aria-pressed',String(!!settings.mainPinned));$('#main-pin').title = settings.mainPinned ? 'Turn off Always on top' : 'Always on top';
     $('#notifications-enabled').checked = settings.notificationsEnabled!==false;
     const error=settings.notificationStatus?.error || '';$('#notification-status').textContent=error;$('#notification-status').hidden=!error;
