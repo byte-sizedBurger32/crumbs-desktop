@@ -4,6 +4,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createStore} from './store.js';
 import {createCompanions} from './companions.js';
+import {STARTUP_ARGUMENT} from './startup.js';
 import {createWindowsBridge} from './windows-bridge.js';
 import {MAX_TRANSFER_BYTES} from '../attachments.js';
 import {createReminders,registerNotificationShortcut,APP_ID,TOAST_CLSID} from './reminders.js';
@@ -97,7 +98,7 @@ else {
         return {action:'deny'};
       });
       desktop.attachMain(window);
-      window.once('ready-to-show',()=>{if (!process.env.CRUMBS_TEST_DATA) window.show();});
+      window.once('ready-to-show',()=>{if (!process.env.CRUMBS_TEST_DATA && !process.argv.includes(STARTUP_ARGUMENT)) window.show();});
       window.loadURL('crumbs://app/');
     }
     Menu.setApplicationMenu(null);createWindow();desktop.start();

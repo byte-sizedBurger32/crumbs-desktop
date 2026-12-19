@@ -36,7 +36,8 @@ kbd {font:10px "Segoe UI",sans-serif; color:var(--muted); white-space:nowrap}
 .search svg {width:15px; height:15px; flex-basis:15px; color:var(--muted)}
 .search input {padding:7px 0; font-size:12px; border:0; background:transparent; width:100%}
 .search:focus-within {border-color:var(--accent)}
-.sidebar {grid-area:sidebar; padding:20px 14px 14px; min-height:0; overflow:auto; display:flex; flex-direction:column; user-select:none}
+.sidebar {grid-area:sidebar; padding:20px 14px 14px; min-height:0; overflow:hidden; display:flex; flex-direction:column; user-select:none}
+.sidebar> :not(.tags-section) {flex-shrink:0}
 .create-button {display:flex; align-items:center; gap:10px; width:100%; background:var(--surface); padding:11px 12px; border-color:var(--line); font-weight:500; box-shadow:0 1px 2px #00000006; margin-bottom:25px; text-align:left; border-radius:11px}
 .create-button>span {font-size:22px; line-height:1; font-weight:300; color:var(--accent)}
 .create-button kbd {margin-left:auto; font-size:9px}
@@ -53,7 +54,10 @@ nav button[aria-current=page] {background:var(--tint); color:var(--accent-ink); 
 .mini-grid .outside {opacity:.35}
 .mini-grid .selected {background:var(--tint); color:var(--accent-ink)}
 .mini-grid .today {color:var(--accent); font-weight:700; box-shadow:inset 0 0 0 1px var(--accent)}
-.tags-section {margin:28px 5px 0}
+.tags-section {margin:20px 5px 0;display:flex;flex-direction:column;flex:1;min-height:45px;overflow:hidden}
+.tags-section h2 {flex-shrink:0}
+#tags {min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;flex:1}
+#tags:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
 .tags-section h2 {font-size:11px; color:var(--muted); font-weight:500; margin:0 0 9px}
 .tags-section button {display:flex; gap:10px; width:100%; padding:6px 4px; border:0; text-align:left; font-size:12px; overflow:hidden; text-overflow:ellipsis}
 .tags-section button>span {color:var(--muted)}
@@ -214,6 +218,15 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .note-title {font:normal 29px/1.3 Georgia,serif; letter-spacing:-.6px; border:0; background:transparent; padding:12px 0; width:100%; border-radius:0; flex-shrink:0}
 .note-tags {display:flex; align-items:center; gap:15px; font-size:10px; color:var(--muted); border-bottom:1px solid var(--line); margin-bottom:17px; flex-shrink:0}
 .note-tags input {background:transparent; border:0; font-size:11px; padding:8px 0; flex:1}
+.note-tag-summary {display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:10px;line-height:1.5;color:var(--muted);flex-shrink:0}
+.note-tag-label {font-weight:600}
+.note-tag {display:inline-block;max-width:100%;background:var(--tint);color:var(--accent-ink);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.note-list-item .note-tag-summary,.note-result .note-tag-summary {display:flex;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;margin-top:6px}
+.note-list-item .note-tag,.note-result .note-tag {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-tag-label,.note-tag-overflow {flex-shrink:0}
+.note-tag-overflow {font-weight:600;color:var(--accent-ink)}
+.note-tag-summary .quiet {font-size:10px}
+#note-tag-summary {padding:7px 0}
 #note-body {flex:1; min-height:230px; width:100%; padding:0; border:0; background:transparent; resize:none; font-size:14px; line-height:1.9; border-radius:0; outline:0}
 #note-preview {flex:1;min-height:230px;font-size:14px;line-height:1.9;overflow-wrap:anywhere}
 #note-preview p {margin:0 0 13px;white-space:pre-wrap}
@@ -287,3 +300,24 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
 .all-day-reminder-field{display:grid;gap:5px;font-size:10px;color:var(--muted)}.all-day-reminder-properties{display:grid;gap:12px;margin-top:14px}.all-day-reminder-properties label{display:grid;gap:6px;font-size:11px}.all-day-reminder-properties .quiet{font-size:11px;line-height:1.6}
 @media(max-width:700px){.capture{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.capture>label{width:auto!important}.capture>#task-title,.capture>.color-picker,.capture>.capture-media{grid-column:1/-1}.capture>[type=submit]{grid-column:1/-1;height:38px}}
+
+/* Sundays retain their treatment alongside selection and today's marker. */
+.weekday-row>.sunday,.week-date.sunday,.mini-grid>.sunday {color:var(--danger);font-weight:700}
+.week-date.sunday:not(.today)>button,.calendar-day.sunday .day-number:not(.is-today) {color:var(--danger);font-weight:700}
+.calendar-day.sunday,.all-day-cell.sunday {background:color-mix(in srgb,var(--danger) 5%,var(--surface))}
+.calendar-day.sunday.selected-day {background:color-mix(in srgb,var(--tint) 50%,var(--surface))}
+.weekday-row>.sunday,.week-date.sunday {box-shadow:inset 0 -2px var(--danger)}
+@media (min-width:701px) and (max-height:800px) {
+  .sidebar {padding-top:12px;padding-bottom:8px}
+  .sidebar .create-button {margin-bottom:12px}
+  .sidebar nav {gap:2px}
+  .sidebar nav button {padding-block:6px}
+  .sidebar .mini-calendar {margin-top:12px}
+  .sidebar .mini-heading {margin-bottom:4px}
+  .sidebar .mini-grid button {height:19px}
+  .sidebar .tags-section {margin-top:12px}
+  .sidebar-footer {padding-top:10px}
+}
+@media (min-width:701px) and (max-height:700px) {
+  .sidebar:has(.media-controls:not([hidden])) .mini-calendar {display:none}
+}

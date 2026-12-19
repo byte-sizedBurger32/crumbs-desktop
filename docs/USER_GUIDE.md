@@ -4,13 +4,15 @@
 
 Use **New task** or **Ctrl+N** to capture a task. A title is enough. Add a date, optional start/end times, and a reminder when needed. The task details pane contains priority, tags, completion, links to notes, and the reminder for a timed task. Empty time fields start at the current local minute. Automatic capture defaults refresh while the form is visible and at submission. A time you type or choose deliberately is preserved, as is a selected calendar slot. Converting an all-day task to a timed task also uses the current time.
 
-Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. In the current week, a line marks the current time. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times. 
+Sundays have a distinct color and shading in Month and Week views, the mini calendar, and the widget, in both themes. Month view shows work by date. Week view uses an hourly timeline, with untimed work in the All day row. In the current week, a line marks the current time. Click a half-hour slot to start a timed task. Drag a task to another date or slot to reschedule it; dragging a timed task preserves its duration. Moving it to All day removes its times.
 
 To cover several days, set **Until** when creating a task or in task details. The task appears on every day in the range, and any start and end times apply to each of those days. Its reminder is for the first day, and the Done or reschedule follow-up comes after the last day. Dragging any day of a range moves the whole range. Clear **Until** to return to one day.
 
 Choose a **Color** to mark a task in the calendars, lists, and widget. Use **Details** in the task pane for steps or context that does not need its own note; search includes it.
 
 The side summary shows the selected day, overdue tasks, and undated tasks. Search finds task titles, note titles/bodies, and tags. Task lists can be sorted by due date, priority, or title. Session Undo is available for supported changes; it is not a backup.
+
+The sidebar Tags list scrolls independently, keeping navigation and the rest of the sidebar in place.
 
 ## Schedule
 
@@ -25,6 +27,8 @@ To start a routine from a note, choose **Create schedule**, or select text and c
 ## Notes and screenshots
 
 Create a note with **New note** or **Ctrl+Shift+N**. From task details, create or link a note. From a note, create a task or select text and choose **Create task from selection**. The resulting task retains the passage reference. Opening its source returns to the selected text; removed text retains its saved quote in the task.
+
+Each note shows its tags in the note list, search results, and above its writing area. Untagged notes show **Tags: None**. Note cards keep tags to one line with a **+N** count for additional tags; hover over the count to see them, or open the note for the full list. Use **Edit tags** to assign or remove tags.
 
 Preview supports headings, lists, checkboxes, links, and inline code. Checking a box in preview updates the note. Document mode is available for arranging text and screenshots.
 
@@ -50,7 +54,7 @@ Resize the widget and scroll its content vertically. **+ Sticky note** creates a
 
 **Alt+Space** opens centered quick capture while Crumbs is running. Escape dismisses the panel and retains its draft. Change the shortcut or widget startup preference in **... > Quick access settings**. Opening a sticky from a note edits that same note. Closing a sticky does not delete its note.
 
-Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Crumbs does not automatically start when you sign in to Windows.
+Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Packaged Windows builds enable **Start with Windows** on first launch. After signing in following a shutdown or restart, Crumbs opens the calendar widget with the main window hidden. Turn this off in **... > Quick access settings**. **Open widget with Crumbs** separately controls widget creation on a manual launch. If the workspace has a passphrase lock, unlock it before the widget opens. Keep the app folder in a permanent location; after moving it, launch Crumbs once to update its startup path. Development and automated test runs do not register Windows startup.
 
 ## Passphrase lock
 

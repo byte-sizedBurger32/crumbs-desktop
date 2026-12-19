@@ -5,11 +5,12 @@ import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../anchors.js';
 import {attachScreenshots} from '../attachments.js';
 import {parseTags} from '../tag-input.js';
+import {configureStartup,STARTUP_ARGUMENT} from './startup.js';
 
 export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
   const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
-  let preferences = structuredClone(defaults), shortcutError = '', tray, quitting = false, widgetSuppressed = false;
+  let preferences = structuredClone(defaults), shortcutError = '', startupError = '', tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
     preferences = {...defaults,...saved};
@@ -24,7 +25,7 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   }
   function info(sender) {return windows.get(sender.id);}
   function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
-  function settings() {return {...preferences,shortcutError,notificationStatus:getNotificationStatus()};}
+  function settings() {return {...preferences,startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError,shortcutError,notificationStatus:getNotificationStatus()};}
   function broadcast(data,sender) {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send('workspace:changed',{data});
     for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
@@ -127,6 +128,10 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
   ipcMain.on('desktop:bootstrap',event=>{event.returnValue = trusted(event.sender) ? {settings:settings(),window:info(event.sender) ? {kind:info(event.sender).kind,noteId:info(event.sender).noteId,pinned:info(event.sender).window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};});
   ipcMain.handle('desktop:configure',(event,patch)=>{
     if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
+    if (typeof patch.startWithWindows === 'boolean') {
+      try {configureStartup(app,patch.startWithWindows);startupError = '';} catch {return {error:'Windows startup could not be updated. Try again.',settings:settings()};}
+      preferences.startWithWindows = patch.startWithWindows;
+    }
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
     if (typeof patch.notificationsEnabled === 'boolean') preferences.notificationsEnabled = patch.notificationsEnabled;
@@ -187,14 +192,24 @@ export function createCompanions({root,store,getMain,onPreferencesChanged=()=>{}
     } catch(error) {return {error:error.message};}
   });
   function start() {
+    // Migrate existing profiles once. Later launches preserve changes made in
+    // Windows Startup Apps, and refresh the path if the portable app moves.
+    if (process.platform === 'win32' && app.isPackaged && !testMode) {
+      const executable = process.execPath;
+      if (preferences.startupPath !== executable) {
+        try {configureStartup(app,preferences.startWithWindows !== false);preferences.startupPath = executable;savePreferences();}
+        catch {startupError = 'Windows startup could not be enabled. Try the startup setting again.';}
+      }
+    }
     tray = new Tray(path.join(root,'assets','crumbs.ico'));tray.setToolTip('Crumbs — Alt+Space for quick access');
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget','',true)},{label:'New sticky note',click:newSticky},{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
     tray.on('click',toggleQuick);tray.on('double-click',()=>showMain());
     if (!testMode) {const result = registerShortcut(preferences.shortcut);if (result.error) shortcutError = result.error;}
     app.on('before-quit',()=>{quitting = true;});
     app.on('will-quit',()=>{globalShortcut.unregisterAll();if (tray && !tray.isDestroyed()) tray.destroy();});
-    if (!testMode) getMain().once('show',()=>{
-      if (preferences.widgetAutoOpen) open('widget');
+    getMain().once('ready-to-show',()=>{
+      if (testMode && !process.argv.includes(STARTUP_ARGUMENT)) return;
+      if (process.argv.includes(STARTUP_ARGUMENT) || preferences.widgetAutoOpen) open('widget');
       const notes = store.read().data?.notes || [];
       preferences.openStickies.filter(id=>notes.some(note=>note.id === id)).forEach(id=>open('sticky',id));
     });
