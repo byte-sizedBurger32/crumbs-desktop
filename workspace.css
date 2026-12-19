@@ -109,7 +109,9 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .now-label {right:3px;transform:translateY(-50%);padding:2px 3px;border-radius:4px;background:var(--danger);color:var(--surface);font-size:9px;line-height:1.2;font-weight:600;white-space:nowrap}
 #time-properties {display:grid;gap:13px}.task-properties .all-day-setting input {width:15px;height:15px;justify-self:start}
 #notification-settings {padding:7px 8px;font-size:11px}#notification-settings summary {padding:4px 0}#notification-settings label {display:block;margin:10px 0}#notification-settings p {font-size:10px;line-height:1.6;color:var(--muted)}#notification-settings input {accent-color:var(--accent)}
+#pan-activity-settings {padding:7px 8px;font-size:11px}#pan-activity-settings label {display:block;margin-top:12px;line-height:1.6}#pan-activity-retention {display:block;width:100%;margin-top:5px}#pan-activity-settings p {font-size:10px;line-height:1.6;color:var(--muted)}#pan-activity-warning {color:var(--ink);font-size:12px}
 .settings {max-height:calc(100vh - 70px);overflow:auto;width:250px}
+#pan-settings {padding:7px 8px;font-size:11px}#pan-settings label {display:block;margin-top:12px;line-height:1.6}#quiet-hours-times {display:grid;grid-template-columns:1fr 1fr;gap:8px}#pan-settings p {font-size:10px;line-height:1.6;color:var(--muted);margin:5px 0}#pan-settings input[type=time],#nudge-limit,#notification-style {display:block;width:100%;margin-top:5px;font-size:12px}#pan-settings input[type=checkbox] {vertical-align:middle;accent-color:var(--accent)}
 #quick-access-settings {padding:7px 8px;font-size:11px}#quick-access-settings summary {cursor:default;padding:4px 0}
 #passphrase-settings {padding:7px 8px;font-size:11px}#passphrase-settings summary {cursor:default;padding:4px 0}
 #passphrase-settings label {display:block;margin-top:12px;line-height:1.6}#passphrase-settings label[hidden],#passphrase-settings button[hidden] {display:none}#passphrase-settings input {display:block;width:100%;margin-top:5px;font-size:12px}
@@ -196,11 +198,24 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .linked-note-row>button:first-child:hover {background:transparent; color:var(--accent)}
 #connect-note {width:100%; font-size:11px; margin:7px 0}
 .text-button {border:0; padding:6px 0; text-align:left; font-size:11px; color:var(--accent)}
+.sensitive-concealed:not(#note-document) {display:none!important}
+.sensitive-cover {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;letter-spacing:2px}
+.sensitive-cover small {letter-spacing:0;color:var(--accent)}
+#note-document.sensitive-concealed :is(#note-body,#note-preview,#note-canvas,#note-rich-editor,.note-formatting,#rich-table-tools,#note-screenshots,#toggle-preview,#insert-note-image) {display:none!important}
+#note-document > .sensitive-cover {margin:8px 0;max-width:420px}
+.privacy-options {display:grid;gap:6px;margin:10px 0;font-size:11px;color:var(--muted)}
+.privacy-options label {display:flex;align-items:center;gap:7px}
+#note-document > .privacy-options {display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0}
 .text-button:hover {background:transparent; text-decoration:underline}
 .delete-button {color:var(--danger); padding:6px 0; border:0; font-size:11px; margin-top:32px}
 .delete-button:hover {background:transparent; text-decoration:underline}
 #list {overflow:auto; padding:0 27px 30px}
 #list>.task-row {padding-block:15px; border-bottom:1px solid var(--line)}
+.brief-heading {font-size:14px; margin:0 0 16px}
+.brief-row {display:flex; align-items:center; gap:14px; border-bottom:1px solid var(--line)}
+.brief-row:last-child {border-bottom:0}
+.brief-row>.task-row {flex:1; padding-block:13px}
+.brief-reschedule {flex:0 0 auto}
 .note-result {display:block; width:100%; text-align:left; padding:18px 0; border:0; border-bottom:1px solid var(--line); border-radius:0}
 .note-result>span {font-size:10px; color:var(--muted); display:block; margin-bottom:5px}
 .note-result strong {font-size:14px; font-weight:500}

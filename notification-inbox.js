@@ -2,7 +2,7 @@ const escape=value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','
 export function installNotificationInbox({desktop,button,panel,onOpenTask,onError=()=>{}}) {
   if(!desktop){button.hidden=true;return;}
   let settings,stamp='',known=new Set(),initialized=false;
-  const deliveryLabel=item=>item.delivery==='failed'?'Windows notification failed':item.delivery==='pending'?'Sending to Windows…':item.delivery==='cancelled'?'Reminder cancelled':'Sent to Windows';
+  const deliveryLabel=item=>item.channel==='pan'&&item.delivery==='sent'?'Shown by PAN':item.delivery==='failed'?'Windows notification failed':item.delivery==='pending'?'Sending to Windows…':item.delivery==='cancelled'?'Reminder cancelled':'Sent to Windows';
   function close(){panel.hidden=true;button.setAttribute('aria-expanded','false');}
   function render(next){
     settings=next;const items=settings.notificationStatus?.items || [];button.hidden=false;button.classList.toggle('has-unread',items.some(item=>item.deliveredAt>(settings.notificationsSeenAt||0)));

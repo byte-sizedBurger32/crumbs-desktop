@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('crumbsDesktop', {
   controlMedia: payload => ipcRenderer.invoke('media:control',payload),
   onMediaChanged: callback => ipcRenderer.on('media:changed',(_event,state)=>callback(state)),
   loadWorkspace: () => ipcRenderer.sendSync('workspace:load'),
-  saveWorkspace: (data,base) => ipcRenderer.sendSync('workspace:save', data,base),
+  saveWorkspace: (data,base,options) => ipcRenderer.sendSync('workspace:save', data,base,options),
   exportFile: (format, contents) => ipcRenderer.invoke('workspace:export', format, contents),
   importFile: () => ipcRenderer.invoke('workspace:import'),
   setTheme: theme => ipcRenderer.send('app:theme', theme),

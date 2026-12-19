@@ -1,13 +1,14 @@
 {
   "name": "crumbs",
   "private": true,
-  "version": "1.12.1",
+  "version": "2.0.0",
   "type": "module",
   "main": "desktop/main.js",
   "productName": "Crumbs",
   "description": "A local desktop task tracker with linked notes",
   "scripts": {
     "start": "electron .",
+    "pan:demo": "node scripts/pan-demo.js",
     "dev:web": "node server.js",
     "package": "node scripts/package.js",
     "build:icon": "node scripts/build-icon.js",

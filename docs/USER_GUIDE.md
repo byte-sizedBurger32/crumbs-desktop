@@ -66,6 +66,18 @@ Open **... > Passphrase lock** to encrypt your workspace and require a passphras
 
 Crumbs stays unlocked until you choose **Quit Crumbs**. Closing the window is not enough, because the app keeps running in the tray. Reminders wait until you unlock it. Exported files are not encrypted. See [data and backups](DATA_AND_BACKUPS.md#passphrase-lock) for details.
 
+## PAN
+
+PAN is a small character on the desktop that shows reminders in a speech bubble. Choose **Open**, **Done**, **Not now** (closes the bubble and leaves the item open), or **Snooze** for 15 minutes, 1 hour, or until 9 AM tomorrow. Reminders due together share one bubble. Drag PAN to move it; click it to open Crumbs or hide it, and use the tray or **... > PAN** to bring it back. While hidden, PAN appears only for reminders.
+
+Under **... > Reminders** choose PAN, Windows notifications, or Off. If PAN cannot be shown, reminders use Windows notifications. **... > PAN** has quiet hours, the hourly limit for non-urgent nudges (overdue follow-ups and all-day tasks without a chosen time), and the hidden setting. PAN is silent until you choose a voice under **Reminder sound**. PAN holds reminders during quiet hours and full-screen apps, and shows reminders missed while the computer was asleep or Crumbs was closed once, as a group. With the Windows style, Windows' own Do not disturb applies instead.
+
+The first time Crumbs starts each day, PAN shows a short morning brief after about 10 seconds: how many items are overdue and due today, the three that matter most, and one line about the last day you used Crumbs. **See all** opens the full list in Crumbs, where you can open, complete, or reschedule each item. Routines are listed until they end; they can be opened or changed for that date, but have no completed state. Reminders come first, and quiet hours and full-screen apps hold the brief. It is part of the PAN reminder style. Clicking PAN tells you the current count. Click PAN, or use **... > PAN**, to choose **Show brief** again; turn off **Morning brief** to stop it. Leaving Crumbs running overnight does not count as a new start.
+
+When a task has been moved to a later date or time three or more times, or is three or more days overdue, PAN asks about it: **Break it down** opens the task at its details so you can add smaller steps, **Reschedule** opens the date form, **Drop** archives it, and **Keep** leaves it alone. PAN asks at most one such question a day, separate from the hourly limit on other nudges, leaves that task alone for seven days after any answer, and never asks about routines. Changing a date and its times together counts as one move. Archived tasks are left out of calendars, lists, reminders, and the brief, but are never deleted: choose **Undo** in PAN's bubble, or **Restore** under **Completed > Archived**.
+
+Tick **Private** on a task, routine, or note to have PAN say "Private item". Tick the dots option to cover its details or text until you click it; it covers itself again after 15 seconds. This is not encryption. See [data and backups](DATA_AND_BACKUPS.md).
+
 ## Task reminders
 
 Timed tasks notify at start by default. Routines notify for each occurrence using the same choices. Choose Off, At start, 5/10/15/30 minutes before, 1/2 hours before, or 1 day before. **... > Task and schedule reminders** controls reminders globally.

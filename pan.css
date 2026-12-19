@@ -1,0 +1,29 @@
+:root {font-family:"Segoe UI Variable","Segoe UI",sans-serif;font-size:13px;--surface:#fffcf9;--ink:#342f2a;--muted:#6f665d;--line:#342f2a;--soft:#e5dfd6;--hover:#efdfd3;--accent:#8a4b33;--accent-ink:#fff}
+:root[data-theme=dark] {--surface:#292a25;--ink:#ece8de;--muted:#b6b2a6;--line:#0f100e;--soft:#44463d;--hover:#413b2e;--accent:#dfb47b;--accent-ink:#252622}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+html,body {margin:0;height:100%;overflow:hidden;background:transparent;user-select:none}
+body {position:relative;color:var(--ink)}
+#character {position:absolute;bottom:0;right:0;image-rendering:pixelated;touch-action:none}
+body[data-vertical=below] #character {top:0;bottom:auto}
+body[data-horizontal=right] #character {left:0;right:auto}
+#bubble {position:absolute;right:8px;bottom:var(--character-height,132px);width:300px;max-height:284px;overflow:auto;margin:0 0 6px;padding:12px;background:var(--surface);border:2px solid var(--line);border-radius:10px}
+body[data-vertical=below] #bubble {top:var(--character-height,132px);bottom:auto;margin:6px 0 0}
+body[data-horizontal=right] #bubble {left:8px;right:auto}
+h1 {font-size:14px;line-height:1.35;font-weight:600;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+p {margin:3px 0 0;color:var(--muted)}
+ul {list-style:none;margin:8px 0 0;padding:0}
+li {display:flex;align-items:center;gap:6px;border-top:1px solid var(--soft);padding:4px 0}
+li .item {flex:1;min-width:0;text-align:left;border:0;padding:4px}
+li .item span,li .item small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recap {font-size:11px;border-top:1px solid var(--soft);padding-top:6px;margin-top:4px}
+li .item small {color:var(--muted);font-size:11px}
+button {font:inherit;color:inherit;background:transparent;border:1px solid var(--soft);border-radius:7px;min-height:30px;padding:5px 9px;cursor:default;white-space:nowrap}
+button:hover {background:var(--hover)}
+button.primary {background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.actions {display:flex;gap:6px;margin-top:10px}
+.actions button {flex:1}
+.choices {display:grid;grid-template-columns:1fr 1fr}
+#error {color:#a13d30}
+:root[data-theme=dark] #error {color:#ef9b8e}
+@media (forced-colors:active) {#bubble {background:Canvas;border-color:CanvasText}}

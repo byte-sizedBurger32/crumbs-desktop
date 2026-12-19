@@ -12,7 +12,7 @@ export function reminderValue(value) {return value==='off' ? null : Number(value
 export function taskReminder(task) {
   const time=task.startTime || task.allDayReminderTime || '09:00',allDay=!task.startTime;
   if(allDay&&task.endTime)return null;
-  if(task.completed || !task.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '') || task.reminderMinutes===null)return null;
+  if(task.completed || task.archived || !task.due || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '') || task.reminderMinutes===null)return null;
   const before=task.reminderMinutes ?? 0;if(!REMINDER_OPTIONS.includes(before))return null;
   const day=firstDay(task),start=new Date(`${day}T${time}:00`).getTime();if(!Number.isFinite(start))return null;
   const identity=[task.id,day,time,before,start];if(allDay)identity.push('all-day');
@@ -20,7 +20,7 @@ export function taskReminder(task) {
   return {key:JSON.stringify(identity),taskId:task.id,start,at,before,...(allDay?{kind:'all-day'}:{})};
 }
 export function taskFollowUp(task) {
-  if(task.completed || task.reminderMinutes===null || !/^\d{4}-\d{2}-\d{2}$/.test(task.due || ''))return null;
+  if(task.completed || task.archived || task.reminderMinutes===null || !/^\d{4}-\d{2}-\d{2}$/.test(task.due || ''))return null;
   const deadline=new Date(`${task.due}T${task.endTime || '09:00'}:00`);
   if(!task.endTime)deadline.setDate(deadline.getDate()+1);
   const at=deadline.getTime();if(!Number.isFinite(at))return null;

@@ -6,10 +6,13 @@ import {textAnchor} from '../anchors.js';
 import {attachScreenshots} from '../attachments.js';
 import {parseTags} from '../tag-input.js';
 import {configureStartup,STARTUP_ARGUMENT,STARTUP_REGISTRATION_VERSION} from './startup.js';
+import {validActivityRetention} from './pan-activity.js';
+import {validClock,validNudgeLimit} from './pan-reminders.js';
+import {inheritedPrivacy} from '../pan-privacy.js';
 
-export function createCompanions({root,store,getMain,loadMain=()=>false,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false,previewVoice=()=>Promise.resolve()}) {
+export function createCompanions({root,store,getMain,loadMain=()=>false,activity,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false,previewVoice=()=>Promise.resolve(),onPanChanged=()=>{},showBrief=()=>''}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
-  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationVoice:'female',notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationVoice:'female',notificationsSeenAt:0,panVisible:true,panBrief:true,panBriefDay:'',panSound:false,panPosition:null,panNudgeLimit:3,quietHoursEnabled:false,quietHoursStart:'22:00',quietHoursEnd:'07:00',mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
   let preferences = structuredClone(defaults), shortcutError = '', startupError = '', startupUpdate=Promise.resolve(), tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
@@ -18,19 +21,29 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
   }} catch {}
   if (!Array.isArray(preferences.openStickies)) preferences.openStickies = [];
   preferences.bounds ||= {};preferences.stickyPins ||= {};
+  if(!validActivityRetention(preferences.panActivityRetentionDays))preferences.panActivityRetentionDays=90;
+  if(!validNudgeLimit(preferences.panNudgeLimit))preferences.panNudgeLimit=3;
+  for(const key of ['quietHoursStart','quietHoursEnd'])if(!validClock(preferences[key]))preferences[key]=defaults[key];
   const windows = new Map();
-  const testMode = !!process.env.CRUMBS_TEST_DATA;
+  const testMode = !!process.env.CRUMBS_TEST_DATA,hideWindows = testMode && process.env.CRUMBS_TEST_SHOW !== '1';
   function savePreferences() {
     mkdirSync(path.dirname(preferencesPath),{recursive:true});writeFileSync(preferencesPath+'.tmp',JSON.stringify(preferences,null,2));renameSync(preferencesPath+'.tmp',preferencesPath);
   }
   function info(sender) {return windows.get(sender.id);}
   function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
-  function settings() {return {...preferences,appVersion:app.getVersion(),startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError:startupError || preferences.startupWarning || '',shortcutError,notificationStatus:getNotificationStatus()};}
+  // Turning reminders off keeps the chosen style, so turning them back on restores it. Automated tests opt in to PAN.
+  function notificationStyle() {return preferences.notificationsEnabled === false ? 'off' : ['pan','windows'].includes(preferences.notificationStyle) ? preferences.notificationStyle : testMode && process.env.CRUMBS_TEST_PAN !== '1' ? 'windows' : 'pan';}
+  // Full workspace and settings messages go to Crumbs' own windows only, never to PAN.
+  function ownWindows() {return [getMain(),...[...windows.values()].map(meta=>meta.window)].filter(win=>win && !win.isDestroyed());}
+  // Preferences without status. PAN reads these, because the full settings include PAN's own status.
+  function panSettings() {return {...preferences,notificationStyle:notificationStyle()};}
+  function settings() {return {...preferences,notificationStyle:notificationStyle(),panActivityStatus:activity?.status(),appVersion:app.getVersion(),startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError:startupError || preferences.startupWarning || '',shortcutError,notificationStatus:getNotificationStatus()};}
   function broadcast(data,sender) {
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send('workspace:changed',{data});
+    for (const win of ownWindows()) if (win.webContents !== sender) win.webContents.send('workspace:changed',{data});
     for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
   }
-  function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('desktop:settings',settings());}
+  function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);const next = settings();for (const win of ownWindows()) win.webContents.send('desktop:settings',next);onPanChanged();}
+  function setPan(patch) {Object.assign(preferences,patch);savePreferences();updateTray();broadcastSettings();}
   function showMain(command) {
     const widget = locate('widget');
     if (widget) {widgetSuppressed = true;widget.window.hide();}
@@ -92,7 +105,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     if (kind === 'quick' || (kind === 'sticky' && preferences.stickyPins[noteId])) setLayer(win,true);
     win.webContents.on('will-navigate',event=>event.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     win.once('ready-to-show',()=>{
-      if (testMode) return;
+      if (hideWindows) return;
       if (kind === 'sticky') raiseSticky(win);
       if (kind === 'widget' && getMain()?.isVisible() && !getMain().isMinimized()) {widgetSuppressed = true;return;}
       win.show();if (kind === 'widget') syncWidget();
@@ -115,7 +128,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
   function toggleQuick(payload={}) {
     const quick = locate('quick');
     if (quick?.window.isVisible() && quick.window.isFocused()) {quick.window.hide();return;}
-    const win = open('quick');if (!testMode) {win.show();win.focus();}
+    const win = open('quick');if (!hideWindows) {win.show();win.focus();}
     centerQuick(win);
     const focus = ()=>win.webContents.send('companion:focus',{due:typeof payload?.due === 'string' ? payload.due : ''});
     if (win.webContents.isLoading()) win.webContents.once('did-finish-load',focus);else focus();
@@ -143,6 +156,10 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
   }
   ipcMain.handle('desktop:configure',async(event,patch)=>{
     if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
+    if(patch.notificationStyle!==undefined&&!['pan','windows','off'].includes(patch.notificationStyle))return {error:'Choose PAN, Windows, or Off.',settings:settings()};
+    if(patch.panNudgeLimit!==undefined&&!validNudgeLimit(patch.panNudgeLimit))return {error:'Choose a whole number of nudges from 1 to 60.',settings:settings()};
+    for(const key of ['quietHoursStart','quietHoursEnd'])if(patch[key]!==undefined&&!validClock(patch[key]))return {error:'Choose a valid time for quiet hours.',settings:settings()};
+    if(patch.panActivityRetentionDays!==undefined&&!validActivityRetention(patch.panActivityRetentionDays))return {error:'Choose a whole number of days from 1 to 3650.',settings:settings()};
     if (typeof patch.startWithWindows === 'boolean') {
       try {await updateStartup(patch.startWithWindows);} catch {return {error:'Windows startup could not be updated. Try again.',settings:settings()};}
     }
@@ -150,6 +167,10 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
     if(patch.notificationVoice!==undefined){if(!['female','male','windows','off'].includes(patch.notificationVoice))return {error:'Choose a reminder voice.'};preferences.notificationVoice=patch.notificationVoice;}
     if (typeof patch.notificationsEnabled === 'boolean') preferences.notificationsEnabled = patch.notificationsEnabled;
+    if(patch.notificationStyle!==undefined){preferences.notificationsEnabled=patch.notificationStyle!=='off';if(patch.notificationStyle!=='off')preferences.notificationStyle=patch.notificationStyle;}
+    for(const key of ['panVisible','panBrief','panSound','quietHoursEnabled'])if(typeof patch[key]==='boolean')preferences[key]=patch[key];
+    for(const key of ['panNudgeLimit','quietHoursStart','quietHoursEnd'])if(patch[key]!==undefined)preferences[key]=patch[key];
+    if(patch.panPosition===null)preferences.panPosition=null;
     if (Number.isFinite(patch.notificationsSeenAt)) preferences.notificationsSeenAt=Math.max(0,Math.min(Date.now(),patch.notificationsSeenAt));
     if (Number.isFinite(patch.widgetOpacity)) {
       preferences.widgetOpacity = Math.max(.4,Math.min(1,patch.widgetOpacity));
@@ -157,7 +178,10 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     }
     if (typeof patch.widgetPinned === 'boolean') {preferences.widgetPinned = patch.widgetPinned;syncWidget();}
     if (typeof patch.mainPinned === 'boolean') {preferences.mainPinned = patch.mainPinned;const main = getMain();if (main) setLayer(main,patch.mainPinned);}
-    savePreferences();onPreferencesChanged();broadcastSettings();return {ok:true,settings:settings()};
+    if(patch.panActivityRetentionDays!==undefined)preferences.panActivityRetentionDays=patch.panActivityRetentionDays;
+    savePreferences();
+    if(patch.panActivityRetentionDays!==undefined)activity?.configure(preferences.panActivityRetentionDays);
+    updateTray();onPreferencesChanged();broadcastSettings();return {ok:true,settings:settings()};
   });
   ipcMain.on('companion:edit-note',(event,{noteId,field,value,expected}={})=>{
     const meta = info(event.sender);if (!trusted(event.sender) || meta?.kind !== 'sticky' || meta.noteId !== noteId) {event.returnValue = {error:'Unrecognized note.'};return;}
@@ -173,6 +197,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
       else if (action === 'float-note') open('sticky',payload.noteId);
       else if (action === 'show-main') showMain(payload);
       else if (action === 'notification-inbox') showMain({showNotifications:true});
+      else if (action === 'show-brief') {const wait=showBrief();if(wait)return {error:wait};}
       else if (action === 'hide') meta?.window.hide();
       else if (action === 'close') meta?.window.close();
       else if (action === 'quit') app.quit();
@@ -201,12 +226,17 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
           const note = data.notes.find(note=>note.id === meta.noteId);if (!note || note.body !== payload.expected) throw Error('The note changed. Select the passage again.');
           const source = textAnchor(note.id,note.body,payload.start,payload.end);
           if (!source.quote.trim()) throw Error('Select some text first.');
-          const task = {id:randomUUID(),title:source.quote.trim().replace(/\s+/g,' ').slice(0,500),due:'',completed:false,priority:'none',tags:[...note.tags],noteIds:[note.id],source};data.tasks.push(task);return task.id;
+          const task = {id:randomUUID(),title:source.quote.trim().replace(/\s+/g,' ').slice(0,500),due:'',completed:false,priority:'none',tags:[...note.tags],noteIds:[note.id],...inheritedPrivacy(note),source};data.tasks.push(task);return task.id;
         });showMain({taskId:result.result});return {ok:true,data:result.data};
       }
       return {ok:true};
     } catch(error) {return {error:error.message};}
   });
+  function updateTray() {
+    if (!tray || tray.isDestroyed()) return;
+    const style = notificationStyle();
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget','',true)},{label:'New sticky note',click:newSticky},...(style === 'pan' ? [{label:preferences.panVisible === false ? 'Show PAN' : 'Hide PAN',click:()=>setPan({panVisible:preferences.panVisible === false})}] : []),{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
+  }
   function start() {
     // Migrate existing profiles once. Later launches preserve changes made in
     // Windows Task Scheduler, and refresh the path if the portable app moves.
@@ -218,7 +248,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
       }
     }
     tray = new Tray(path.join(root,'assets','crumbs.ico'));tray.setToolTip('Crumbs — Alt+Space for quick access');
-    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget','',true)},{label:'New sticky note',click:newSticky},{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
+    updateTray();
     tray.on('click',toggleQuick);tray.on('double-click',()=>showMain());
     if (!testMode) {const result = registerShortcut(preferences.shortcut);if (result.error) shortcutError = result.error;}
     app.on('before-quit',()=>{quitting = true;});
@@ -235,7 +265,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     setLayer(win,!!preferences.mainPinned);
     win.on('hide',()=>{if(!quitting&&preferences.widgetAutoOpen&&!locate('widget'))open('widget');});
     for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
-    win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});
+    win.on('close',event=>{if (!quitting && !hideWindows) {event.preventDefault();win.hide();}});
   }
-  return {trusted,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings};
+  return {trusted,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings};
 }

@@ -13,6 +13,9 @@ import {today} from './model.js';
 import {timeRange,defaultEnd,validSchedule,refreshClockDefaults,updateDefaultEnd,onDay,taskDates} from './schedule.js';
 import {colorAttribute,colorPickerHTML,pickedColor} from './task-color.js';
 import {ScreenshotDraft} from './screenshot-ui.js';
+import {createSensitiveFields} from './sensitive-field.js';
+import {isSensitive} from './pan-privacy.js';
+const sensitive=createSensitiveFields();let coveredState;
 const desktop = window.crumbsDesktop, $ = selector=>document.querySelector(selector);
 const escape = value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const initial = desktop.bootstrap();
@@ -93,19 +96,20 @@ if (meta.kind === 'widget') {
   $('#quick-main').onclick = ()=>{action('show-main');action('hide');};$('#quick-sticky').onclick = ()=>{action('new-sticky');action('hide');};
   desktop.onFocus(payload=>{refreshClockDefaults($('#quick-form'));if (payload?.due && !$('#quick-title').value) $('#quick-date').value = payload.due;$('#quick-title').focus();});
 }
-function widgetCalendarItems(days){return filteredItems([...(widgetShowTasks?data.tasks.filter(task=>days.some(day=>onDay(task,day))):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
+function widgetCalendarItems(days){return filteredItems([...(widgetShowTasks?data.tasks.filter(task=>!task.archived&&days.some(day=>onDay(task,day))):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
 function renderContent() {
   if (meta.kind === 'widget') {
     widgetFilters?.render();
     $('#month').textContent = parseDay(selected).toLocaleDateString(undefined,{month:'long',year:'numeric'});
     $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map((day,index)=>`<span class="${index === 6 ? 'sunday' : ''}">${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${parseDay(day).getDay() === 0 ? 'sunday' : ''} ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${widgetCalendarItems([day]).some(item=>!item.completed) ? '' : 'empty'}"></i></button>`).join('');
-    const tasks = filteredItems([...(widgetShowTasks?data.tasks.filter(task=>onDay(task,selected)):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,[selected]):[])],widgetFilters?.get() || {}).sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
+    const tasks = filteredItems([...(widgetShowTasks?data.tasks.filter(task=>!task.archived&&onDay(task,selected)):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,[selected]):[])],widgetFilters?.get() || {}).sort((a,b)=>(a.startTime || '').localeCompare(b.startTime || ''));
     $('#widget-agenda').innerHTML = `<h2>${parseDay(selected).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h2>${tasks.map(task=>`<div class="widget-task ${task.completed ? 'done' : ''}"${colorAttribute(task)}>${task.scheduleId ? '<span class="widget-routine-edge" aria-hidden="true"></span>' : `<input type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}>`}<button ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${selected}"` : `data-task="${escape(task.id)}"`}><span>${escape(task.title)}</span><small>${escape(timeRange(task))}</small></button></div>`).join('') || '<p class="quiet">Nothing scheduled.</p>'}`;
     const days=$('#widget-schedule-range').value==='week'?weekDays(selected):monthDays(selected).filter(day=>day.slice(0,7)===selected.slice(0,7)),occurrences=filteredItems(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[],widgetFilters?.get() || {});
     $('#widget-schedule-list').innerHTML=days.filter(day=>occurrences.some(item=>item.due===day)).map(day=>`<h3>${escape(parseDay(day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</h3>${occurrences.filter(item=>item.due===day).sort((a,b)=>a.startTime.localeCompare(b.startTime)).map(item=>`<button class="widget-schedule-row" data-schedule="${escape(item.scheduleId)}" data-occurrence="${day}"><span>${escape(item.title)}</span><small>${escape(timeRange(item))}</small></button>`).join('')}`).join('') || '<p class="quiet">No schedules in this range.</p>';
   }
   if (meta.kind === 'sticky' && !blocked) {
     const note = data.notes.find(note=>note.id === meta.noteId);if (!note) return;
+    if(coveredState!==isSensitive(note,'body')){coveredState=isSensitive(note,'body');const body=$('#sticky-body');sensitive.cover(note,'body',{anchor:body,label:'note text',focus:()=>body.focus()});}
     for (const [id,field] of [['sticky-title','title'],['sticky-body','body']]) {
       const input = $('#'+id);if (input.value === note[field]) continue;
       const start = input.selectionStart,end = input.selectionEnd,scroll = input.scrollTop;input.value = note[field];

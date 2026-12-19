@@ -56,3 +56,8 @@ select {color-scheme:inherit}
 select option,select optgroup {color:var(--ink);background:var(--field)}
 select option:checked {color:var(--ink);background:var(--tint)}
 @media(forced-colors:active){select option,select optgroup {color:CanvasText;background:Canvas}select option:checked {color:HighlightText;background:Highlight}}
+
+.sensitive-concealed:not(#note-document) {display:none!important}
+.sensitive-cover {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;letter-spacing:2px}
+.sensitive-cover small {letter-spacing:0;color:var(--accent)}
+.sticky-body ~ .sensitive-cover,.sensitive-cover {margin:8px;width:auto}

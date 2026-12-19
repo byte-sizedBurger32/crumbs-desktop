@@ -2,7 +2,7 @@
 
 A Windows desktop app for tasks, notes, and screenshots. Plan work on a calendar, turn note passages into tasks, and keep a calendar widget or sticky note nearby. Data stays on your computer; no account or remote service is required.
 
-Current build: **1.12.1**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
+Current build: **2.0.0**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
 
 ## Features
 
@@ -13,6 +13,8 @@ Current build: **1.12.1**. See the [changelog](CHANGELOG.md) and [release notes]
 - Screenshot paste, inline images, resizing, drawing, highlights, and text annotations.
 - Scrollable calendar widget with schedule and sticky-note creation, tray access, and **Alt+Space** quick capture.
 - Light/dark themes, window pinning, and adjustable widget opacity.
+- PAN, a pixel-art desktop assistant: reminders with snooze, a short morning brief, and a question when a task keeps slipping. Rule-based and fully local.
+- Private items and sensitive fields that stay covered until clicked.
 - Windows reminders, selectable female/male reminder voices, overdue follow-ups, and compact app/widget notification inboxes.
 - Chosen due-day reminder times for all-day tasks, followed by a 9 AM next-morning check if incomplete.
 - Media playback controls for supported browsers and music players, plus Windows system volume.

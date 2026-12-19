@@ -23,6 +23,27 @@ class WindowsBridge {
     static string MediaError = "";
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     static string UserNotificationState(){int state;if(SHQueryUserNotificationState(out state)!=0)return "Unknown";string[] names={"Unknown","NotPresent","Busy","FullScreen","Presentation","AcceptsNotifications","QuietTime","App"};return state>=0&&state<names.Length?names[state]:"Unknown";}
+    [StructLayout(LayoutKind.Sequential)] struct Rect {public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] struct MonitorInfo {public int Size;public Rect Monitor,Work;public uint Flags;}
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Rect rect);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int length);
+    // Reads only the foreground window's size and class; window titles and contents are never read.
+    static bool FullScreen() {
+        string state=UserNotificationState();if(state=="FullScreen"||state=="Presentation"||state=="Busy"||state=="App")return true;
+        var window=GetForegroundWindow();if(window==IntPtr.Zero||IsZoomed(window))return false;
+        var name=new System.Text.StringBuilder(64);GetClassName(window,name,name.Capacity);
+        if(new [] {"Progman","WorkerW","Shell_TrayWnd","XamlExplorerHostIslandWindow","MultitaskingViewFrame","ForegroundStaging"}.Contains(name.ToString()))return false;
+        // Compare physical pixels, or scaled displays report mismatched sizes.
+        try{SetThreadDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
+        Rect rect;var info=new MonitorInfo();info.Size=Marshal.SizeOf(typeof(MonitorInfo));
+        if(!GetWindowRect(window,out rect)||!GetMonitorInfo(MonitorFromWindow(window,2),ref info))return false;
+        return rect.Left<=info.Monitor.Left&&rect.Top<=info.Monitor.Top&&rect.Right>=info.Monitor.Right&&rect.Bottom>=info.Monitor.Bottom;
+    }
     static T Await<T>(IAsyncOperation<T> op) {
         var watch = Stopwatch.StartNew();
         try {while(op.Status==AsyncStatus.Started) { if(watch.ElapsedMilliseconds>5000) {op.Cancel();throw new TimeoutException("Windows media request timed out.");} Thread.Sleep(10); }
@@ -93,6 +114,8 @@ class WindowsBridge {
         string key=Convert.ToString(request["key"]);ShowToast(key,Convert.ToString(request["xml"]),false);
         return new {accepted=true,setting="Enabled",suppressPopup=false,userState=UserNotificationState()};
     }
+    // Held until it finishes, so clean-up during other requests cannot cut the voice off.
+    static SpeechSynthesizer Speaking;
     static object Speak(Dictionary<string,object> request) {
         string gender=Convert.ToString(request["voice"]);if(gender!="female"&&gender!="male")throw new Exception("Choose a female or male reminder voice.");
         var speaker=new SpeechSynthesizer();
@@ -101,7 +124,7 @@ class WindowsBridge {
             var preferred=speaker.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Gender==(gender=="female"?VoiceGender.Female:VoiceGender.Male)).FirstOrDefault();
             if(preferred!=null)speaker.SelectVoice(preferred.VoiceInfo.Name);
             speaker.Rate=0;speaker.Volume=100;string name=speaker.Voice.Name;
-            speaker.SpeakCompleted+=(sender,args)=>speaker.Dispose();
+            Speaking=speaker;speaker.SpeakCompleted+=(sender,args)=>{if(Object.ReferenceEquals(Speaking,speaker))Speaking=null;speaker.Dispose();};
             speaker.SpeakSsmlAsync("<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\""+speaker.Voice.Culture.Name+"\"><prosody pitch=\"+8%\" rate=\"medium\"><emphasis level=\"strong\">You have crumbs on your desktop!</emphasis></prosody></speak>");return new {voice=name,requestedGenderAvailable=preferred!=null};
         }catch {speaker.Dispose();throw;}
     }
@@ -122,6 +145,7 @@ class WindowsBridge {
                 }
                 else if(type=="notify")result=Notify(request);
                 else if(type=="speak")result=Speak(request);
+                else if(type=="fullscreen")result=new {fullScreen=FullScreen()};
                 else if(type=="notification-state")result=new {userState=UserNotificationState(),setting=ToastNotificationManager.CreateToastNotifier(AppId).Setting.ToString(),historyCount=ToastNotificationManager.History.GetHistory(AppId).Count};
                 else if(type=="cancel") {string key=Convert.ToString(request["key"]);lock(Toasts) {ToastNotification toast;if(Toasts.TryGetValue(key,out toast)){ToastNotificationManager.CreateToastNotifier(AppId).Hide(toast);Toasts.Remove(key);}}result=new {ok=true};}
                 else if(type=="quit")return;

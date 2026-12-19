@@ -31,7 +31,7 @@ export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false,
         if(response.kind){const notification=notifications.get(response.key);if(!notification)continue;
           if(response.kind==='notificationClick')notification.emit('click');
           if(response.kind==='notificationDismissed')notification.emit('dismissed',response);
-          if(response.kind==='notificationClosed'){notification.emit('close');notifications.delete(response.key);}
+          if(response.kind==='notificationClosed'){notification.emit('close',response);notifications.delete(response.key);}
           if(response.kind==='notificationFailed'){notification.nativeFailed=true;notification.emit('failed',null,response.error);notifications.delete(response.key);}
           continue;
         }
@@ -81,5 +81,6 @@ export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false,
   if(enabled&&!notificationOnly){poll();pollTimer=setInterval(poll,volumeOnly?100:1500);pollTimer.unref?.();}
   app.on('before-quit',()=>{stopped=true;clearInterval(pollTimer);child?.kill();for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error('Crumbs is closing.'));}requests.clear();});
   function speak(voice){return notificationBridge?notificationBridge.speak(voice):request({type:'speak',voice});}
-  return {snapshot:()=>state,control,createNotification,speak};
+  async function fullScreen(){const result=notificationBridge?await notificationBridge.fullScreen():(await request({type:'fullscreen'})).fullScreen===true;return result;}
+  return {snapshot:()=>state,control,createNotification,speak,fullScreen};
 }
