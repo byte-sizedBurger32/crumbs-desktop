@@ -1,26 +1,29 @@
 import {noteParts,imagePlacement,NOTE_IMAGE_DRAG_TYPE as dragType} from './note-images.js';
+import {installDocumentSelection} from './note-selection.js';
 const escape = value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function caretAtPoint(input,x,y) {
-  const box=input.getBoundingClientRect(),style=getComputedStyle(input),mirror=document.createElement('div');
+  const box=input.getBoundingClientRect(),style=getComputedStyle(input),mirror=document.createElement('div'),zoom=Number(getComputedStyle(input.closest('#note-canvas')||input).zoom)||1;
   for (const key of ['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize']) mirror.style[key]=style[key];
-  Object.assign(mirror.style,{position:'fixed',left:`${box.left}px`,top:`${box.top-input.scrollTop}px`,width:`${box.width}px`,whiteSpace:'pre-wrap',pointerEvents:'none',visibility:'hidden'});
+  Object.assign(mirror.style,{position:'fixed',left:`${box.left/zoom}px`,top:`${box.top/zoom-input.scrollTop}px`,width:`${box.width/zoom}px`,zoom:String(zoom),whiteSpace:'pre-wrap',pointerEvents:'none',visibility:'hidden'});
   const node=document.createTextNode(input.value+' ');mirror.append(node);document.body.append(mirror);
   let low=0,high=input.value.length;const range=document.createRange();
-  while(low<high) {const mid=Math.floor((low+high)/2);range.setStart(node,mid);range.setEnd(node,mid+1);const rect=range.getBoundingClientRect();if(rect.bottom<y || (rect.top<=y && rect.left<x)) low=mid+1;else high=mid;}
+  while(low<high) {const mid=Math.floor((low+high)/2);range.setStart(node,mid);range.setEnd(node,mid+1);const rect=range.getBoundingClientRect();if(rect.bottom<y || (rect.top<=y && rect.left+rect.width/2<x)) low=mid+1;else high=mid;}
   mirror.remove();return low;
 }
-function atVisualEdge(input,previous){
+function atVisualEdge(input,previous,offset=input.selectionStart){
   const style=getComputedStyle(input),mirror=document.createElement('div');
   for(const key of ['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize'])mirror.style[key]=style[key];
   Object.assign(mirror.style,{position:'fixed',left:'0',top:'0',width:`${input.getBoundingClientRect().width/(Number(getComputedStyle(input.closest('#note-canvas')).zoom)||1)}px`,whiteSpace:'pre-wrap',visibility:'hidden',pointerEvents:'none'});
   const first=document.createElement('span'),caret=document.createElement('span'),last=document.createElement('span');for(const node of [first,caret,last])node.textContent='\u200b';
-  mirror.append(first,document.createTextNode(input.value.slice(0,input.selectionStart)),caret,document.createTextNode(input.value.slice(input.selectionEnd)),last);document.body.append(mirror);
+  mirror.append(first,document.createTextNode(input.value.slice(0,offset)),caret,document.createTextNode(input.value.slice(offset)),last);document.body.append(mirror);
   const edge=Math.abs(caret.getBoundingClientRect().top-(previous?first:last).getBoundingClientRect().top)<1;mirror.remove();return edge;
 }
-export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onError}) {
+export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onRange,onUndo,onPasteFragment,onClearSelection,onError}) {
   const modes=new Map();let activeNote='',lastStamp='',lastHost,resize;
+  const selection=installDocumentSelection({getNote,updateBody:body=>apply(body),caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,onClear:onClearSelection,onError});
   function grow(input) {input.style.height='auto';input.style.height=`${Math.max(48,input.scrollHeight)}px`;}
   function refresh(force=false) {
+    selection.sync();
     const note=getNote(),doc=document.querySelector('#note-document');if (!doc || !note || doc.dataset.noteId!==note.id) return;
     const toolbar=doc.querySelector('.document-toolbar');if (!toolbar) return;
     let toggle=doc.querySelector('#toggle-document');
@@ -69,7 +72,7 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     for(const element of document.querySelectorAll('#note-canvas [data-start]')) {if(element===input)element.dataset.end=start+input.value.length;else if(Number(element.dataset.start)>=end){element.dataset.start=Number(element.dataset.start)+delta;element.dataset.end=Number(element.dataset.end)+delta;}}
     lastStamp=JSON.stringify([note.id,body,note.attachments]);updateBody(body,{typing:true});grow(input);
   });
-  for(const event of ['mouseup','keyup','select']) document.addEventListener(event,e=>{const input=e.target;if(input.matches?.('.document-text'))onSelection?.(input,Number(input.dataset.start),e);});
+  for(const event of ['mouseup','keyup','select']) document.addEventListener(event,e=>{const input=e.target;if(!selection.current()&&input.matches?.('.document-text'))onSelection?.(input,Number(input.dataset.start),e);});
   document.addEventListener('dragstart',event=>{
     const source=event.target.closest('[data-drag-image]'),note=getNote();if(!source || !note)return;
     event.dataTransfer.setData(dragType,JSON.stringify({noteId:note.id,imageId:source.dataset.dragImage,start:source.matches('figure') ? Number(source.dataset.start) : null}));event.dataTransfer.effectAllowed='move';
@@ -107,5 +110,5 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     resize={figure};finishResize();
   });
   new MutationObserver(()=>refresh()).observe(document.querySelector('#note-workspace'),{childList:true,subtree:true});refresh();
-  return refresh;
+  refresh.selection=selection;return refresh;
 }

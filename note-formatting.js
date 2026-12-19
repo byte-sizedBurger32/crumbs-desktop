@@ -1,5 +1,6 @@
+import {noteParts} from './note-images.js';
 const fonts={system:'Segoe UI',serif:'Georgia',mono:'Consolas'};
-export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{}}){
+export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{},getDocumentSelection=()=>null,replaceDocumentSelection=()=>{}}){
   let selection,zoom=100;
   try{zoom=Math.max(50,Math.min(200,Number(localStorage.getItem('crumbs.noteZoom'))||100));}catch{}
   const root=document.querySelector('#note-document');
@@ -14,6 +15,14 @@ export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{}}){
   for(const name of ['select','keyup','mouseup','focusin','input'])root.addEventListener(name,remember);
   root.addEventListener('pointerdown',e=>{if(e.target.closest('.note-formatting button'))e.preventDefault();});
   function format(kind){
+    const selected=getDocumentSelection();
+    if(selected){
+      const text=selected.body.slice(selected.start,selected.end);
+      const value=kind==='table'?'| Column 1 | Column 2 |\n| --- | --- |\n| Text | Text |\n':noteParts(text).map(part=>{
+        if(part.kind==='image')return text.slice(part.start,part.end);
+        return part.text.split('\n').map(line=>{if(!line)return line;if(kind==='bullet'||kind==='check')return (kind==='bullet'?'- ':'- [ ] ')+line;const [a,b]=kind==='bold'?['**','**']:kind==='italic'?['*','*']:['<u>','</u>'];return a+line+b;}).join('\n');
+      }).join('');replaceDocumentSelection(value);return;
+    }
     if(root.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true'){root.querySelector('#toggle-preview').click();selection=null;}
     let input=selection?.input;if(!input?.isConnected||selection.noteId!==getNote()?.id)input=root.querySelector('#note-canvas:not([hidden]) .document-text,#note-body:not([hidden])');if(!input)return;
     const start=input===selection?.input?selection.start:input.selectionStart,end=input===selection?.input?selection.end:input.selectionEnd,text=input.value.slice(start,end);let value;
@@ -24,7 +33,7 @@ export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{}}){
   }
   root.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.format)format(b.dataset.format);if(b?.dataset.zoom){zoom=b.dataset.zoom==='reset'?100:Math.max(50,Math.min(200,zoom+Number(b.dataset.zoom)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();}});
   root.addEventListener('change',e=>{if(e.target.id==='note-font'){updateFont(e.target.value);paint();}});
-  root.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const kind={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];if(kind&&e.target.matches('#note-body,.document-text')){e.preventDefault();remember(e);format(kind);}if(['+','=','-','0'].includes(e.key)){e.preventDefault();zoom=e.key==='0'?100:Math.max(50,Math.min(200,zoom+(e.key==='-'?-10:10)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();}});
+  root.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const kind={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];if(kind&&(e.target.matches('#note-body,.document-text')||getDocumentSelection())){e.preventDefault();remember(e);format(kind);}if(['+','=','-','0'].includes(e.key)){e.preventDefault();zoom=e.key==='0'?100:Math.max(50,Math.min(200,zoom+(e.key==='-'?-10:10)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();}});
   root.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom=Math.max(50,Math.min(200,zoom+(e.deltaY>0?-10:10)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();},{passive:false});
   new MutationObserver(paint).observe(root,{childList:true,subtree:true});paint();
 }

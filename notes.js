@@ -33,7 +33,7 @@ export function renderNote(body,attachments=[]) {
       result+=parts.map(part=>{
         if(part.kind==='text')return part.text ? `<p>${inline(part.text,offset+part.start)}</p>` : '';
         const image=attachments.find(image=>image.id===part.id);
-        return image ? `<figure><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}" width="${part.width}"></figure>` : '<p>Screenshot removed</p>';
+        return image ? `<figure data-source-start="${offset+part.start}" data-source-end="${offset+part.end}"><img src="${escape(image.annotatedDataUrl || image.dataUrl)}" alt="${escape(image.name)}" width="${part.width}" draggable="false"></figure>` : '<p>Screenshot removed</p>';
       }).join('');
     }
     else if (heading) { const level = heading[1].length+1; result += `<h${level}>${inline(line.slice(heading[0].length),offset+heading[0].length)}</h${level}>`; }

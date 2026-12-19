@@ -122,3 +122,9 @@ Use the note formatting toolbar for bold, italic, underline, lists, checkboxes, 
 Schedules accept details and links. Open a particular date in Calendar or Schedule, then choose **Edit this date** or **Delete this date** to change only that occurrence. **Edit routine** still edits the repeating schedule. Restore this date removes its exception; Undo restores a deleted date. Date picker calendars support scrolling through months without changing main calendar scrolling.
 
 New reminders open the inbox overlay in app windows already running without opening the main window. The newest row has a distinct background and bold title. Click the bell again or press Escape to close it. Settings → Reminder sound chooses female/male narration, Windows sound, or silence; Preview voice identifies the installed voice used and reports a default-voice fallback when needed.
+
+### v1.12 snapshot: linked tasks and selection
+
+A note’s Linked tasks list shows active tasks. Completing one keeps the note link but hides it from this list. Reopen it in Completed to show it here again.
+
+In Document, drag across text blocks and screenshots, extend selection with Shift+arrows, or press Ctrl+A to select the whole note body. Selected images receive a tint and outline. Copy/cut, delete, typing, plain-text paste, and formatting act on the mixed selection; removing an image from the page keeps its attachment in Screenshots. Ctrl+Z undoes the document-range edit. Escape clears the selection. Preview also highlights selected screenshots and supports image-only passage links.
