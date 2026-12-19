@@ -322,3 +322,8 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 @media (min-width:701px) and (max-height:700px) {
   .sidebar:has(.media-controls:not([hidden])) .mini-calendar {display:none}
 }
+
+select {color-scheme:inherit}
+select option,select optgroup {color:var(--ink);background:var(--field)}
+select option:checked {color:var(--ink);background:var(--tint)}
+@media(forced-colors:active){select option,select optgroup {color:CanvasText;background:Canvas}select option:checked {color:HighlightText;background:Highlight}}

@@ -1,5 +1,5 @@
-:root {font:13px "Segoe UI Variable","Segoe UI",sans-serif;color:#342f2a;--ink:#342f2a;--muted:#756c61;--line:#53463624;--accent:#9b5c42;background:transparent}
-:root[data-theme=dark] {--ink:#eee8db;--muted:#b6ac98;--line:#d6c6a62b;--accent:#dfb47b;color:#eee8db}
+:root {font:13px "Segoe UI Variable","Segoe UI",sans-serif;color:#342f2a;--ink:#342f2a;--muted:#756c61;--line:#53463624;--accent:#9b5c42;--surface:#f9f5eb;--field:#fffdf8;--tint:#efdfd3;--danger:#a13d30;color-scheme:light;background:transparent}
+:root[data-theme=dark] {--ink:#eee8db;--muted:#b6ac98;--line:#d6c6a62b;--accent:#dfb47b;--surface:#23251f;--field:#292b25;--tint:#413b2e;--danger:#ef9b8e;color-scheme:dark;color:#eee8db}
 * {box-sizing:border-box}body {margin:0;background:transparent;color:var(--ink);height:100vh;overflow:hidden}button,input,textarea {font:inherit;color:inherit}button {border:0;border-radius:7px;background:transparent;padding:7px;cursor:default;user-select:none}button:hover {background:#9c8a7125}button:focus-visible {outline:2px solid var(--accent)}button:disabled {opacity:.4}input,textarea {min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff4;outline:0}input:focus,textarea:focus {border-color:var(--accent)}[hidden] {display:none!important}
 /* The native window owns the outer corners and outline, for every companion.
    Fill its client area so a second rounded surface cannot expose a rim. */
@@ -49,3 +49,9 @@ body[data-kind=widget]{--surface:#f9f5eb;--field:#fffcf9;--tint:#efdfd3;--danger
 [data-theme=dark] .widget-day.sunday.selected {background:#a7764830}
 
 .companion-version {font:10px "Segoe UI",sans-serif;letter-spacing:normal;color:var(--muted);margin-left:7px;white-space:nowrap}
+
+body[data-kind=widget] .notification-inbox {top:46px;right:8px;left:8px;width:auto;max-width:none;max-height:calc(100dvh - 58px);z-index:30}
+select {color-scheme:inherit}
+select option,select optgroup {color:var(--ink);background:var(--field)}
+select option:checked {color:var(--ink);background:var(--tint)}
+@media(forced-colors:active){select option,select optgroup {color:CanvasText;background:Canvas}select option:checked {color:HighlightText;background:Highlight}}

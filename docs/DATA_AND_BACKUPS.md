@@ -11,6 +11,7 @@ Crumbs stores desktop data in `%APPDATA%/Crumbs/`. **... > Show data folder** op
 | `workspace.damaged-<number>.json` | An unreadable workspace kept when a restore replaced it; present only if that happened | No |
 | `desktop.json` | Shortcut, theme, pins, widget opacity/startup, sticky/window positions, and global reminder preference, and notification inbox read time | No |
 | `reminders.json` | Accepted reminder deliveries used to prevent duplicates | No |
+| `notification-history.json` | Local due-reminder records and Windows delivery status, including failures | No |
 
 Electron also maintains profile files for local UI state. Automated tests use temporary profiles instead of these files. The browser development harness uses browser local storage and is separate from the desktop profile.
 

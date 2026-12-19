@@ -1,4 +1,5 @@
 import {installMediaControls} from './media-controls.js';
+import {installNotificationInbox} from './notification-inbox.js';
 import {installAllDayReminder} from './all-day-reminder.js';
 import {availableTags,installTagInputs,parseTags} from './tag-input.js';
 import {filteredItems,installCalendarFilters} from './calendar-filters.js';
@@ -127,4 +128,10 @@ installTimePicker();
 
 if(meta.kind==='widget')installMediaControls({host:$('#widget-media-controls'),desktop,onError:message});
 
-if(meta.kind==='widget')$('#widget-notifications').onclick=()=>action('notification-inbox');
+if(meta.kind==='widget'){
+  $('#companion').insertAdjacentHTML('beforeend','<section id="widget-notification-panel" class="notification-inbox" aria-label="Notifications" hidden></section>');
+  $('#widget-notifications').setAttribute('aria-controls','widget-notification-panel');
+  $('#widget-notifications').setAttribute('aria-expanded','false');
+  installNotificationInbox({desktop,button:$('#widget-notifications'),panel:$('#widget-notification-panel'),onError:message,
+    onOpenTask:(taskId,item)=>action('show-main',{taskId,fromNotification:true,notificationKind:item.kind,date:item.date})});
+}

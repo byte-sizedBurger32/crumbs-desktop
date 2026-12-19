@@ -29,7 +29,13 @@ export function taskFollowUp(task) {
 export function pendingFollowUps(tasks,now,delivered={}) {
   return tasks.flatMap(task=>{const reminder=taskFollowUp(task);return reminder && reminder.at<=now && !Object.hasOwn(delivered,reminder.key) ? [{...reminder,task}] : [];}).sort((a,b)=>b.at-a.at);
 }
-export function pendingReminders(tasks,now,delivered={}) {
-  return tasks.flatMap(task=>{const reminder=taskReminder(task);return reminder && !Object.hasOwn(delivered,reminder.key) && reminder.at<=now && now-reminder.at<=15*60000 && now-reminder.start<=15*60000 ? [{...reminder,task}] : [];}).sort((a,b)=>a.at-b.at);
+export function pendingReminders(tasks,now,delivered={}, {catchUpToday=false}={}) {
+  return tasks.flatMap(task=>{
+    const reminder=taskReminder(task);
+    const recent=reminder && now-reminder.at<=15*60000 && now-reminder.start<=15*60000;
+    const ended=task.endTime && new Date(`${task.due}T${task.endTime}:00`).getTime()<=now;
+    const sameDay=reminder && catchUpToday && !ended && dateKey(new Date(reminder.at))===dateKey(new Date(now));
+    return reminder && !Object.hasOwn(delivered,reminder.key) && reminder.at<=now && (recent||sameDay) ? [{...reminder,task}] : [];
+  }).sort((a,b)=>a.at-b.at);
 }
 export function taskIdFromActivation(details) {try {return details?.type==='click' ? new URLSearchParams(details.arguments).get('task') : null;}catch{return null;}}

@@ -112,7 +112,7 @@ else {
     Menu.setApplicationMenu(null);if (!process.argv.includes(STARTUP_ARGUMENT)) createWindow();desktop.start();
     const registrationError=registerNotificationShortcut();
     windows=createWindowsBridge({root,onMedia:state=>{for(const win of BrowserWindow.getAllWindows())if(!win.isDestroyed())win.webContents.send('media:changed',state);}});
-    reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : undefined),onStatus:()=>desktop.broadcastSettings()});
+    reminders=createReminders({createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,retryRegistration:registerNotificationShortcut,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : undefined),onStatus:()=>desktop.broadcastSettings()});
     desktop.broadcastSettings();
     app.on('activate',()=>desktop.showMain());
     }
