@@ -114,3 +114,11 @@ Known browsers and music players are included; game and unknown application exec
 | Ctrl+Z outside a text field | Workspace Undo; inside a text field, normal text undo |
 
 For portable backups and recovery, see [data and backups](DATA_AND_BACKUPS.md).
+
+### v1.11 note and schedule controls
+
+Use the note formatting toolbar for bold, italic, underline, lists, checkboxes, and tables; Preview displays the formatting. Choose a note font, or use the zoom buttons, Ctrl+plus/minus/0, or Ctrl+wheel over the note to change its zoom. Arrow keys move from text to an inline screenshot and on to the next text block. Select text and choose **Add passage to existing task…** to keep another precise reference in that task.
+
+Schedules accept details and links. Open a particular date in Calendar or Schedule, then choose **Edit this date** or **Delete this date** to change only that occurrence. **Edit routine** still edits the repeating schedule. Restore this date removes its exception; Undo restores a deleted date. Date picker calendars support scrolling through months without changing main calendar scrolling.
+
+New reminders open the inbox overlay in app windows already running without opening the main window. The newest row has a distinct background and bold title. Click the bell again or press Escape to close it. Settings → Reminder sound chooses female/male narration, Windows sound, or silence; Preview voice identifies the installed voice used and reports a default-voice fallback when needed.

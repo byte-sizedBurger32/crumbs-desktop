@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
+using System.Speech.Synthesis;
 using Windows.Foundation;
 using Windows.Media.Control;
 using Windows.UI.Notifications;
@@ -92,6 +93,18 @@ class WindowsBridge {
         string key=Convert.ToString(request["key"]);ShowToast(key,Convert.ToString(request["xml"]),false);
         return new {accepted=true,setting="Enabled",suppressPopup=false,userState=UserNotificationState()};
     }
+    static object Speak(Dictionary<string,object> request) {
+        string gender=Convert.ToString(request["voice"]);if(gender!="female"&&gender!="male")throw new Exception("Choose a female or male reminder voice.");
+        var speaker=new SpeechSynthesizer();
+        try {
+            speaker.SetOutputToDefaultAudioDevice();
+            var preferred=speaker.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Gender==(gender=="female"?VoiceGender.Female:VoiceGender.Male)).FirstOrDefault();
+            if(preferred!=null)speaker.SelectVoice(preferred.VoiceInfo.Name);
+            speaker.Rate=0;speaker.Volume=100;string name=speaker.Voice.Name;
+            speaker.SpeakCompleted+=(sender,args)=>speaker.Dispose();
+            speaker.SpeakSsmlAsync("<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\""+speaker.Voice.Culture.Name+"\"><prosody pitch=\"+8%\" rate=\"medium\"><emphasis level=\"strong\">You have crumbs on your desktop!</emphasis></prosody></speak>");return new {voice=name,requestedGenderAvailable=preferred!=null};
+        }catch {speaker.Dispose();throw;}
+    }
     [MTAThread] static void Main() {
         Console.InputEncoding=System.Text.Encoding.UTF8;Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         string line;while((line=Console.ReadLine())!=null) {
@@ -108,6 +121,7 @@ class WindowsBridge {
                     result=new {ready=true,systemVolume=SystemAudio.Volume(level,muted)};
                 }
                 else if(type=="notify")result=Notify(request);
+                else if(type=="speak")result=Speak(request);
                 else if(type=="notification-state")result=new {userState=UserNotificationState(),setting=ToastNotificationManager.CreateToastNotifier(AppId).Setting.ToString(),historyCount=ToastNotificationManager.History.GetHistory(AppId).Count};
                 else if(type=="cancel") {string key=Convert.ToString(request["key"]);lock(Toasts) {ToastNotification toast;if(Toasts.TryGetValue(key,out toast)){ToastNotificationManager.CreateToastNotifier(AppId).Hide(toast);Toasts.Remove(key);}}result=new {ok=true};}
                 else if(type=="quit")return;

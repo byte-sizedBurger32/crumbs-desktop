@@ -6,6 +6,7 @@ import {filteredItems,installCalendarFilters} from './calendar-filters.js';
 import {routineFormHTML} from './schedule-ui.js';
 import {scheduleOccurrences} from './schedules.js';
 import {reminderOptions,reminderValue} from './reminders.js';
+import {installDatePicker} from './date-picker.js';
 import {installTimePicker} from './time-picker.js';
 import {monthDays,weekDays,parseDay,shiftMonth} from './calendar.js';
 import {today} from './model.js';
@@ -39,7 +40,7 @@ if (meta.kind === 'widget') {
     $('#widget-routine-create').innerHTML=routineFormHTML(item);$('#widget-routine-create').hidden=false;document.body.classList.add('creating-routine');
     $('#cancel-schedule').onclick=()=>{document.body.classList.remove('creating-routine');$('#widget-routine-create').hidden=true;};
     $('#schedule-form [name=frequency]').onchange=event=>{$('#schedule-form [data-weekday-fields]').hidden=event.target.value!=='weekly';};
-    $('#schedule-form').onsubmit=async event=>{event.preventDefault();const form=new FormData(event.target),button=event.target.querySelector('[type=submit]');button.disabled=true;try{const result=await action('save-schedule',{item:{title:form.get('title'),from:form.get('from'),until:form.get('until'),frequency:form.get('frequency'),weekdays:form.get('frequency')==='weekly'?form.getAll('weekday').map(Number):[],startTime:form.get('startTime'),endTime:form.get('endTime'),tags:form.get('tags'),reminderMinutes:reminderValue(form.get('reminderMinutes'))}});if(result.error)$('#schedule-error').textContent=result.error;else{$('#cancel-schedule').click();$('#widget-schedules').open=true;renderContent();}}finally{button.disabled=false;}};
+    $('#schedule-form').onsubmit=async event=>{event.preventDefault();const form=new FormData(event.target),button=event.target.querySelector('[type=submit]');button.disabled=true;try{const result=await action('save-schedule',{item:{title:form.get('title'),details:form.get('details'),from:form.get('from'),until:form.get('until'),frequency:form.get('frequency'),weekdays:form.get('frequency')==='weekly'?form.getAll('weekday').map(Number):[],startTime:form.get('startTime'),endTime:form.get('endTime'),tags:form.get('tags'),reminderMinutes:reminderValue(form.get('reminderMinutes'))}});if(result.error)$('#schedule-error').textContent=result.error;else{$('#cancel-schedule').click();$('#widget-schedules').open=true;renderContent();}}finally{button.disabled=false;}};
     $('#schedule-form [name=title]').focus();
   };
   $('#widget-reminder').closest('label').insertAdjacentHTML('beforebegin','<label>Tags<input id="widget-tags" data-tag-input placeholder="Choose or type a tag"></label>');
@@ -124,7 +125,7 @@ desktop.onWorkspaceChanged(next=>{if (!blocked) {data = next;renderContent();wid
 applySettings(settings);renderContent();
 installTagInputs({getTags:()=>availableTags(data)});
 
-installTimePicker();
+installTimePicker();installDatePicker();
 
 if(meta.kind==='widget')installMediaControls({host:$('#widget-media-controls'),desktop,onError:message});
 

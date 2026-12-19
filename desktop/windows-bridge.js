@@ -80,5 +80,6 @@ export function createWindowsBridge({root,onMedia=()=>{},notificationOnly=false,
   }
   if(enabled&&!notificationOnly){poll();pollTimer=setInterval(poll,volumeOnly?100:1500);pollTimer.unref?.();}
   app.on('before-quit',()=>{stopped=true;clearInterval(pollTimer);child?.kill();for(const item of requests.values()){clearTimeout(item.timer);item.reject(Error('Crumbs is closing.'));}requests.clear();});
-  return {snapshot:()=>state,control,createNotification};
+  function speak(voice){return notificationBridge?notificationBridge.speak(voice):request({type:'speak',voice});}
+  return {snapshot:()=>state,control,createNotification,speak};
 }

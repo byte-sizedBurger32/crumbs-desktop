@@ -9,6 +9,14 @@ function caretAtPoint(input,x,y) {
   while(low<high) {const mid=Math.floor((low+high)/2);range.setStart(node,mid);range.setEnd(node,mid+1);const rect=range.getBoundingClientRect();if(rect.bottom<y || (rect.top<=y && rect.left<x)) low=mid+1;else high=mid;}
   mirror.remove();return low;
 }
+function atVisualEdge(input,previous){
+  const style=getComputedStyle(input),mirror=document.createElement('div');
+  for(const key of ['font','lineHeight','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize'])mirror.style[key]=style[key];
+  Object.assign(mirror.style,{position:'fixed',left:'0',top:'0',width:`${input.getBoundingClientRect().width/(Number(getComputedStyle(input.closest('#note-canvas')).zoom)||1)}px`,whiteSpace:'pre-wrap',visibility:'hidden',pointerEvents:'none'});
+  const first=document.createElement('span'),caret=document.createElement('span'),last=document.createElement('span');for(const node of [first,caret,last])node.textContent='\u200b';
+  mirror.append(first,document.createTextNode(input.value.slice(0,input.selectionStart)),caret,document.createTextNode(input.value.slice(input.selectionEnd)),last);document.body.append(mirror);
+  const edge=Math.abs(caret.getBoundingClientRect().top-(previous?first:last).getBoundingClientRect().top)<1;mirror.remove();return edge;
+}
 export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSelection,onError}) {
   const modes=new Map();let activeNote='',lastStamp='',lastHost,resize;
   function grow(input) {input.style.height='auto';input.style.height=`${Math.max(48,input.scrollHeight)}px`;}
@@ -87,6 +95,12 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
   function finishResize(){if(!resize)return;const {figure}=resize;resize=null;const note=getNote(),image=note.attachments?.find(image=>image.id===figure.dataset.dragImage);if(image)apply(note.body.slice(0,Number(figure.dataset.start))+imagePlacement(image,Number(figure.dataset.width))+note.body.slice(Number(figure.dataset.end)));}
   document.addEventListener('pointerup',finishResize);document.addEventListener('pointercancel',finishResize);
   document.addEventListener('keydown',event=>{
+    if(event.target.matches('.document-text')&&event.target.selectionStart===event.target.selectionEnd){
+      const input=event.target,start=['ArrowLeft','ArrowUp'].includes(event.key),end=['ArrowRight','ArrowDown'].includes(event.key);
+      const atStart=input.selectionStart===0||(event.key==='ArrowUp'&&atVisualEdge(input,true)),atEnd=input.selectionEnd===input.value.length||(event.key==='ArrowDown'&&atVisualEdge(input,false));
+      if(!event.shiftKey&&!event.ctrlKey&&!event.altKey&&((start&&atStart)||(end&&atEnd))){const sibling=start?input.previousElementSibling:input.nextElementSibling,target=sibling?.querySelector('[data-view-image]');if(target){event.preventDefault();target.focus();target.scrollIntoView({block:'nearest'});return;}}
+    }
+    if(event.target.matches('.document-image [data-view-image]')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)&&!event.shiftKey){const figure=event.target.closest('figure'),previous=['ArrowLeft','ArrowUp'].includes(event.key),input=previous?figure.previousElementSibling:figure.nextElementSibling;if(input?.matches('.document-text')){event.preventDefault();input.focus();const at=previous?input.value.length:0;input.setSelectionRange(at,at);input.scrollIntoView({block:'nearest'});return;}}
     if(event.target.matches('[data-view-image]')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.click();return;}
     if(!event.target.matches('.image-resize-handle')||!['ArrowLeft','ArrowRight'].includes(event.key))return;
     event.preventDefault();const figure=event.target.closest('figure');figure.dataset.width=Math.max(120,Math.min(1200,Number(figure.dataset.width)+(event.key==='ArrowRight' ? 20 : -20)));

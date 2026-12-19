@@ -50,7 +50,8 @@ body[data-kind=widget]{--surface:#f9f5eb;--field:#fffcf9;--tint:#efdfd3;--danger
 
 .companion-version {font:10px "Segoe UI",sans-serif;letter-spacing:normal;color:var(--muted);margin-left:7px;white-space:nowrap}
 
-body[data-kind=widget] .notification-inbox {top:46px;right:8px;left:8px;width:auto;max-width:none;max-height:calc(100dvh - 58px);z-index:30}
+body[data-kind=widget] .notification-inbox {top:40px;right:8px;left:auto;width:280px;max-width:calc(100vw - 16px);max-height:min(300px,calc(100dvh - 52px));padding:8px;z-index:30}
+body[data-kind=widget] .notification-inbox header{top:-8px;margin-bottom:3px}body[data-kind=widget] .notification-inbox .notification-row{padding-top:7px;padding-bottom:7px}body[data-kind=widget] .notification-inbox h2{font-size:12px}
 select {color-scheme:inherit}
 select option,select optgroup {color:var(--ink);background:var(--field)}
 select option:checked {color:var(--ink);background:var(--tint)}

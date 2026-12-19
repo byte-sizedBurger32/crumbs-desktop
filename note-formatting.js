@@ -1,0 +1,30 @@
+const fonts={system:'Segoe UI',serif:'Georgia',mono:'Consolas'};
+export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{}}){
+  let selection,zoom=100;
+  try{zoom=Math.max(50,Math.min(200,Number(localStorage.getItem('crumbs.noteZoom'))||100));}catch{}
+  const root=document.querySelector('#note-document');
+  function paint(){
+    const note=getNote();if(!note||!root.querySelector('#note-body'))return;
+    root.dataset.noteFont=note.fontFamily||'system';
+    if(!root.querySelector('.note-formatting'))root.querySelector('.document-toolbar').insertAdjacentHTML('afterend',`<div class="note-formatting" role="toolbar" aria-label="Note formatting"><label class="sr-only" for="note-font">Note font</label><select id="note-font" aria-label="Note font">${Object.entries(fonts).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select><button type="button" data-format="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-format="italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-format="underline" title="Underline (Ctrl+U)"><u>U</u></button><button type="button" data-format="bullet">• List</button><button type="button" data-format="check">☐ Checklist</button><button type="button" data-format="table">Table</button><span class="formatting-hint">Format text, then Preview</span><button type="button" data-zoom="-10" aria-label="Zoom note out">−</button><output id="note-zoom" aria-label="Note zoom"></output><button type="button" data-zoom="10" aria-label="Zoom note in">+</button><button type="button" data-zoom="reset" aria-label="Reset note zoom">Reset</button></div>`);
+    root.querySelector('#note-font').value=note.fontFamily||'system';const output=root.querySelector('#note-zoom');if(output.textContent!==zoom+'%')output.textContent=zoom+'%';
+    for(const host of root.querySelectorAll('#note-body,#note-canvas,#note-preview'))host.style.zoom=String(zoom/100);
+  }
+  function remember(e){if(e.target.matches('#note-body,.document-text'))selection={input:e.target,start:e.target.selectionStart,end:e.target.selectionEnd,noteId:getNote()?.id};}
+  for(const name of ['select','keyup','mouseup','focusin','input'])root.addEventListener(name,remember);
+  root.addEventListener('pointerdown',e=>{if(e.target.closest('.note-formatting button'))e.preventDefault();});
+  function format(kind){
+    if(root.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true'){root.querySelector('#toggle-preview').click();selection=null;}
+    let input=selection?.input;if(!input?.isConnected||selection.noteId!==getNote()?.id)input=root.querySelector('#note-canvas:not([hidden]) .document-text,#note-body:not([hidden])');if(!input)return;
+    const start=input===selection?.input?selection.start:input.selectionStart,end=input===selection?.input?selection.end:input.selectionEnd,text=input.value.slice(start,end);let value;
+    if(kind==='table')value=(start&&input.value[start-1]!=='\n'?'\n':'')+'| Column 1 | Column 2 |\n| --- | --- |\n| Text | Text |\n';
+    else if(kind==='bullet'||kind==='check'){const prefix=kind==='bullet'?'- ':'- [ ] ';value=(text||'List item').split('\n').map(line=>prefix+line).join('\n');if(start&&input.value[start-1]!=='\n')value='\n'+value;}
+    else {const [a,b]=kind==='bold'?['**','**']:kind==='italic'?['*','*']:['<u>','</u>'];value=(text||'Text').split('\n').map(line=>a+line+b).join('\n');}
+    beforeChange();input.focus();input.setRangeText(value,start,end,'select');input.dispatchEvent(new Event('input',{bubbles:true}));remember({target:input});
+  }
+  root.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.format)format(b.dataset.format);if(b?.dataset.zoom){zoom=b.dataset.zoom==='reset'?100:Math.max(50,Math.min(200,zoom+Number(b.dataset.zoom)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();}});
+  root.addEventListener('change',e=>{if(e.target.id==='note-font'){updateFont(e.target.value);paint();}});
+  root.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const kind={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];if(kind&&e.target.matches('#note-body,.document-text')){e.preventDefault();remember(e);format(kind);}if(['+','=','-','0'].includes(e.key)){e.preventDefault();zoom=e.key==='0'?100:Math.max(50,Math.min(200,zoom+(e.key==='-'?-10:10)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();}});
+  root.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom=Math.max(50,Math.min(200,zoom+(e.deltaY>0?-10:10)));try{localStorage.setItem('crumbs.noteZoom',String(zoom));}catch{}paint();},{passive:false});
+  new MutationObserver(paint).observe(root,{childList:true,subtree:true});paint();
+}

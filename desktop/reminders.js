@@ -14,7 +14,8 @@ export function registerNotificationShortcut() {
     return '';
   }catch(error){return `Windows notifications could not be registered: ${error.message}`;}
 }
-export function createReminders({store,getSettings,openTask,onStatus,root,registrationError='',retryRegistration=()=>registrationError,createNotification=()=>null}) {
+export function createReminders({store,getSettings,openTask,onStatus,root,registrationError='',retryRegistration=()=>registrationError,createNotification=()=>null,speakReminder=()=>Promise.resolve()}) {
+  let lastVoiceAt=-Infinity;
   const file=path.join(app.getPath('userData'),'reminders.json'),inboxFile=path.join(app.getPath('userData'),'notification-history.json');let delivered={},entries={},history=[],timer,stopped=false,error=registrationError,registrationIssue=registrationError,nextRegistrationRetry=Date.now()+60000,lastSent='',active=new Map(),pending=new Set(),failed=new Map();
   try {if(existsSync(file)){const saved=JSON.parse(readFileSync(file,'utf8'));if(saved&&typeof saved==='object'&&!Array.isArray(saved))delivered=saved;}}catch{error='Reminder history could not be read. Recent reminders may repeat.';}
   try {if(existsSync(inboxFile)){const saved=JSON.parse(readFileSync(inboxFile,'utf8'));if(saved&&typeof saved==='object'&&!Array.isArray(saved))entries=saved;}}catch{error='The local notification history could not be read.';}
@@ -34,12 +35,14 @@ export function createReminders({store,getSettings,openTask,onStatus,root,regist
     try{mkdirSync(path.dirname(inboxFile),{recursive:true});writeFileSync(inboxFile+'.tmp',JSON.stringify(entries),'utf8');renameSync(inboxFile+'.tmp',inboxFile);}catch{error='The local notification history could not be saved.';}
   }
   function record(reminder,task,grouped){
-    const at=Date.now();
+    const at=Date.now(),fresh=!entries[reminder.key];
     for(const item of [...grouped,reminder]){
       const owner=item.task || task;
       entries[item.key]={...entries[item.key],recordedAt:entries[item.key]?.recordedAt || at,scheduledAt:item.at,kind:item.kind==='overdue'?'overdue':owner.scheduleId?'schedule':item.kind || 'task',date:owner.due || '',delivery:'pending',error:''};
     }
     persistInbox();updateHistory();report();
+    const voice=getSettings().notificationVoice ?? 'female';
+    if(fresh&&at-lastVoiceAt>=5000&&['female','male'].includes(voice)){lastVoiceAt=at;Promise.resolve().then(()=>speakReminder(voice)).catch(failure=>{error='Reminder voice could not play: '+failure.message;report();});}
   }
   function delivery(reminder,grouped,value,message=''){
     for(const item of [...grouped,reminder])if(entries[item.key])Object.assign(entries[item.key],{delivery:value,error:message});
@@ -63,7 +66,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,regist
     const title=test?'Crumbs notification test':[...task.title].slice(0,200).join(''),body=test?'Task reminders are ready. Click to open Crumbs.':reminder.kind==='overdue'?`Is this done, or does it need rescheduling? Click to review.${grouped.length?` ${grouped.length} more overdue in the notification bell.`:''}`:`${reminder.kind==='all-day' ? 'All-day task reminder' : task.scheduleId ? (reminder.before ? 'Upcoming schedule' : 'Schedule starting') : reminder.before ? 'Upcoming task' : 'Task starting'} · ${start}`;
     const details={notificationKind:reminder?.kind || (task?.scheduleId?'schedule':'task'),date:task?.due || ''};
     try {
-      const options={title,body,icon:path.join(root,'assets','crumbs.ico'),...(process.platform==='win32'?{toastXml:`<toast duration="short" scenario="reminder" launch="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}"><visual><binding template="ToastGeneric"><text>${xml(title)}</text><text>${xml(body)}</text></binding></visual><audio src="ms-winsoundevent:Notification.Reminder" loop="false"/><actions><action content="Open" arguments="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}" activationType="foreground"/></actions></toast>`}:{})};
+      const options={title,body,icon:path.join(root,'assets','crumbs.ico'),...(process.platform==='win32'?{toastXml:`<toast duration="short" scenario="reminder" launch="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}"><visual><binding template="ToastGeneric"><text>${xml(title)}</text><text>${xml(body)}</text></binding></visual>${getSettings().notificationVoice==='windows'?'<audio src="ms-winsoundevent:Notification.Reminder" loop="false"/>':'<audio silent="true"/>'}<actions><action content="Open" arguments="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}" activationType="foreground"/></actions></toast>`}:{})};
       const notification=createNotification(options) || new Notification(options);
       pending.add(key);active.set(key,notification);
       notification.on('show',()=>{if(notification.cancelled)return;pending.delete(key);error='';if(!test){const sent=Date.now();for(const item of [...grouped,reminder])delivered[item.key]=sent;persist();delivery(reminder,grouped,'sent');}lastSent=new Date().toISOString();report();});

@@ -3,7 +3,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {emptyData,validateData} from '../model.js';
 import {mergeWorkspace} from '../sync.js';
-import {moveAnchor} from '../anchors.js';
+import {moveItemPassages} from '../anchors.js';
 import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../attachments.js';
 import {createLock,openLock,seal,unseal,isSealed,sealText,unsealText,readEnvelope} from './vault.js';
 // Flush before the rename so a power loss cannot leave an empty file in place of the workspace.
@@ -131,7 +131,7 @@ export function createStore(file,onChange) {
     return mutate(next=>{
       const note = next.notes.find(note=>note.id === id); if (!note || !['title','body'].includes(field) || typeof value !== 'string') throw Error('Note not found.');
       if (note[field] !== expected) throw Error('This note changed in another window. Your draft is kept here; reopen the note to reload.');
-      if (field === 'body') [...next.tasks,...(next.schedules || [])].forEach(task=>{if (task.source?.noteId === id) task.source = moveAnchor(task.source,note.body,value);});
+      if (field === 'body') [...next.tasks,...(next.schedules || [])].forEach(task=>{moveItemPassages(task,id,note.body,value);});
       note[field] = value;
     },sender);
   }

@@ -7,9 +7,9 @@ import {attachScreenshots} from '../attachments.js';
 import {parseTags} from '../tag-input.js';
 import {configureStartup,STARTUP_ARGUMENT,STARTUP_REGISTRATION_VERSION} from './startup.js';
 
-export function createCompanions({root,store,getMain,loadMain=()=>false,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false}) {
+export function createCompanions({root,store,getMain,loadMain=()=>false,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false,previewVoice=()=>Promise.resolve()}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
-  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
+  const defaults = {shortcut:'Alt+Space',notificationsEnabled:true,notificationVoice:'female',notificationsSeenAt:0,mainPinned:false,widgetAutoOpen:true,widgetOpacity:.9,widgetOpacityVersion:1,widgetPinned:false,stickyPins:{},theme:nativeTheme.shouldUseDarkColors ? 'dark' : 'light',openStickies:[],bounds:{}};
   let preferences = structuredClone(defaults), shortcutError = '', startupError = '', startupUpdate=Promise.resolve(), tray, quitting = false, widgetSuppressed = false;
   try {if (existsSync(preferencesPath)) {
     const saved = JSON.parse(readFileSync(preferencesPath,'utf8'));
@@ -54,8 +54,9 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     win.setAlwaysOnTop(level,process.platform === 'win32' ? 'normal' : 'floating');
   }
   function syncWidget() {
-    const widget = locate('widget');if (!widget || widget.window.isDestroyed() || quitting) return;
     const main = getMain(), mainOpen = main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
+    const widget = locate('widget');if(quitting)return;
+    if (!widget || widget.window.isDestroyed()) return;
     if (mainOpen) {widgetSuppressed = true;widget.window.hide();return;}
     if (widgetSuppressed) {widgetSuppressed = false;widget.window.showInactive();}
     const focused = BrowserWindow.getFocusedWindow(), focusedMeta = focused && info(focused.webContents);
@@ -147,6 +148,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
     }
     if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
+    if(patch.notificationVoice!==undefined){if(!['female','male','windows','off'].includes(patch.notificationVoice))return {error:'Choose a reminder voice.'};preferences.notificationVoice=patch.notificationVoice;}
     if (typeof patch.notificationsEnabled === 'boolean') preferences.notificationsEnabled = patch.notificationsEnabled;
     if (Number.isFinite(patch.notificationsSeenAt)) preferences.notificationsSeenAt=Math.max(0,Math.min(Date.now(),patch.notificationsSeenAt));
     if (Number.isFinite(patch.widgetOpacity)) {
@@ -174,6 +176,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
       else if (action === 'hide') meta?.window.hide();
       else if (action === 'close') meta?.window.close();
       else if (action === 'quit') app.quit();
+      else if(action==='preview-reminder-voice'){if(!['female','male'].includes(preferences.notificationVoice))throw Error('Choose a female or male voice first.');const result=await previewVoice(preferences.notificationVoice);return {ok:true,...result};}
       else if (action === 'test-notification' && testMode) return testNotification() ? {ok:true} : {error:getNotificationStatus()?.error || 'Notifications are unavailable.'};
       else if (action === 'capture-size' && meta?.kind === 'quick') {centerQuick(meta.window,payload.expanded ? 560 : 300);}
       else if (action === 'pin' && meta) {
@@ -192,7 +195,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
         if (meta?.kind === 'quick') meta.window.hide();
         return {ok:true,id:result.result,data:result.data};
       } else if(action==='save-schedule' && meta?.kind==='widget'){
-        const result=store.mutate(data=>{const item=payload.item;if(!item || item.id)throw Error('Create a new schedule here; edit existing schedules in Crumbs.');const title=String(item.title || '').trim().slice(0,500);if(!title)throw Error('Enter a schedule title.');const routine={id:randomUUID(),title,from:item.from,until:item.until || '',frequency:item.frequency || 'weekly',weekdays:item.weekdays,startTime:item.startTime,endTime:item.endTime,reminderMinutes:item.reminderMinutes,tags:parseTags(item.tags),noteIds:[]};(data.schedules ||= []).push(routine);return routine.id;});return {ok:true,id:result.result,data:result.data};
+        const result=store.mutate(data=>{const item=payload.item;if(!item || item.id)throw Error('Create a new schedule here; edit existing schedules in Crumbs.');const title=String(item.title || '').trim().slice(0,500);if(!title)throw Error('Enter a schedule title.');const routine={id:randomUUID(),title,details:String(item.details || '').slice(0,20000),from:item.from,until:item.until || '',frequency:item.frequency || 'weekly',weekdays:item.weekdays,startTime:item.startTime,endTime:item.endTime,reminderMinutes:item.reminderMinutes,tags:parseTags(item.tags),noteIds:[]};(data.schedules ||= []).push(routine);return routine.id;});return {ok:true,id:result.result,data:result.data};
       } else if (action === 'selection-task' && meta?.kind === 'sticky') {
         const result = store.mutate(data=>{
           const note = data.notes.find(note=>note.id === meta.noteId);if (!note || note.body !== payload.expected) throw Error('The note changed. Select the passage again.');
@@ -230,6 +233,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,onPrefer
   }
   function attachMain(win) {
     setLayer(win,!!preferences.mainPinned);
+    win.on('hide',()=>{if(!quitting&&preferences.widgetAutoOpen&&!locate('widget'))open('widget');});
     for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
     win.on('close',event=>{if (!quitting && !testMode) {event.preventDefault();win.hide();}});
   }

@@ -9,3 +9,4 @@
 .notification-row small {display:block;font-size:10px;line-height:1.5;color:var(--muted);margin-top:4px}
 .notification-error {font-size:11px;line-height:1.5;color:var(--danger);overflow-wrap:anywhere;margin:5px 0 12px}
 .notification-delivery[data-delivery=failed] {color:var(--danger)}
+.notification-inbox .notification-row.most-recent{background:var(--tint);border-radius:5px;border-left:3px solid var(--accent);padding-left:8px}.notification-row.most-recent>span{font-weight:700;color:var(--accent)}
