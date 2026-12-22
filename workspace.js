@@ -636,6 +636,8 @@ if (desktop) {
     try {localStorage.setItem('crumbs.theme',theme);} catch {}
   };
   applySettings(desktop.bootstrap().settings);
+  // Web search opens its own window, which receives only the words typed there.
+  $('#ai-search').hidden = false;$('#ai-search').onclick = async()=>{const result = await desktop.openSearch();if (result?.error) notify(result.error);};
   $('#main-pin').onclick = async()=>{const result = await desktop.configure({mainPinned:$('#main-pin').getAttribute('aria-pressed') !== 'true'});if (result.error) notify(result.error);else applySettings(result.settings);};
   const command = async(name,payload)=>{closeSettings();const result = await desktop.action(name,payload);if (result.error) notify(result.error);};
   $('#open-widget').onclick = ()=>command('widget');$('#new-sticky').onclick = ()=>command('new-sticky');$('#open-quick').onclick = ()=>command('quick');$('#quit-app').onclick = ()=>command('quit');$('#show-brief').onclick = ()=>command('show-brief');

@@ -8,6 +8,7 @@ import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
 import {createPatterns} from './pan-patterns.js';
+import {createSearch} from './search.js';
 import {skinFiles} from '../pan-skins.js';
 import {createCompanions} from './companions.js';
 import {STARTUP_ARGUMENT} from './startup.js';
@@ -21,7 +22,7 @@ if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const BRIEF_DELAY_MS=10000,PATTERN_GAP_MS=15000;
-let window,desktop,reminders,pan,brief,patterns,windows,unlockWindow,createMainWindow,mainLoaded=false,mainReady=false;
+let window,desktop,reminders,pan,brief,patterns,search,windows,unlockWindow,createMainWindow,mainLoaded=false,mainReady=false;
 function loadMain() {
   if (!window) createMainWindow();
   if (!mainLoaded) {
@@ -33,13 +34,15 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',(_event,args)=>{if(args.includes(STARTUP_ARGUMENT))return;if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','date-picker.js','date-picker.css','time-picker.js','time-picker.css','note-images.js','rich-note-editor.js','note-selection.js','note-formatting.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css','unlock.html','unlock.js','unlock.css','tag-input.js','tag-input.css','calendar-filters.js','all-day-reminder.js','task-color.js','task-color.css','sensitive-field.js','pan.html','pan.css','pan.js','pan-skins.js','pan-templates.js','pan-privacy.js','pan-brief.js',...skinFiles()]);
+    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','date-picker.js','date-picker.css','time-picker.js','time-picker.css','note-images.js','rich-note-editor.js','note-selection.js','note-formatting.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css','unlock.html','unlock.js','unlock.css','tag-input.js','tag-input.css','calendar-filters.js','all-day-reminder.js','task-color.js','task-color.css','sensitive-field.js','pan.html','pan.css','pan.js','pan-skins.js','pan-templates.js','pan-privacy.js','pan-brief.js','search.html','search.css','search.js',...skinFiles()]);
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host === 'app' && file.startsWith('image/')) {
         const name = file.slice(6),bytes = store.image(name);
         return bytes ? new Response(bytes,{headers:{'Content-Type':name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}}) : new Response('Not found',{status:404});
       }
+      // Google's Search Suggestions for the latest answer, shown in a frame of the search window without scripts.
+      if (url.host === 'search-suggestions') return search ? search.suggestionsResponse() : new Response('Not found',{status:404});
       if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
       return net.fetch(pathToFileURL(path.join(root,file)).toString());
     });
@@ -134,6 +137,10 @@ else {
     const automated=!!process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_SHOW!=='1',briefDelay=automated?Number(process.env.CRUMBS_TEST_BRIEF_MS || 0):BRIEF_DELAY_MS,patternGap=automated?Number(process.env.CRUMBS_TEST_PATTERN_MS || 0):PATTERN_GAP_MS;
     patterns=createPatterns({file:path.join(app.getPath('userData'),'pan-patterns.json'),store,activity,pan,gap:patternGap,openTask:(taskId,panAction)=>desktop.showMain({taskId,fromNotification:true,panAction}),refresh:()=>reminders?.refresh()});
     app.on('before-quit',()=>patterns.stop());
+    // Web search sends only the words typed in its own window; it is never given workspace data.
+    search=createSearch({root,dataDir:app.getPath('userData'),getTheme:()=>desktop.settings().theme,onError:message=>console.warn(message)});
+    app.on('before-quit',()=>search.stop());
+    ipcMain.handle('search:open',event=>{if(event.sender!==window?.webContents||!trusted(event.sender))return {error:'Unrecognized window.'};search.open();return {ok:true};});
     // An unknown answer counts as "not full screen": a visible reminder is better than a lost one.
     let checking=false;
     const checkFullScreen=async()=>{

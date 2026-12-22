@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('crumbsDesktop', {
   setTheme: theme => ipcRenderer.send('app:theme', theme),
   contextMenu: item => ipcRenderer.invoke('app:context-menu', item),
   showDataFolder: () => ipcRenderer.invoke('app:data-folder'),
+  openSearch: () => ipcRenderer.invoke('search:open'),
   bootstrap: () => ipcRenderer.sendSync('desktop:bootstrap'),
   configure: settings => ipcRenderer.invoke('desktop:configure',settings),
   action: (action,payload) => ipcRenderer.invoke('desktop:action',action,payload),
