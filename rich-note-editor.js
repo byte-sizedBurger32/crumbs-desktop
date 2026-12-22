@@ -4,6 +4,9 @@ import {previewSelection} from './note-selection.js';
 const selectionElement=()=>{const node=window.getSelection()?.anchorNode;return node?.nodeType===Node.ELEMENT_NODE?node:node?.parentElement;};
 const fontNames={system:'Segoe UI',serif:'Georgia',mono:'Consolas'};
 const fontKey=value=>Object.entries(fontNames).find(([,name])=>name.toLowerCase()===String(value||'').split(',')[0].replace(/["']/g,'').trim().toLowerCase())?.[0];
+// Font sizes are stored as <span data-size> and edited as <font size>, a presentational attribute that CSS overrides.
+export const fontSizes={small:'2',large:'5',huge:'6'};
+const sizeKey=value=>Object.entries(fontSizes).find(([,size])=>size===String(value||''))?.[0];
 const rgb=value=>{const hex=/^#([0-9a-f]{6})$/i.exec(value||'');return hex?[0,2,4].map(at=>parseInt(hex[1].slice(at,at+2),16)).join():(String(value||'').match(/\d+/g)||[]).slice(0,3).join();};
 const colorValue=name=>name==='default'?'var(--ink)':`var(--note-${name})`;
 const colorKey=value=>Object.entries(NOTE_COLORS).find(([name,hex])=>value===colorValue(name)||rgb(hex)===rgb(value))?.[0];
@@ -12,7 +15,7 @@ const elementColor=element=>element?element.dataset.color||colorKey(element.getA
 // When only part of a styled run changes, the browser may move the rest into a style attribute,
 // which the content security policy keeps from applying. Set it again through the style object.
 function adoptInlineStyles(editor){for(const element of editor.querySelectorAll('[style*="color:"],[style*="font-family:"]')){if(element.closest('figure'))continue;const text=element.getAttribute('style'),read=name=>new RegExp(`(?:^|;)\\s*${name}:\\s*([^;]+)`).exec(text)?.[1].trim(),color=colorKey(read('color')),font=fontKey(read('font-family'));if(color&&element.style.color!==colorValue(color))element.style.color=colorValue(color);if(font&&!element.style.fontFamily)element.style.fontFamily=`"${fontNames[font]}"`;}}
-const wrappers={bold:'b,strong',italic:'i,em',underline:'u',font:'font[face],[data-font],[style*="font-family:"]',color:'font[color],[data-color],[style*="color:"]'};
+const wrappers={bold:'b,strong',italic:'i,em',underline:'u',font:'font[face],[data-font],[style*="font-family:"]',color:'font[color],[data-color],[style*="color:"]',size:'font[size],[data-size]'};
 const hasContent=node=>!!node.textContent||!!node.querySelector('img,input,br');
 // Split a wrapper so that it holds only the branch around this node.
 function isolate(node,wrapper){
@@ -21,9 +24,9 @@ function isolate(node,wrapper){
 function clearStyle(node,kind){
   for(let wrapper;wrapper=node.parentElement.closest(wrappers[kind]);){
     if(!wrapper.closest('#note-rich-editor')||wrapper.id==='note-rich-editor')return;isolate(node,wrapper);
-    if(kind==='font'){wrapper.removeAttribute('face');delete wrapper.dataset.font;wrapper.style.removeProperty('font-family');}else if(kind==='color'){wrapper.removeAttribute('color');delete wrapper.dataset.color;wrapper.style.removeProperty('color');}
+    if(kind==='font'){wrapper.removeAttribute('face');delete wrapper.dataset.font;wrapper.style.removeProperty('font-family');}else if(kind==='color'){wrapper.removeAttribute('color');delete wrapper.dataset.color;wrapper.style.removeProperty('color');}else if(kind==='size'){wrapper.removeAttribute('size');delete wrapper.dataset.size;}
     if(!wrapper.getAttribute('style'))wrapper.removeAttribute('style');
-    if(kind!=='font'&&kind!=='color'||(wrapper.tagName==='FONT'&&!wrapper.attributes.length))wrapper.replaceWith(...wrapper.childNodes);
+    if(!['font','color','size'].includes(kind)||(wrapper.tagName==='FONT'&&!wrapper.attributes.length))wrapper.replaceWith(...wrapper.childNodes);
   }
 }
 // Style the selected text directly. The browser's own commands rely on inline styles that the
@@ -34,16 +37,16 @@ function styleSelection(editor,kind,value){
   const {startContainer,startOffset,endContainer,endOffset}=range,picked=[];
   for(let text of nodes){let end=text===endContainer?endOffset:text.length;const start=text===startContainer?startOffset:0;if(end<=start)continue;if(end<text.length)text.splitText(end);if(start)text=text.splitText(start);const whole=text.parentElement.closest('a,code')||text;if(!picked.includes(whole))picked.push(whole);}
   if(!picked.length)return;
-  const toggle=kind!=='font'&&kind!=='color',off=toggle&&picked.every(item=>item.parentElement.closest(wrappers[kind]));
+  const toggle=!['font','color','size'].includes(kind),off=toggle&&picked.every(item=>item.parentElement.closest(wrappers[kind]));
   for(const item of picked){
     if(toggle&&!off&&item.parentElement.closest(wrappers[kind]))continue;
-    clearStyle(item,kind);if(off||(kind==='color'&&value==='default'))continue;
-    const wrapper=document.createElement(toggle?{bold:'b',italic:'i',underline:'u'}[kind]:'font');if(kind==='font')wrapper.face=fontNames[value];if(kind==='color')wrapper.color=NOTE_COLORS[value];item.replaceWith(wrapper);wrapper.append(item);
+    clearStyle(item,kind);if(off||(kind==='color'&&value==='default')||(kind==='size'&&!fontSizes[value]))continue;
+    const wrapper=document.createElement(toggle?{bold:'b',italic:'i',underline:'u'}[kind]:'font');if(kind==='font')wrapper.face=fontNames[value];if(kind==='color')wrapper.color=NOTE_COLORS[value];if(kind==='size')wrapper.size=fontSizes[value];item.replaceWith(wrapper);wrapper.append(item);
     const previous=wrapper.previousSibling;if(previous?.nodeType===Node.ELEMENT_NODE&&previous.cloneNode(false).isEqualNode(wrapper.cloneNode(false))){previous.append(...wrapper.childNodes);wrapper.remove();}
   }
   const next=document.createRange();next.setStart(picked[0],0);const last=picked.at(-1);next.setEnd(last,last.nodeType===Node.TEXT_NODE?last.length:last.childNodes.length);selection.removeAllRanges();selection.addRange(next);
 }
-function selectedMarkdown(editor){const selection=window.getSelection();if(!selection.rangeCount||selection.isCollapsed)return null;const range=selection.getRangeAt(0),container=document.createElement('div');let content=range.cloneContents(),ancestor=range.commonAncestorContainer.nodeType===Node.ELEMENT_NODE?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;while(ancestor&&ancestor!==editor){if(/^(B|STRONG|I|EM|U|CODE|A|FONT)$/.test(ancestor.tagName)||ancestor.matches('span[data-font],span[data-color]')||fontKey(ancestor.style.fontFamily)||colorKey(ancestor.style.color)){const wrapper=ancestor.cloneNode(false);wrapper.append(content);content=wrapper;}ancestor=ancestor.parentElement;}container.append(content);return readRichNote(container,null).body;}
+function selectedMarkdown(editor){const selection=window.getSelection();if(!selection.rangeCount||selection.isCollapsed)return null;const range=selection.getRangeAt(0),container=document.createElement('div');let content=range.cloneContents(),ancestor=range.commonAncestorContainer.nodeType===Node.ELEMENT_NODE?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;while(ancestor&&ancestor!==editor){if(/^(B|STRONG|I|EM|U|CODE|A|FONT)$/.test(ancestor.tagName)||ancestor.matches('span[data-font],span[data-color],span[data-size]')||fontKey(ancestor.style.fontFamily)||colorKey(ancestor.style.color)){const wrapper=ancestor.cloneNode(false);wrapper.append(content);content=wrapper;}ancestor=ancestor.parentElement;}container.append(content);return readRichNote(container,null).body;}
 
 // Markdown remains the saved format; the editable DOM is never saved as HTML.
 export function readRichNote(root,selection=window.getSelection()){
@@ -64,10 +67,13 @@ export function readRichNote(root,selection=window.getSelection()){
     const markers={b:['**','**'],strong:['**','**'],i:['*','*'],em:['*','*'],u:['<u>','</u>'],code:['`','`']};
     const font=tag==='font'?fontKey(node.getAttribute('face')):tag==='span'?(node.dataset.font||fontKey(node.style.fontFamily)):fontKey(node.style.fontFamily);
     const color=tag==='font'?colorKey(node.getAttribute('color')):node.dataset.color||colorKey(node.style.color),added=[];
+    const size=tag==='font'?sizeKey(node.getAttribute('size')):tag==='span'?node.dataset.size:undefined;
     if(Object.hasOwn(fontNames,font||''))added.push({kind:'font',value:font,open:`<span data-font="${font}">`,close:'</span>',opened:false});
     if(Object.hasOwn(NOTE_COLORS,color||''))added.push({kind:'color',value:color,open:`<span data-color="${color}">`,close:'</span>',opened:false});
+    if(Object.hasOwn(fontSizes,size||''))added.push({kind:'size',value:size,open:`<span data-size="${size}">`,close:'</span>',opened:false});
     if(markers[tag])added.push({open:markers[tag][0],close:markers[tag][1],opened:false});
     if(added.length){formats.push(...added);children(node,cell);for(const format of added.reverse()){if(format.opened)body+=format.close;formats.pop();}return;}
+    if(tag==='a'&&/^https?:\/\//.test(node.getAttribute('href')||'')&&node.textContent===node.getAttribute('href')&&!/[.,!?;:]$/.test(node.textContent)&&!node.querySelector('*')){emit(node.getAttribute('href'));return;}
     if(tag==='a'&&/^https?:\/\//.test(node.getAttribute('href')||'')){emit('[');children(node,cell);emit(']('+node.getAttribute('href')+')');return;}
     children(node,cell);
   }
@@ -102,11 +108,11 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   try{for(const [id,value] of Object.entries(JSON.parse(localStorage.getItem('crumbs.richNotes')||'{}')))modes.set(id,value);}catch{}
   const field=()=>root.querySelector('#note-rich-editor');
   function saveMode(){try{localStorage.setItem('crumbs.richNotes',JSON.stringify(Object.fromEntries(modes)));}catch{}}
-  const hasFormatting=body=>{const text=noteParts(body).filter(part=>part.kind==='text').map(part=>part.text).join('\n');return hasInlineFormatting(text)||/^- (?:\[[ x]\] )?|^\|.+\|\s*$/m.test(text);};
+  const hasFormatting=body=>{const text=noteParts(body).filter(part=>part.kind==='text').map(part=>part.text).join('\n');return hasInlineFormatting(text)||/^- (?:\[[ x]\] )?|^\|.+\|\s*$/m.test(text)||/\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/.test(text);};
   function decorate(){
     const editor=field(),note=getNote(),parts=noteParts(note.body).filter(part=>part.kind==='image');
     // Browser commands can replace font elements, but would leave a saved span in place under a new style.
-    editor.querySelectorAll('span[data-font],span[data-color]').forEach(span=>{const native=document.createElement('font');if(span.dataset.font)native.face=fontNames[span.dataset.font];if(span.dataset.color)native.color=NOTE_COLORS[span.dataset.color];native.append(...span.childNodes);span.replaceWith(native);});
+    editor.querySelectorAll('span[data-font],span[data-color],span[data-size]').forEach(span=>{const native=document.createElement('font');if(span.dataset.size&&fontSizes[span.dataset.size])native.size=fontSizes[span.dataset.size];if(span.dataset.font)native.face=fontNames[span.dataset.font];if(span.dataset.color)native.color=NOTE_COLORS[span.dataset.color];native.append(...span.childNodes);span.replaceWith(native);});
     editor.querySelectorAll('[data-preview-check]').forEach(check=>{check.removeAttribute('data-preview-check');check.contentEditable='false';});
     editor.querySelectorAll('figure[data-source-start]').forEach(figure=>{
       const part=parts.find(part=>part.start===Number(figure.dataset.sourceStart));if(!part)return;
@@ -162,9 +168,11 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   function changed(event){if(!event.target.matches('input[type=checkbox]'))return;clearPending();beforeChange();persist();lastInput=0;}
   function history(redo=false){const editor=field();if(!editor||editor.hidden)return;const list=redo?pendingRedo:pendingStyles,entry=list.at(-1),note=getNote();if(entry&&entry.noteId===note.id&&entry.body===note.body&&entry.baseFont===note.fontFamily){list.pop();restore();command=true;commandCheckpoint=true;try{setStyle(redo?entry.after:entry.before);}finally{command=false;}(redo?pendingStyles:pendingRedo).push(entry);lastInput=0;return;}clearPending();redo?onRedo?.():onUndo();lastInput=0;refresh();restore();}
   function edit(action,{checkpoint=true}={}){restore();if(checkpoint){clearPending();beforeChange();}command=true;commandCheckpoint=checkpoint;try{action();persist();}finally{command=false;lastInput=0;}remember();}
-  function inlineCommand(kind,value){const action=()=>{if(!window.getSelection().isCollapsed){styleSelection(field(),kind,value);return;}document.execCommand('styleWithCSS',false,false);document.execCommand(kind==='font'?'fontName':kind==='color'?'foreColor':kind,false,kind==='font'?fontNames[value]:kind==='color'?NOTE_COLORS[value]:null);};const note=getNote(),body=note.body,baseFont=note.fontFamily,collapsed=window.getSelection().isCollapsed,before=styleState();edit(action,{checkpoint:!collapsed});if(collapsed&&getNote().body===body){const after=styleState();if(JSON.stringify(before)!==JSON.stringify(after)){pendingStyles.push({noteId:note.id,body,baseFont,before,after});if(pendingStyles.length>40)pendingStyles.shift();pendingRedo=[];}}}
+  function inlineCommand(kind,value){const action=()=>{if(!window.getSelection().isCollapsed){styleSelection(field(),kind,value);return;}document.execCommand('styleWithCSS',false,false);document.execCommand(kind==='font'?'fontName':kind==='color'?'foreColor':kind==='size'?'fontSize':kind,false,kind==='font'?fontNames[value]:kind==='color'?NOTE_COLORS[value]:kind==='size'?(fontSizes[value]||'3'):null);};const note=getNote(),body=note.body,baseFont=note.fontFamily,collapsed=window.getSelection().isCollapsed,before=styleState();edit(action,{checkpoint:!collapsed});if(collapsed&&getNote().body===body){const after=styleState();if(JSON.stringify(before)!==JSON.stringify(after)){pendingStyles.push({noteId:note.id,body,baseFont,before,after});if(pendingStyles.length>40)pendingStyles.shift();pendingRedo=[];}}}
   function font(value){if(!Object.hasOwn(fontNames,value))return;const editor=field();if(!editor||editor.hidden)activate();else restore();inlineCommand('font',value);}
   function color(value){if(!Object.hasOwn(NOTE_COLORS,value))return;const editor=field();if(!editor||editor.hidden)activate();else restore();inlineCommand('color',value);}
+  function size(value){if(value!=='normal'&&!Object.hasOwn(fontSizes,value))return;const editor=field();if(!editor||editor.hidden)activate();else restore();inlineCommand('size',value);}
+  function currentSize(){const editor=field(),selection=window.getSelection();if(!editor||editor.hidden||!selection.rangeCount||!editor.contains(selection.anchorNode))return 'normal';const element=selectionElement()?.closest('font[size],[data-size]');return element&&editor.contains(element)?(element.dataset.size||sizeKey(element.getAttribute('size'))||'normal'):'normal';}
   function currentColor(){const editor=field(),selection=window.getSelection();if(!editor||editor.hidden)return 'default';return selection.rangeCount&&editor.contains(selection.anchorNode)?caretColor():'default';}
   function currentFont(){const editor=field();if(!editor||editor.hidden)return null;const selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.anchorNode))return styleState().font;const saved=bookmark?.startContainer.nodeType===Node.ELEMENT_NODE?bookmark.startContainer:bookmark?.startContainer.parentElement,element=saved&&editor.contains(saved)?saved:(editor.querySelector('[data-font],font,[data-text-start]')||editor.querySelector('p'));return element?fontKey(getComputedStyle(element).fontFamily):null;}
   function format(kind){
@@ -184,7 +192,14 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
     const p=selectionElement()?.closest('p');
     if(event.key==='Enter'&&p?.querySelector(':scope > input[type=checkbox]')){event.preventDefault();edit(()=>{const next=document.createElement('p');if(p.textContent.trim()){const box=document.createElement('input');box.type='checkbox';box.contentEditable='false';next.append(box);}next.append(document.createElement('br'));if(p.textContent.trim())p.after(next);else p.replaceWith(next);const range=document.createRange();range.selectNodeContents(next);range.collapse(false);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);});}
   }
-  function paste(event){if(event.defaultPrevented||event.clipboardData.files.length)return;event.preventDefault();edit(()=>document.execCommand('insertText',false,event.clipboardData.getData('text/plain')));}
+  function paste(event){if(event.defaultPrevented||event.clipboardData.files.length)return;event.preventDefault();const rows=pastedRows(event.clipboardData);if(rows){edit(()=>document.execCommand('insertHTML',false,tableHTML(rows)));return;}edit(()=>document.execCommand('insertText',false,event.clipboardData.getData('text/plain')));}
+  // Tables from spreadsheets or web pages arrive as HTML or tab-separated text; keep them as tables.
+  function pastedRows(data){
+    const html=data.getData('text/html');if(html&&html.length<2e6&&/<table/i.test(html)){const table=new DOMParser().parseFromString(html,'text/html').querySelector('table');const rows=table?[...table.rows].map(row=>[...row.cells].map(cell=>cell.textContent.replace(/\s+/g,' ').trim())):[];if(rows.length&&rows.some(row=>row.length>1))return rows;}
+    const lines=data.getData('text/plain').replace(/\r/g,'').replace(/\n+$/,'').split('\n');if(lines.length<2||!lines.every(line=>line.includes('\t')))return null;
+    const rows=lines.map(line=>line.split('\t').map(cell=>cell.trim()));return rows.every(row=>row.length===rows[0].length)?rows:null;
+  }
+  function tableHTML(rows){const width=Math.max(...rows.map(row=>row.length)),esc=text=>text.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]))||'<br>',cells=(row,tag)=>Array.from({length:width},(_,i)=>`<${tag}>${esc(row[i]||'')}</${tag}>`).join('');return `<table><thead><tr>${cells(rows[0],'th')}</tr></thead><tbody>${rows.slice(1).map(row=>`<tr>${cells(row,'td')}</tr>`).join('')||`<tr>${cells([],'td')}</tr>`}</tbody></table><p><br></p>`;}
   function drop(event){
     if(!event.dataTransfer.types.includes(NOTE_IMAGE_DRAG_TYPE))return;event.preventDefault();event.stopPropagation();
     try{const dragged=JSON.parse(event.dataTransfer.getData(NOTE_IMAGE_DRAG_TYPE)),note=getNote();if(dragged.noteId!==note.id)return;const own=note.attachments?.find(image=>image.id===dragged.imageId);if(own)beforeChange();const image=own||adoptImage?.(dragged.imageId);if(!image)return;
@@ -200,11 +215,20 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   function updateTools(){
     const editor=field();if(!editor)return;const selection=window.getSelection(),inside=selection.rangeCount&&editor.contains(selection.anchorNode);if(inside){const element=selection.anchorNode.nodeType===Node.ELEMENT_NODE?selection.anchorNode:selection.anchorNode.parentElement;activeTable=element.closest('table');}
     let tools=root.querySelector('#rich-table-tools');if(!tools){tools=document.createElement('div');tools.id='rich-table-tools';tools.className='rich-table-tools';tools.setAttribute('role','toolbar');tools.setAttribute('aria-label','Table controls');for(const [action,label] of [['row','Add row'],['column','Add column'],['delete-row','Delete row'],['delete-column','Delete column'],['delete-table','Delete table']]){const button=document.createElement('button');button.type='button';button.dataset.tableAction=action;button.textContent=label;tools.append(button);}editor.before(tools);}
-    tools.hidden=editor.hidden||!activeTable?.isConnected;const fontControl=root.querySelector('#note-font');if(inside&&fontControl&&document.activeElement!==fontControl)fontControl.value=currentFont()||getNote()?.fontFamily||'system';
+    tools.hidden=editor.hidden||!activeTable?.isConnected;placeTools();const fontControl=root.querySelector('#note-font');if(inside&&fontControl&&document.activeElement!==fontControl)fontControl.value=currentFont()||getNote()?.fontFamily||'system';
     const colorControl=root.querySelector('#note-color');if(inside&&colorControl&&document.activeElement!==colorControl)colorControl.value=currentColor();
     for(const button of document.querySelectorAll(':is(#note-document,#selection-menu) :is([data-format=bold],[data-format=italic],[data-format=underline],[data-selection-format])')){const kind=button.dataset.format||button.dataset.selectionFormat;button.setAttribute('aria-pressed',String(!editor.hidden&&inside&&document.queryCommandState(kind)));}
     for(const figure of editor.querySelectorAll('.rich-image'))figure.classList.toggle('is-range-selected',!!inside&&!selection.isCollapsed&&selection.getRangeAt(0).intersectsNode(figure));
   }
+  // Keep the table controls next to the table: just above it, or pinned to the top of the view while it scrolls.
+  function placeTools(){
+    const tools=root.querySelector('#rich-table-tools'),editor=field();if(!tools||!editor)return;tools.classList.add('is-floating');if(tools.hidden||!activeTable?.isConnected)return;
+    let scroller=editor.parentElement;while(scroller&&scroller!==document.body&&!/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))scroller=scroller.parentElement;
+    const view=(scroller&&scroller!==document.body?scroller:document.documentElement).getBoundingClientRect(),box=(activeTable.closest('.note-table-scroll')||activeTable).getBoundingClientRect(),height=tools.offsetHeight||32;
+    const top=Math.max(view.top+4,box.top-height-6),visible=box.bottom>view.top+height&&box.top<Math.min(innerHeight,view.bottom);
+    tools.classList.toggle('is-offscreen',!visible);tools.style.top=`${Math.min(top,box.bottom-height)}px`;tools.style.left=`${Math.max(view.left+4,Math.min(innerWidth-tools.offsetWidth-8,box.left))}px`;
+  }
+  document.addEventListener('scroll',()=>{if(activeTable?.isConnected)placeTools();},true);addEventListener('resize',()=>{if(activeTable?.isConnected)placeTools();});
   function tableAction(action){
     if(!activeTable?.isConnected)return;const table=activeTable,cell=(bookmark?.startContainer.nodeType===Node.ELEMENT_NODE?bookmark.startContainer:bookmark?.startContainer.parentElement)?.closest('td,th'),row=cell?.parentElement||table.rows[table.rows.length-1],column=cell?.cellIndex??table.rows[0].cells.length-1;
     edit(()=>{if(action==='row'){const next=table.insertRow(row.rowIndex+1);for(let i=0;i<table.rows[0].cells.length;i++)next.insertCell().append(document.createElement('br'));}
@@ -219,5 +243,5 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   root.addEventListener('click',event=>{if(event.target.closest('#toggle-rich-editor')){const note=getNote(),enabled=root.dataset.richEditor!=='true';modes.set(note.id,enabled);saveMode();clearSelection();refresh();refreshDocument();if(enabled)restore();else root.querySelector('#note-body')?.focus();}const action=event.target.closest('[data-table-action]')?.dataset.tableAction;if(action)tableAction(action);if(event.target.closest('#note-rich-editor a'))event.preventDefault();});
   document.addEventListener('selectionchange',()=>{remember();updateTools();});
   new MutationObserver(refresh).observe(root,{childList:true,subtree:true});refresh();
-  return {refresh,format,font,color,currentFont,currentColor,announceSelection,sourceSelection,selectSource,replace(text){restore();edit(()=>document.execCommand('insertText',false,text));},clear(){bookmark=null;}};
+  return {refresh,format,font,color,size,currentSize,currentFont,currentColor,announceSelection,sourceSelection,selectSource,replace(text){restore();edit(()=>document.execCommand('insertText',false,text));},clear(){bookmark=null;}};
 }

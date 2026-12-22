@@ -101,11 +101,16 @@ export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisu
   document.addEventListener('select',event=>{if(drag&&host()?.contains(event.target))event.stopImmediatePropagation();},true);
   document.addEventListener('keyup',event=>{if(current()&&host()?.contains(event.target))event.stopImmediatePropagation();},true);
   const fragmentType='application/x-crumbs-note-fragment';
+  // Other apps (and plain-text fields) get readable text: links without Markdown brackets, no style tags or screenshot codes.
+  const plainText=raw=>noteParts(raw).filter(part=>part.kind==='text').map(part=>part.text).join('')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,label,url)=>label===url?url:`${label}: ${url}`)
+    .replace(/<span data-(?:font|color|size)="[^"]*">|<\/span>|<\/?u>/g,'').replace(/<br\s*\/?>/g,'\n')
+    .replace(/\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<![\w*])\*([^*\n]+)\*(?![\w*])/g,(_,a,b,c)=>a??b??c);
   function copy(event){
     const note=getNote(),selected=current()||getRichSelection()||previewSelection(document.querySelector('#note-preview'));if(!selected||!note||selected.end<=selected.start)return false;
     const raw=selected.fragmentBody??note.body.slice(selected.start,selected.end),ids=new Set(noteParts(raw).filter(part=>part.kind==='image').map(part=>part.id));
     const fragment=JSON.stringify({version:1,body:raw,images:(note.attachments||[]).filter(image=>ids.has(image.id))}),encoded=fragment.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-    event.preventDefault();event.clipboardData.setData('text/plain',raw);event.clipboardData.setData(fragmentType,fragment);event.clipboardData.setData('text/html',`<div data-crumbs-fragment="${encoded}">${renderNote(raw,note.attachments)}</div>`);return true;
+    event.preventDefault();event.clipboardData.setData('text/plain',plainText(raw));event.clipboardData.setData(fragmentType,fragment);event.clipboardData.setData('text/html',`<div data-crumbs-fragment="${encoded}">${renderNote(raw,note.attachments)}</div>`);return true;
   }
   document.addEventListener('copy',copy);
   document.addEventListener('cut',event=>{const editable=!!current(),rich=getRichSelection();if(copy(event)){if(editable)replace('');else if(rich)replaceRich('');}});

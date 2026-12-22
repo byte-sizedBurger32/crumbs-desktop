@@ -2,13 +2,13 @@ import {noteParts} from './note-images.js';
 // Each color has one stored name; note-document.css gives it a light and a dark shade.
 export const NOTE_COLORS={default:'#2b2a28',red:'#b3372b',orange:'#a85a0c',green:'#3b7332',blue:'#23699a',purple:'#7c4a9e'};
 const colorNames=Object.keys(NOTE_COLORS).join('|');
-export const hasInlineFormatting=text=>new RegExp(`\\*\\*.+?\\*\\*|\\*[^*\\n]+\\*|</?u>|<span data-(?:font="(?:system|serif|mono)"|color="(?:${colorNames})")>`).test(text);
-export const stripStyleTags=text=>text.replace(new RegExp(`</?u>|<span data-(?:font="(?:system|serif|mono)"|color="(?:${colorNames})")>|</span>`,'g'),'');
+export const hasInlineFormatting=text=>new RegExp(`\\*\\*.+?\\*\\*|\\*[^*\\n]+\\*|</?u>|<span data-(?:font="(?:system|serif|mono)"|color="(?:${colorNames})"|size="(?:small|large|huge)")>`).test(text);
+export const stripStyleTags=text=>text.replace(new RegExp(`</?u>|<span data-(?:font="(?:system|serif|mono)"|color="(?:${colorNames})"|size="(?:small|large|huge)")>|</span>`,'g'),'');
 const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function inline(text,start,state={styles:[]}) {
-  const opening=style=>style==='underline'?'<u>':style.startsWith('color:')?`<span data-color="${style.slice(6)}">`:`<span data-font="${style}">`,closing=style=>style==='underline'?'</u>':'</span>';
+  const opening=style=>style==='underline'?'<u>':style.startsWith('color:')?`<span data-color="${style.slice(6)}">`:style.startsWith('size:')?`<span data-size="${style.slice(5)}">`:`<span data-font="${style}">`,closing=style=>style==='underline'?'</u>':'</span>';
   function closeStyle(kind){const index=kind==='underline'?state.styles.lastIndexOf('underline'):state.styles.findLastIndex(style=>style!=='underline');if(index<0)return '';return state.styles.splice(index).reverse().map(closing).join('');}
-  const pattern = /`(?<code>[^`]+)`|\[(?<label>[^\]]+)\]\((?<href>https?:\/\/[^\s)]+)\)|\*\*\*(?<both>.+?)\*\*\*|\*\*(?<bold>.+?)\*\*|\*(?<italic>[^*]+)\*|(?<underlineOpen><u>)|(?<underlineClose><\/u>)|<span data-font="(?<font>system|serif|mono)">|<span data-color="(?<color>default|red|orange|green|blue|purple)">|(?<fontClose><\/span>)|(?<linebreak><br\s*\/?>)|(?<pipe>\\\|)|(?<url>https?:\/\/[^\s<>]+)/g;
+  const pattern = /`(?<code>[^`]+)`|\[(?<label>[^\]]+)\]\((?<href>https?:\/\/[^\s)]+)\)|\*\*\*(?<both>.+?)\*\*\*|\*\*(?<bold>.+?)\*\*|\*(?<italic>[^*]+)\*|(?<underlineOpen><u>)|(?<underlineClose><\/u>)|<span data-font="(?<font>system|serif|mono)">|<span data-color="(?<color>default|red|orange|green|blue|purple)">|<span data-size="(?<size>small|large|huge)">|(?<fontClose><\/span>)|(?<linebreak><br\s*\/?>)|(?<pipe>\\\|)|(?<url>https?:\/\/[^\s<>]+)/g;
   let result = state.styles.map(opening).join(''), cursor = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > cursor) result += `<span data-text-start="${start+cursor}">${escape(text.slice(cursor,match.index))}</span>`;
@@ -20,6 +20,7 @@ function inline(text,start,state={styles:[]}) {
     else if(token.underlineClose!==undefined)result+=closeStyle('underline');
     else if(token.font!==undefined){state.styles.push(token.font);result+=opening(token.font);}
     else if(token.color!==undefined){state.styles.push('color:'+token.color);result+=opening('color:'+token.color);}
+    else if(token.size!==undefined){state.styles.push('size:'+token.size);result+=opening('size:'+token.size);}
     else if(token.fontClose!==undefined)result+=closeStyle('font');
     else if(token.linebreak!==undefined)result+='<br>';
     else if(token.pipe!==undefined)result+=`<span data-text-start="${at+1}">|</span>`;

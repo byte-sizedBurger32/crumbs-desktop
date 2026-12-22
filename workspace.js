@@ -376,9 +376,13 @@ function showCapture(day = state.view === 'calendar' ? state.date : '',time = ''
   delete $('#task-start').dataset.clockDefault;delete $('#task-end').dataset.clockDefault;$('#task-end').dataset.autoEnd='true';$('#task-date').value = day; $('#task-until').value = ''; $('#task-start').value = time; $('#task-end').value = time ? defaultEnd(time) : ''; $('#capture').hidden = false; $('#task-title').focus();
   captureAllDayReminder.refresh();
 }
+// New task (button or Ctrl N) starts at the present: today and the current time, kept live until edited.
+function showPresentCapture() {
+  const now=currentTime();showCapture(today(),now);$('#task-start').dataset.clockDefault='true';
+}
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null;documentEditor?.selection.clear(false); }
 function showSelectionMenu(text,x,y) {
-  const menu=$('#selection-menu');$('#selection-excerpt').textContent=text;$('#selection-font').value=richEditor?.currentFont() || noteById(state.noteId)?.fontFamily || 'system';menu.hidden=false;
+  const menu=$('#selection-menu');$('#selection-excerpt').textContent=text;$('#selection-font').value=richEditor?.currentFont() || noteById(state.noteId)?.fontFamily || 'system';if($('#selection-size'))$('#selection-size').value=richEditor?.currentSize() || 'normal';menu.hidden=false;
   menu.style.left=`${Math.max(10,Math.min(innerWidth-menu.offsetWidth-10,x))}px`;menu.style.top=`${Math.max(58,Math.min(innerHeight-menu.offsetHeight-10,y))}px`;
 }
 function inspectSelection(event) {
@@ -596,7 +600,7 @@ $('#reschedule-form').onsubmit=event=>{
 };
 $('#task-end').oninput = ()=>$('#task-end').setCustomValidity('');
 $('#capture-close').onclick = ()=>{$('#capture').hidden = true;};
-$('#new-task').onclick = ()=>showCapture(); $('#new-note').onclick = ()=>newNote();
+$('#new-task').onclick = ()=>showPresentCapture(); $('#new-note').onclick = ()=>newNote();
 $('#search').oninput = event=>{state.query = event.target.value; $('#capture').hidden = true; hideSelection(); render();};
 $('#previous').onclick = ()=>{state.date = (state.view==='schedule'?state.scheduleRange==='month':state.mode==='month') ? shiftMonth(state.date,-1) : addDays(state.date,-7); render();};
 $('#next').onclick = ()=>{state.date = (state.view==='schedule'?state.scheduleRange==='month':state.mode==='month') ? shiftMonth(state.date,1) : addDays(state.date,7); render();};
@@ -698,7 +702,7 @@ document.addEventListener('keydown',event=>{
   const editable = event.target.matches('input,textarea,select,[contenteditable=true]');
   if (event.key === 'Escape') { hideSelection(); closeSettings(); if (!$('#capture').hidden) $('#capture').hidden = true; else {state.taskId = null;state.scheduleId=null;renderRight();} }
   if (event.ctrlKey || event.metaKey) {
-    if (event.key.toLowerCase() === 'n') {event.preventDefault(); event.shiftKey ? newNote() : showCapture();}
+    if (event.key.toLowerCase() === 'n') {event.preventDefault(); event.shiftKey ? newNote() : showPresentCapture();}
     if (event.key.toLowerCase() === 'f') {event.preventDefault(); $('#search').focus();}
     if (event.key.toLowerCase() === 'z' && !editable) {event.preventDefault();event.shiftKey?redo():undo();}
   }
@@ -755,7 +759,7 @@ function pasteNoteFragment(fragment,start,end){
   const original=noteById(state.noteId);if(!original)throw Error('Open a note before pasting.');
   const next=structuredClone(data),note=next.notes.find(note=>note.id===original.id),images=new Map(fragment.images.map(image=>[image.id,image]));
   note.attachments ||= [];
-  const body=noteParts(fragment.body).map(part=>{
+  let body=noteParts(fragment.body).map(part=>{
     if(part.kind==='text')return part.text;
     const image=images.get(part.id);if(!image)throw Error('A copied screenshot is no longer available.');
     let own=note.attachments.find(item=>item.id===image.id||(item.copiedFrom===image.id&&item.dataUrl===image.dataUrl&&item.annotatedDataUrl===image.annotatedDataUrl));
@@ -763,6 +767,11 @@ function pasteNoteFragment(fragment,start,end){
     return imagePlacement(own,part.width);
   }).join('');
   start=Math.max(0,Math.min(original.body.length,start));end=Math.max(start,Math.min(original.body.length,end));
+  // A table only works on lines of its own, so a pasted table never joins the text around it.
+  let placed=body;const tableLine=/^\s*\|.*\|\s*$/;
+  if(tableLine.test(placed.split('\n')[0])&&start>0&&original.body[start-1]!=='\n')placed='\n'+placed;
+  if(tableLine.test(placed.split('\n').at(-1))&&end<original.body.length&&original.body[end]!=='\n')placed+='\n';
+  body=placed;
   note.body=original.body.slice(0,start)+body+original.body.slice(end);for(const item of [...next.tasks,...(next.schedules||[])])moveItemPassages(item,note.id,original.body,note.body);
   validateData(next);checkpoint();data=next;save();$('#note-document').dataset.noteId='';render();documentEditor(true);richEditor?.refresh();return start+body.length;
 }
@@ -789,7 +798,7 @@ document.addEventListener('focusin',event=>{if(event.target.matches('.document-t
 
 richEditor=installRichNoteEditor({getNote:()=>noteById(state.noteId),beforeChange:checkpoint,onUndo:undo,onRedo:redo,getDocumentSelection:()=>documentEditor.selection.current(),clearSelection:hideSelection,onRange:(selection,event={})=>{selectedPassage=selection;const bounds=$('#note-rich-editor').getBoundingClientRect();showSelectionMenu(selection.visibleText,event.clientX||bounds.left+20,(event.clientY||bounds.top+20)+15);},refreshDocument:()=>documentEditor(true),adoptImage,onError:message=>notify(message),updateBody:(body,options)=>documentEditor.updateBody(body,options)});
 
-installNoteFormatting({selectionMenu:$('#selection-menu'),afterSelectionFormat:()=>{const menu=$('#selection-menu');richEditor.announceSelection({clientX:parseFloat(menu.style.left),clientY:parseFloat(menu.style.top)-15});},updateColor:color=>richEditor.color(color),getSelectionColor:()=>richEditor.currentColor(),formatRich:kind=>richEditor.format(kind),getSelectionFont:()=>richEditor.currentFont(),getNote:()=>noteById(state.noteId),getDocumentSelection:()=>documentEditor.selection.current(),replaceDocumentSelection:text=>documentEditor.selection.replace(text),beforeChange:checkpoint,updateFont:font=>richEditor.font(font)});
+installNoteFormatting({selectionMenu:$('#selection-menu'),afterSelectionFormat:()=>{const menu=$('#selection-menu');richEditor.announceSelection({clientX:parseFloat(menu.style.left),clientY:parseFloat(menu.style.top)-15});},updateColor:color=>richEditor.color(color),getSelectionColor:()=>richEditor.currentColor(),formatRich:kind=>richEditor.format(kind),getSelectionFont:()=>richEditor.currentFont(),getNote:()=>noteById(state.noteId),getDocumentSelection:()=>documentEditor.selection.current(),replaceDocumentSelection:text=>documentEditor.selection.replace(text),beforeChange:checkpoint,updateFont:font=>richEditor.font(font),updateSize:size=>richEditor.size(size),getSelectionSize:()=>richEditor.currentSize()});
 
 installMediaControls({host:$('#main-media'),desktop,onError:message=>notify(message)});
 

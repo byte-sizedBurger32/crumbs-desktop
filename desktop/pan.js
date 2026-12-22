@@ -24,7 +24,7 @@ export function panLayout(position,area) {
 
 /** The overlay: one transparent window that never takes focus and only ever receives display-safe text. */
 export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>{},getMenuText=()=>'',onUnavailable=()=>{},hideWindow=false}) {
-  let win=null,loaded=false,failedAt=-Infinity,error='',bubble=null,pending=null,resting=false,fullScreen=false,celebrating=false,celebrateTimer,layout=null,drag=null,stopped=false,shape=[];
+  let win=null,windowDisplay=null,loaded=false,failedAt=-Infinity,error='',bubble=null,pending=null,resting=false,fullScreen=false,celebrating=false,celebrateTimer,layout=null,drag=null,stopped=false,shape=[];
   const enabled=()=>getSettings().notificationStyle==='pan',wanted=()=>enabled()&&!fullScreen&&(getSettings().panVisible!==false||!!bubble);
   const available=()=>!stopped&&enabled()&&Date.now()-failedAt>=RETRY_MS;
   function state() {
@@ -41,7 +41,8 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
   function place() {
     if(!win||drag)return;
     const position=panPosition(getSettings().panPosition,screen.getAllDisplays(),screen.getPrimaryDisplay());
-    layout={...panLayout(position,screen.getDisplayMatching({...position,...PAN_SIZE}).workArea),position};
+    const display=screen.getDisplayMatching({...position,...PAN_SIZE});windowDisplay??=display.id;
+    layout={...panLayout(position,display.workArea),position};
     // Setting the size with every move keeps it stable between monitors with different scaling.
     win.setBounds(layout.bounds);applyShape();
   }
@@ -68,10 +69,14 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
   // PAN leaves by closing, never by hiding. Windows discards mouse presses on a no-focus window that was hidden
   // and shown again around another app, so a reused window keeps blinking but cannot be clicked or dragged.
   function close() {
-    const old=win;win=null;loaded=false;drag=null;layout=null;shape=[];if(old&&!old.isDestroyed())old.destroy();
+    const old=win;win=null;windowDisplay=null;loaded=false;drag=null;layout=null;shape=[];if(old&&!old.isDestroyed())old.destroy();
   }
+  function currentDisplay(){const position=panPosition(getSettings().panPosition,screen.getAllDisplays(),screen.getPrimaryDisplay());return screen.getDisplayMatching({...position,...PAN_SIZE}).id;}
   function render() {
     if(stopped)return;
+    // A window moved onto another monitor (often with different scaling) stops receiving mouse presses, like one hidden
+    // and shown again, so PAN starts over in a new window on the monitor where it now stands.
+    if(win&&!drag&&windowDisplay!==null&&windowDisplay!==currentDisplay())close();
     if(wanted()&&!win&&available())open();
     if(!win)return;
     if(loaded){place();win.webContents.send('pan:state',state());}

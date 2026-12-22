@@ -115,6 +115,7 @@ class WindowsBridge {
         return new {accepted=true,setting="Enabled",suppressPopup=false,userState=UserNotificationState()};
     }
     // Held until it finishes, so clean-up during other requests cannot cut the voice off.
+    // The line is upbeat: a quick "Hey!", a short pause, then a rising, faster delivery (the installed voices cannot sound fully natural).
     static SpeechSynthesizer Speaking;
     static object Speak(Dictionary<string,object> request) {
         string gender=Convert.ToString(request["voice"]);if(gender!="female"&&gender!="male")throw new Exception("Choose a female or male reminder voice.");
@@ -125,7 +126,7 @@ class WindowsBridge {
             if(preferred!=null)speaker.SelectVoice(preferred.VoiceInfo.Name);
             speaker.Rate=0;speaker.Volume=100;string name=speaker.Voice.Name;
             Speaking=speaker;speaker.SpeakCompleted+=(sender,args)=>{if(Object.ReferenceEquals(Speaking,speaker))Speaking=null;speaker.Dispose();};
-            speaker.SpeakSsmlAsync("<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\""+speaker.Voice.Culture.Name+"\"><prosody pitch=\"+8%\" rate=\"medium\"><emphasis level=\"strong\">You have crumbs on your desktop!</emphasis></prosody></speak>");return new {voice=name,requestedGenderAvailable=preferred!=null};
+            speaker.SpeakSsmlAsync("<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\""+speaker.Voice.Culture.Name+"\"><prosody rate=\"+20%\" pitch=\"+18%\" volume=\"loud\">Hey!</prosody><break time=\"150ms\"/><prosody rate=\"+12%\" pitch=\"+12%\" volume=\"loud\" contour=\"(0%,+0%) (55%,+10%) (100%,+25%)\">You have crumbs <emphasis level=\"strong\">on your desktop!</emphasis></prosody></speak>");return new {voice=name,requestedGenderAvailable=preferred!=null};
         }catch {speaker.Dispose();throw;}
     }
     [MTAThread] static void Main() {

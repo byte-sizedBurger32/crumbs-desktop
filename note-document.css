@@ -49,3 +49,11 @@
 .selection-formatting,.selection-colors{display:flex;align-items:center;gap:6px}.selection-formatting button,.selection-formatting select,.selection-colors button{font:12px "Segoe UI",sans-serif;height:28px;min-width:28px;padding:0 7px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px}.selection-formatting select{flex:1}.selection-formatting button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}.selection-colors button{flex:1;font-weight:600}.selection-formatting button:hover,.selection-colors button:hover{background:var(--tint)}
 #note-screenshots{position:sticky;bottom:0;z-index:2;flex:0 0 auto;margin-top:auto;background:var(--surface);border-top:1px solid var(--line)}#note-document:has(>#note-screenshots:not([hidden])){padding-bottom:0;scroll-padding-bottom:210px}#toggle-screenshots{border:0;border-radius:4px;padding:9px 0;font-size:11px;color:var(--muted)}#toggle-screenshots:hover{background:transparent;color:var(--ink)}#note-screenshots-body{max-height:160px;overflow:auto;padding-bottom:8px}#note-screenshots .attachment-gallery{margin:0;padding:0;border:0}#note-images .attachment-gallery>h3{display:none}#linked-images .attachment-gallery{padding-top:8px}
 :is(#note-rich-editor,#note-preview) :is(font[color],[data-color]) a{color:inherit}
+/* Font sizes: saved as data-size, edited as <font size>; relative so note zoom still applies. */
+:is(#note-rich-editor,#note-preview,.source-quote) :is([data-size=small],font[size="2"]){font-size:.85em}
+:is(#note-rich-editor,#note-preview,.source-quote) :is([data-size=large],font[size="5"]){font-size:1.3em;line-height:1.5}
+:is(#note-rich-editor,#note-preview,.source-quote) :is([data-size=huge],font[size="6"]){font-size:1.7em;line-height:1.35}
+#note-rich-editor font[size="3"]{font-size:1em}
+/* Table controls float just above the table being edited instead of sitting at the top of the note. */
+.rich-table-tools.is-floating{position:fixed;z-index:30;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex-wrap:nowrap;width:max-content}
+.rich-table-tools.is-offscreen{visibility:hidden}
