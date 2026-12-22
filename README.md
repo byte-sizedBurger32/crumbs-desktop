@@ -14,7 +14,6 @@ Current build: **2.0.1**. See the [changelog](CHANGELOG.md) and [release notes](
 - Scrollable calendar widget with schedule and sticky-note creation, tray access, and **Alt+Space** quick capture.
 - Light/dark themes, window pinning, and adjustable widget opacity.
 - PAN, a pixel-art desktop assistant: reminders with snooze, a short morning brief, and a question when a task keeps slipping. Rule-based and fully local.
-- Optional AI web search in a floating window, using your own free Gemini API key. Only the typed question is sent.
 - Private items and sensitive fields that stay covered until clicked.
 - Windows reminders, selectable female/male reminder voices, overdue follow-ups, and compact app/widget notification inboxes.
 - Chosen due-day reminder times for all-day tasks, followed by a 9 AM next-morning check if incomplete.
@@ -23,32 +22,6 @@ Current build: **2.0.1**. See the [changelog](CHANGELOG.md) and [release notes](
 - Optional passphrase lock that encrypts tasks, notes, and screenshots.
 - Local autosave, JSON backup/restore, and Markdown export.
 - Select existing tags or type new ones, paste screenshots directly into notes, and create tasks from images.
-
-## AI search (bring your own free key)
-
-Crumbs can answer quick web questions in a small floating window. It uses Google's Gemini API (`gemini-2.5-flash-lite`) with Grounding with Google Search, so each answer comes with the web pages it is based on. It is for web searches only: one question, one short answer, no chat history, and no access to your Crumbs data.
-
-Open it with the globe button in the top bar or **Ctrl+Alt+S** from anywhere (if another app already uses that shortcut, only the button works). Press **Esc** or **×** to close it.
-
-### Get a free key
-
-1. Open the search window and select **Get a free key**, or go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.
-2. Create an API key. The free tier needs no billing account.
-3. Copy the key, paste it into the search window, and select **Save**.
-
-Select **Remove key** at the bottom of the search window to delete the key from this computer. You can also delete or replace it in Google AI Studio at any time.
-
-### Free tier limits
-
-The free tier of `gemini-2.5-flash-lite` has per-minute and per-day request limits, and searches with Google Search grounding have their own daily allowance. Google sets these limits and changes them from time to time; see [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) for the current numbers. When a limit is reached, Crumbs says so and search works again after the limit resets. A key from a project without billing turned on is never charged. If Google reports that the key has no free allowance for the model, the key's project may not be eligible for the free tier.
-
-### What is stored and sent
-
-- The key is stored only on this computer, encrypted with Windows data protection (Electron `safeStorage`) in `search-key.bin` in the Crumbs data folder. It is never written to logs or shown to the search page.
-- Each search sends only the words you typed, with a fixed instruction to answer briefly, to `generativelanguage.googleapis.com`. Crumbs never sends tasks, notes, reminders, PAN data, or any other workspace data.
-- Answers are not saved. Closing the window clears the answer.
-- Google handles searches under the [Gemini API terms](https://ai.google.dev/gemini-api/terms). On the free tier, Google may use prompts and responses to improve its products, so do not search for anything private.
-- Google's **Search Suggestions** chips appear below each grounded answer, as Google's terms require. Links in answers and suggestions open in your browser.
 
 ## Run or build
 
