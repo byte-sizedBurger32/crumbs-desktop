@@ -16,8 +16,9 @@ Crumbs stores desktop data in `%APPDATA%/Crumbs/`. **... > Show data folder** op
 | `before-v2.0/` | Dated copy of the workspace and screenshots, made once before the first private or sensitive setting is saved | Yes, when the passphrase lock is on |
 | `pan-patterns.json` | The last day PAN asked about a task, and which tasks were answered in the past week; identifiers and times only | No |
 | `pan-activity.json` | PAN item/reminder event metadata; configurable retention, 90 days by default | No |
+| `logs/main.log` | Local diagnostic log of errors and crashes; older entries move to `main.1.log` and `main.2.log` | No |
 
-Electron also maintains profile files for local UI state. Automated tests use temporary profiles instead of these files. The browser development harness uses browser local storage and is separate from the desktop profile.
+Electron also maintains profile files for local UI state.
 
 ## Backup and restore
 
@@ -58,17 +59,21 @@ Files use AES-256-GCM with a random key. That key is protected by the passphrase
 
 ## Privacy
 
-PAN's Phase 1 activity log records item creation, edits, completion, deletion, rescheduling, and reminder events. It contains item identifiers/types, event timestamps, old/new scheduling dates and times, and reminder occurrence identifiers/times. It never copies item titles, tags, details, note bodies, passage quotes, passwords, or passphrase fields. It is not encrypted and is not included in workspace exports; it does not change the workspace schema or existing encryption settings.
+PAN's activity log records item creation, edits, completion, deletion, rescheduling, and reminder events. It contains item identifiers/types, event timestamps, old/new scheduling dates and times, and reminder occurrence identifiers/times. It never copies item titles, tags, details, note bodies, passage quotes, passwords, or passphrase fields. It is not encrypted and is not included in workspace exports; it does not change the workspace schema or existing encryption settings.
 
 **Workspace options > PAN activity** sets retention from 1 to 3650 whole days (default 90). Reducing retention removes older entries immediately; startup and hourly maintenance also remove expired entries. Rapid edits to the same item merge while they remain within five seconds of each other on the same local day; completion, rescheduling, deletion, backward clock changes, and app restarts end an editing run. Reopening a completed task is an edit. Explicit workspace restores do not generate item activity; subsequent edits and Undo/Redo record their resulting transitions.
 
-Reminder firing is recorded on accepted display, not merely a delivery attempt. Missed events record a reminder at least one minute past due while undelivered, when reminders are enabled, and only for due times since PAN logging started. Repeated callbacks/restarts are deduplicated within retained history. Existing delivery and catch-up behavior is unchanged. Native Windows explicit dismissal is recorded when its reason is available; timeouts, cancellation on reschedule, and test notifications are excluded. Snooze/dismiss hooks are ready for Phase 2's PAN actions; Phase 1 does not add snooze controls or an overlay. Current schedule reminder expansion still bounds which past occurrences can be observed; this log is not a reconstruction of all historical missed reminders.
+Reminder firing is recorded on accepted display, not merely a delivery attempt. Missed events record a reminder at least one minute past due while undelivered, when reminders are enabled, and only for due times since PAN logging started. Repeated callbacks/restarts are deduplicated within retained history. Native Windows explicit dismissal is recorded when its reason is available; timeouts and cancellation on reschedule are excluded. Current schedule reminder expansion still bounds which past occurrences can be observed; this log is not a reconstruction of all historical missed reminders.
 
 The log is written atomically after a workspace save. A logging failure does not undo or reject the workspace save; a persistent warning appears in the main window and PAN settings when history may be incomplete. A saved file timestamp/size marker detects an interrupted workspace/log pair or an external replacement on the next launch. A corrupt log is kept untouched and new logging stops with a warning. This is local activity history, not an audit trail or a data backup; file markers cannot detect every possible external change, and missing history is not reconstructed from private contents.
 
 Marking an item **Private** replaces its title with "Private item" in PAN and Windows notifications; titles that appear to contain a password, PIN, or key are replaced automatically. Inside Crumbs, including the notification bell, titles stay visible. **Hide details/note text behind dots** only covers the text on screen. It is not encryption: without the passphrase lock, `workspace.json` and its backups are plain text, and exports are always plain text. Use the passphrase lock, or a password manager, for real secrets.
 
 Before the first of these settings is saved, Crumbs copies and verifies the workspace and screenshots into `before-v2.0/`. If that copy fails, the setting is not saved. The copy is never replaced or deleted automatically.
+
+### Diagnostic log
+
+Crumbs writes errors and crashes from its main process to `%APPDATA%/Crumbs/logs/main.log`: startup, unexpected errors, crashed windows and helper processes, and failed saves or backups. A crashed Crumbs window reloads once; if it crashes again within 30 seconds, it is only logged. Each line has a time, a level, and what failed, with an error code or stack trace. It records no task titles, note text, or other workspace contents. When `main.log` passes about 1 MB, it becomes `main.1.log`, the previous one becomes `main.2.log`, and the oldest is deleted. The log stays on this computer and is never sent anywhere. Stack traces can include folder names, such as your Windows user name, so read a log before attaching it to a public issue.
 
 The app uses no account, remote storage service, or telemetry. Export files contain note text and images; do not attach a personal workspace to a public issue report.
 

@@ -7,6 +7,7 @@ import {usesNewFields} from '../pan-privacy.js';
 import {moveItemPassages} from '../anchors.js';
 import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../attachments.js';
 import {createLock,openLock,seal,unseal,isSealed,sealText,unsealText,readEnvelope} from './vault.js';
+import {silentLog,reason} from './log.js';
 // Flush before the rename so a power loss cannot leave an empty file in place of the workspace.
 function replaceFile(file,contents) {
   const handle = openSync(file+'.tmp','w');
@@ -20,7 +21,7 @@ export const privacyBackupFolder = file=>path.join(path.dirname(file),'before-v2
 const READ_ERROR = 'Saved data could not be read. Existing data has not been overwritten. Restore a JSON backup to continue.';
 const IMAGE_FILE = /^[0-9a-f]{32}\.(png|jpg|webp)$/;
 const attachmentsOf = data=>[...data.tasks,...data.notes,...(data.schedules || [])].flatMap(item=>item.attachments || []);
-export function createStore(file,onChange,{activity}={}) {
+export function createStore(file,onChange,{activity,log=silentLog}={}) {
   const folder = path.join(path.dirname(file),'images'),written = new Map(),sizes = new Map();
   let data = emptyData(), error = '', key = null, lock = null, envelope = null, busy = false;
   const imagePath = name=>path.join(folder,name);
@@ -45,7 +46,7 @@ export function createStore(file,onChange,{activity}={}) {
         if (!readFileSync(from).equals(readFileSync(to))) throw Error();
       }
       renameSync(partial,target);
-    } catch {throw Error('Your data could not be backed up first, so this change was not saved. Check free disk space and try again.');}
+    } catch (failure) {log.error('Workspace backup before new private fields failed',reason(failure));throw Error('Your data could not be backed up first, so this change was not saved. Check free disk space and try again.');}
   }
   const images = ()=>existsSync(folder) ? readdirSync(folder).filter(name=>IMAGE_FILE.test(name)) : [];
 
@@ -91,7 +92,7 @@ export function createStore(file,onChange,{activity}={}) {
       const legacy = data.version===1;
       if (legacy && !existsSync(legacyPath(file))) copyFileSync(file,legacyPath(file),constants.COPYFILE_EXCL);
       if (legacy) {const next = {...separateImages(structuredClone(data)),version:2};replaceFile(file,encode(JSON.stringify(next,null,2)));data = next;}
-    } catch {} // The original file stays usable; the next save tries again.
+    } catch (failure) {log.warn('Workspace upgrade to version 2 failed; it will be retried',reason(failure));} // The original file stays usable; the next save tries again.
     // A failed copy or cleanup must not block startup.
     try {
       copyFileSync(file,backupPath(file)+'.tmp');renameSync(backupPath(file)+'.tmp',backupPath(file));
@@ -99,13 +100,13 @@ export function createStore(file,onChange,{activity}={}) {
         const used = new Set(attachmentsOf(data).flatMap(item=>[item.dataUrl,item.annotatedDataUrl]).map(url=>url && imageFileName(url)));
         for (const name of images()) if (!used.has(name)) unlinkSync(imagePath(name));
       }
-    } catch {}
-    if (key) try {protectFiles();} catch {}
+    } catch (failure) {log.warn('Workspace backup copy or screenshot cleanup failed',reason(failure));}
+    if (key) try {protectFiles();} catch (failure) {log.warn('Encrypting older copies failed; it will be retried',reason(failure));}
   }
   if (existsSync(file)) {
     try {const text = readFileSync(file,'utf8');envelope = readEnvelope(text);if (!envelope) parse(text);}
-    catch {
-      error = READ_ERROR;
+    catch (failure) {
+      error = READ_ERROR;log.error('Workspace could not be read',reason(failure));
       // The backup still holds the lock if an encrypted workspace was damaged.
       try {envelope = readEnvelope(readFileSync(backupPath(file),'utf8'));} catch {}
     }
@@ -117,7 +118,7 @@ export function createStore(file,onChange,{activity}={}) {
     if (!envelope) return;
     const opening = envelope,found = await openLock(opening.lock,passphrase);if (!envelope) return;
     key = found;lock = opening.lock;
-    if (!error) try {parse(unsealText(key,opening));} catch {error = READ_ERROR;}
+    if (!error) try {parse(unsealText(key,opening));} catch (failure) {error = READ_ERROR;log.error('Unlocked workspace could not be read',reason(failure));}
     envelope = null;opened();
   }
   function read() {return envelope ? {error:'Crumbs is locked.'} : error ? {error} : {data:structuredClone(data)};}
@@ -129,14 +130,14 @@ export function createStore(file,onChange,{activity}={}) {
       if (error && existsSync(file)) copyFileSync(file,base(file)+`.damaged-${Date.now()}.json`,constants.COPYFILE_EXCL);
       replaceFile(file,encode(text));
     }
-    catch {throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
+    catch (failure) {log.error('Workspace save failed',reason(failure));throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
     activity?.recordChanges(data,value,{restoring,workspaceStamp:activityStamp()});
   }
   function write(next,sender,{restoring=false}={}) {
     if (envelope) throw Error('Crumbs is locked.');
     let validated = structuredClone(validateData(next));
     if (!error && usesNewFields(validated) && !usesNewFields(data)) backUpBeforeNewFields();
-    try {validated = {...separateImages(validated),version:2};} catch {throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
+    try {validated = {...separateImages(validated),version:2};} catch (failure) {log.error('Saving a screenshot file failed',reason(failure));throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
     persist(validated,{restoring});data = validated;error = '';
     onChange?.(structuredClone(data),sender); return {ok:true,data:structuredClone(data)};
   }
@@ -170,23 +171,23 @@ export function createStore(file,onChange,{activity}={}) {
     if (key) throw Error('A passphrase is already on.');
     const created = await createLock(passphrase);key = created.key;lock = created.lock;
     try {persist(data);} catch (failure) {key = lock = null;throw failure;}
-    try {protectFiles();} catch {return {warning:INCOMPLETE};}
+    try {protectFiles();} catch (failure) {log.warn('Encrypting files after turning on the passphrase failed',reason(failure));return {warning:INCOMPLETE};}
     return {};
   });
   const changePassphrase = (current,passphrase)=>changeLock(async()=>{
     if (!key) throw Error('No passphrase is set.');
     await openLock(lock,current);const previous = lock;lock = (await createLock(passphrase,key)).lock;
     try {persist(data);} catch (failure) {lock = previous;throw failure;}
-    try {protectFiles();} catch {return {warning:'The passphrase changed, but some older copies could not be updated yet. Crumbs will finish the next time it starts.'};}
+    try {protectFiles();} catch (failure) {log.warn('Re-encrypting older copies after a passphrase change failed',reason(failure));return {warning:'The passphrase changed, but some older copies could not be updated yet. Crumbs will finish the next time it starts.'};}
     return {};
   });
   const disableLock = current=>changeLock(async()=>{
     if (!key) throw Error('No passphrase is set.');
     await openLock(lock,current);const previous = {key,lock};
     // Images first: if this stops halfway, the workspace is still locked and startup encrypts them again.
-    try {for (const name of imageFiles()) {const bytes = readFileSync(name);if (isSealed(bytes)) replaceFile(name,unseal(key,bytes));}} catch {throw Error('Some screenshots could not be unlocked. The passphrase is still on.');}
+    try {for (const name of imageFiles()) {const bytes = readFileSync(name);if (isSealed(bytes)) replaceFile(name,unseal(key,bytes));}} catch (failure) {log.error('Decrypting screenshots failed',reason(failure));throw Error('Some screenshots could not be unlocked. The passphrase is still on.');}
     key = lock = null;try {persist(data);} catch (failure) {({key,lock} = previous);throw failure;}
-    for (const copy of siblings()) try {const sealed = readEnvelope(readFileSync(copy,'utf8'));if (sealed) replaceFile(copy,unsealText(previous.key,sealed));} catch {}
+    for (const copy of siblings()) try {const sealed = readEnvelope(readFileSync(copy,'utf8'));if (sealed) replaceFile(copy,unsealText(previous.key,sealed));} catch (failure) {log.warn('Decrypting an older copy failed',reason(failure));}
     return {};
   });
 

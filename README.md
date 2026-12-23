@@ -2,7 +2,13 @@
 
 A Windows desktop app for tasks, notes, and screenshots. Plan work on a calendar, turn note passages into tasks, and keep a calendar widget or sticky note nearby. Data stays on your computer; no account or remote service is required.
 
-Current source version: **2.1.1**. See the [changelog](CHANGELOG.md) and [release notes](docs/releases/README.md) for changes by version.
+Current version: **2.1.1**.
+
+## Download
+
+Get the latest Windows x64 build from the [GitHub Releases page](https://github.com/byte-sizedBurger32/crumbs-desktop/releases). Extract the zip and run `Crumbs-win32-x64/Crumbs.exe`.
+
+Builds are unsigned, so Windows SmartScreen shows "Windows protected your PC" on first launch. Choose **More info**, then **Run anyway**. Before running, compare the zip's SHA256 with the `.sha256` file attached to the release (`Get-FileHash Crumbs-*.zip`).
 
 ## Features
 
@@ -23,43 +29,57 @@ Current source version: **2.1.1**. See the [changelog](CHANGELOG.md) and [releas
 - Local autosave, JSON backup/restore, and Markdown export.
 - Select existing tags or type new ones, paste screenshots directly into notes, and create tasks from images.
 
-## Run or build
+## Requirements
 
-A packaged build runs from `Crumbs-win32-x64/Crumbs.exe`. Keep the whole folder together. It includes its runtime; using it does not require Node.js, a browser, a server, or an internet connection.
+- Windows x64.
+- To run a downloaded build: nothing else. The app folder includes its runtime and needs no Node.js, browser, server, or internet connection.
+- To run or build from source: Node.js and npm (tested with Node.js 24.16.0). The Windows helper is compiled with the .NET Framework 4 compiler that ships with Windows; build output goes to `output/` and `dist/`.
 
-Build output is excluded from Git. Cloning this repository does not include an executable. For development, use Windows x64 with Node.js and npm:
+## Run or build from source
+
+Cloning this repository does not include an executable. From the project folder:
 
 ```powershell
 npm ci
 npm start
 ```
 
+To build your own app folder:
+
 ```powershell
-npm test
 npm run package
 ```
 
-The development environment has been validated with Node.js 24.16.0. Browser workflow tests require Microsoft Edge. Quit the packaged app before rebuilding it. Output goes to `dist/Crumbs-win32-x64/Crumbs.exe`.
+Quit Crumbs before rebuilding it. Output goes to `dist/Crumbs-win32-x64/Crumbs.exe`; keep the whole `Crumbs-win32-x64` folder together. After building, `./scripts/desktop-shortcut.ps1` creates an optional desktop shortcut.
 
-After building, `./scripts/desktop-shortcut.ps1` creates the optional desktop shortcut. Closing the main window keeps Crumbs in the tray; use **... > Quit Crumbs** to exit. Reminders require the app to remain running.
+Closing the main window keeps Crumbs in the tray; use **... > Quit Crumbs** to exit. Reminders require the app to remain running.
+
+## Your data
+
+Crumbs keeps everything in `%APPDATA%/Crumbs/` on your computer. Use **... > Export workspace** for a portable JSON backup and **... > Restore workspace** to bring one back. An optional passphrase lock encrypts tasks, notes, and screenshots. See [Data and backups](docs/DATA_AND_BACKUPS.md) for the files, backups, limits, and the passphrase lock.
+
+## Privacy and security
+
+Crumbs has no account, cloud sync, or telemetry. It writes a local diagnostic log of errors that is never sent anywhere. To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [Changelog](CHANGELOG.md) | Changes grouped by release |
-| [Release notes](docs/releases/README.md) | Scope, compatibility, and verification for each version |
-| [User guide](docs/USER_GUIDE.md) | Tasks, calendars, notes, screenshots, and reminders |
-| [Data and backups](docs/DATA_AND_BACKUPS.md) | Local files, export, restore, and limits |
-| [Development](docs/DEVELOPMENT.md) | Setup, tests, and packaging |
-| [Architecture](docs/ARCHITECTURE.md) | Modules, windows, and data flow |
-| [Release process](docs/RELEASING.md) | Versioning, tags, and GitHub publication |
-| [Contributing](CONTRIBUTING.md) | Issues and proposed changes |
-
-The [original overview](TASK_TRACKER_OVERVIEW.md) records the brief. The [design review](review/DESIGN_REVIEW.md) preserves historical decisions and reversible implementation diffs; it is not the current usage guide.
+| [User guide](docs/USER_GUIDE.md) | Tasks, calendars, notes, screenshots, PAN, and reminders |
+| [Data and backups](docs/DATA_AND_BACKUPS.md) | Local files, export, restore, passphrase lock, and limits |
+| [Security policy](SECURITY.md) | Supported versions and how to report a vulnerability |
 
 ## Current limits
 
-Builds are unsigned unless you supply a [code-signing certificate](docs/RELEASING.md#signing). The distribution is a Windows x64 app folder, without an installer or auto-updater. Packaged builds enable Windows sign-in startup on first launch; this can be disabled in Quick access settings. Tasks use local times and must start and end on the same day. Schedules can repeat weekly or monthly, or occur once; individual tasks do not recur. There is no cloud sync. Encryption is off until you set a passphrase. Crumbs keeps one local copy of the workspace from the last successful start, which does not replace an exported backup. JSON is the supported restore format.
+Builds are unsigned. The distribution is a Windows x64 app folder, without an installer or auto-updater. Packaged builds enable Windows sign-in startup on first launch; this can be disabled in Quick access settings. Tasks use local times and must start and end on the same day. Schedules can repeat weekly or monthly, or occur once; individual tasks do not recur. There is no cloud sync. Encryption is off until you set a passphrase. Crumbs keeps one local copy of the workspace from the last successful start, which does not replace an exported backup. JSON is the supported restore format.
 
 Windows controls notification banners and sounds. See [notification troubleshooting](docs/USER_GUIDE.md#task-reminders) if a reminder appears only in Notification Center.
+
+## License
+
+Crumbs is released under the MIT License. See [LICENSE](LICENSE).
+
+## Acknowledgements
+
+Built with AI assistance (Claude). PAN artwork created with the help of Claude.

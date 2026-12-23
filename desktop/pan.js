@@ -1,6 +1,7 @@
 import {BrowserWindow,ipcMain,screen} from 'electron';
 import path from 'node:path';
 import {GRID,PIXEL_SCALE,CELEBRATE_MS,DEFAULT_SKIN} from '../pan-skins.js';
+import {silentLog} from './log.js';
 
 export const PAN_SIZE={width:GRID.width*PIXEL_SCALE,height:GRID.height*PIXEL_SCALE};
 export const WINDOW_SIZE={width:340,height:PAN_SIZE.height+300};
@@ -23,7 +24,7 @@ export function panLayout(position,area) {
 }
 
 /** The overlay: one transparent window that never takes focus and only ever receives display-safe text. */
-export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>{},getMenuText=()=>'',onUnavailable=()=>{},hideWindow=false}) {
+export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>{},getMenuText=()=>'',onUnavailable=()=>{},hideWindow=false,log=silentLog}) {
   let win=null,windowDisplay=null,loaded=false,failedAt=-Infinity,error='',bubble=null,pending=null,resting=false,fullScreen=false,celebrating=false,celebrateTimer,layout=null,drag=null,stopped=false,shape=[];
   const enabled=()=>getSettings().notificationStyle==='pan',wanted=()=>enabled()&&!fullScreen&&(getSettings().panVisible!==false||!!bubble);
   const available=()=>!stopped&&enabled()&&Date.now()-failedAt>=RETRY_MS;
@@ -59,7 +60,7 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
       created.webContents.on('will-navigate',event=>event.preventDefault());created.webContents.setWindowOpenHandler(()=>({action:'deny'}));
       created.webContents.on('did-fail-load',(_event,_code,message)=>mine(message || 'it did not load'));
       created.webContents.on('preload-error',()=>mine('it did not load'));
-      created.webContents.on('render-process-gone',()=>mine('it stopped unexpectedly'));
+      created.webContents.on('render-process-gone',(_event,details)=>{log.error('PAN window renderer stopped',{reason:details?.reason,exitCode:details?.exitCode});mine('it stopped unexpectedly');});
       created.on('unresponsive',()=>mine('it stopped responding'));
       created.on('closed',()=>mine('its window closed'));
       created.loadURL('crumbs://app/pan.html').catch(()=>{});

@@ -1,24 +1,24 @@
 {
   "name": "crumbs",
-  "private": true,
-  "version": "2.1.1",
+  "version": "2.1.2",
+  "description": "A local desktop task tracker with linked notes",
+  "license": "MIT",
+  "author": "byte-sizedBurger32",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/byte-sizedBurger32/crumbs-desktop.git"
+  },
   "type": "module",
   "main": "desktop/main.js",
   "productName": "Crumbs",
-  "description": "A local desktop task tracker with linked notes",
   "scripts": {
     "start": "electron .",
-    "pan:demo": "node scripts/pan-demo.js",
-    "dev:web": "node server.js",
-    "package": "node scripts/package.js",
-    "build:icon": "node scripts/build-icon.js",
-    "test": "node --test --test-concurrency=1 test/*.test.js",
     "prestart": "node scripts/build-windows-bridge.js",
+    "package": "node scripts/package.js",
     "build:windows": "node scripts/build-windows-bridge.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
-    "@playwright/test": "^1.66.1",
     "electron": "^45.8.2"
   }
 }

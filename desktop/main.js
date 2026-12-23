@@ -8,7 +8,8 @@ import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
 import {createPatterns} from './pan-patterns.js';
-import {skinFiles} from '../pan-skins.js';
+import {APP_FILES} from '../app-files.js';
+import {createLog} from './log.js';
 import {createCompanions} from './companions.js';
 import {STARTUP_ARGUMENT} from './startup.js';
 import {createWindowsBridge} from './windows-bridge.js';
@@ -19,9 +20,31 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 app.setName('Crumbs');app.setAppUserModelId(APP_ID);
 if(process.platform==='win32')app.setToastActivatorCLSID(TOAST_CLSID);
 if (process.env.CRUMBS_TEST_DATA) app.setPath('userData',process.env.CRUMBS_TEST_DATA);
+// Local diagnostics only: what failed and why, never workspace contents. See docs/DATA_AND_BACKUPS.md.
+const log=createLog(path.join(app.getPath('userData'),'logs'));
+process.on('uncaughtException',error=>{
+  log.error('Uncaught exception',error);
+  // Electron shows this dialog and keeps running when the app has no listener of its own; keep that behaviour.
+  try {dialog.showErrorBox('A JavaScript error occurred in Crumbs',`${error?.stack || error}\n\nDetails were saved to ${log.file}`);} catch {}
+});
+process.on('unhandledRejection',failure=>{log.error('Unhandled promise rejection',failure);console.error('Unhandled promise rejection:',failure);});
+app.on('child-process-gone',(_event,details)=>log.warn('Child process stopped',{type:details.type,reason:details.reason,exitCode:details.exitCode,name:details.name,serviceName:details.serviceName}));
 protocol.registerSchemesAsPrivileged([{scheme:'crumbs',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const BRIEF_DELAY_MS=10000,PATTERN_GAP_MS=15000;
 let window,desktop,reminders,pan,brief,patterns,windows,unlockWindow,createMainWindow,mainLoaded=false,mainReady=false;
+// A crashed Crumbs window reloads once; a second crash within 30 seconds is only logged, so a page that keeps crashing cannot loop.
+const RELOAD_GAP_MS=30000,reloadedAt=new Map();let quitting=false;
+app.on('before-quit',()=>{quitting=true;});
+app.on('render-process-gone',(_event,contents,details)=>{
+  const win=BrowserWindow.fromWebContents(contents);
+  const kind=!win ? null : win===window ? 'Main' : win===unlockWindow ? 'Unlock' : desktop?.ownWindows().includes(win) ? 'Companion' : null;
+  if (!kind) return; // PAN logs and replaces its own window.
+  log.error(`${kind} window renderer stopped`,{reason:details.reason,exitCode:details.exitCode});
+  if (quitting || details.reason==='clean-exit' || win.isDestroyed()) return;
+  const now=Date.now();
+  if (now-(reloadedAt.get(contents.id) || 0)<RELOAD_GAP_MS) {log.warn(`${kind} window was not reloaded again within 30 seconds`);return;}
+  reloadedAt.set(contents.id,now);log.info(`${kind} window reloaded`);contents.reload();
+});
 function loadMain() {
   if (!window) createMainWindow();
   if (!mainLoaded) {
@@ -33,7 +56,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',(_event,args)=>{if(args.includes(STARTUP_ARGUMENT))return;if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
   app.whenReady().then(()=>{
-    const allowed = new Set(['index.html','workspace.css','workspace.js','model.js','calendar.js','anchors.js','notes.js','schedule.js','week-view.js','sync.js','companion.html','companion.css','companion.js','attachments.js','screenshot-ui.js','screenshots.css','date-picker.js','date-picker.css','time-picker.js','time-picker.css','note-images.js','rich-note-editor.js','note-selection.js','note-formatting.js','note-document.js','image-markup.js','note-document.css','reminders.js','media-controls.js','media-controls.css','notification-inbox.js','notification-inbox.css','schedules.js','schedule-ui.js','schedule-ui.css','unlock.html','unlock.js','unlock.css','tag-input.js','tag-input.css','calendar-filters.js','all-day-reminder.js','task-color.js','task-color.css','sensitive-field.js','pan.html','pan.css','pan.js','pan-skins.js','pan-templates.js','pan-privacy.js','pan-brief.js',...skinFiles()]);
+    log.info(`Crumbs ${app.getVersion()} started`);
+    const allowed = APP_FILES;
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host === 'app' && file.startsWith('image/')) {
@@ -45,7 +69,7 @@ else {
     });
     const activity=createActivityLog(path.join(app.getPath('userData'),'pan-activity.json'),{onStatus:()=>desktop?.broadcastSettings()});
     let openTasks=new Set();const trackOpenTasks=data=>{openTasks=new Set((data?.tasks || []).filter(task=>!task.completed).map(task=>task.id));};
-    const store = createStore(path.join(app.getPath('userData'),'workspace.json'),(data,sender)=>{desktop?.broadcast(data,sender);const finished=data.tasks.some(task=>task.completed&&openTasks.has(task.id));trackOpenTasks(data);if(finished)pan?.celebrate();reminders?.refresh();},{activity});
+    const store = createStore(path.join(app.getPath('userData'),'workspace.json'),(data,sender)=>{desktop?.broadcast(data,sender);const finished=data.tasks.some(task=>task.completed&&openTasks.has(task.id));trackOpenTasks(data);if(finished)pan?.celebrate();reminders?.refresh();},{activity,log});
     ipcMain.handle('lock:unlock',async(event,passphrase)=>{
       if (!unlockWindow || event.sender !== unlockWindow.webContents || !store.locked()) return {error:'Unrecognized window.'};
       try {await store.unlock(passphrase);} catch(error) {return {error:error.message};}
@@ -135,7 +159,7 @@ else {
     windows=createWindowsBridge({root,onMedia:state=>{for(const win of desktop.ownWindows())win.webContents.send('media:changed',state);}});
     trackOpenTasks(store.read().data);
     const queue=createPanQueue(path.join(app.getPath('userData'),'pan-reminders.json'));
-    pan=createPan({root,getSettings:desktop.panSettings,savePosition:panPosition=>desktop.setPan({panPosition}),hideWindow:!!process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_SHOW!=='1',
+    pan=createPan({root,getSettings:desktop.panSettings,savePosition:panPosition=>desktop.setPan({panPosition}),hideWindow:!!process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_SHOW!=='1',log,
       onAction:(id,action,value)=>{if(!brief.handle(id,action)&&!patterns.handle(id,action))reminders?.handlePan(id,action,value);},onCommand:command=>command==='open'?desktop.showMain():command==='brief'?brief.reopen():desktop.setPan({panVisible:false}),getMenuText:()=>brief.greeting(),onUnavailable:()=>setImmediate(()=>reminders?.refresh())});
     app.on('before-quit',()=>pan.stop());
     brief=createBrief({store,activity,pan,getSettings:desktop.panSettings,saveDay:panBriefDay=>{try{desktop.setPan({panBriefDay});}catch{}},openList:()=>desktop.showMain({showBrief:true}),onClose:()=>{if(patternGap)patterns.settle();},refresh:()=>reminders?.refresh()});

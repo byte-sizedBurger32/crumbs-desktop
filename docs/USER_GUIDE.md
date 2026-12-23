@@ -1,6 +1,6 @@
 # Using Crumbs
 
-The running app version appears beside the Crumbs name in the main window and in companion headers, starting with v1.10.0.
+The running app version appears beside the Crumbs name in the main window and in companion headers.
 
 ## Tasks and calendars
 
@@ -58,7 +58,7 @@ Resize the widget and scroll its content vertically. **+ Sticky note** creates a
 
 **Alt+Space** opens centered quick capture while Crumbs is running. Escape dismisses the panel and retains its draft. Change the shortcut or widget startup preference in **... > Quick access settings**. Opening a sticky from a note edits that same note. Closing a sticky does not delete its note.
 
-Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Packaged Windows builds enable **Start with Windows** on first launch. After signing in following a shutdown or restart, Crumbs opens the calendar widget first and loads the main workspace when you open it. Startup uses a task for your Windows user with no configured delay, rather than the delayed Run entry used by v1.9. Registration runs in the background. If Windows rejects the task, Crumbs keeps standard startup and shows an explanation in Quick access settings. Turn this off in **... > Quick access settings**. **Open widget with Crumbs** separately controls widget creation on a manual launch. If the workspace has a passphrase lock, unlock it before the widget opens. Keep the app folder in a permanent location; after moving it, launch Crumbs once to update its startup path. Use the in-app startup toggle to enable or disable startup; the current-user task is also visible as **Crumbs Startup** followed by your user SID in Task Scheduler. Development and automated test runs do not register Windows startup.
+Closing the main window hides it in the tray. The tray menu can reopen Crumbs, quick capture, the widget, or a sticky. Use **Quit Crumbs** to exit fully. Packaged Windows builds enable **Start with Windows** on first launch. After signing in following a shutdown or restart, Crumbs opens the calendar widget first and loads the main workspace when you open it. Startup uses a task for your Windows user with no configured delay. Registration runs in the background. If Windows rejects the task, Crumbs keeps standard startup and shows an explanation in Quick access settings. Turn this off in **... > Quick access settings**. **Open widget with Crumbs** separately controls widget creation on a manual launch. If the workspace has a passphrase lock, unlock it before the widget opens. Keep the app folder in a permanent location; after moving it, launch Crumbs once to update its startup path. Use the in-app startup toggle to enable or disable startup; the current-user task is also visible as **Crumbs Startup** followed by your user SID in Task Scheduler.
 
 ## Passphrase lock
 
@@ -127,7 +127,7 @@ Known browsers and music players are included; game and unknown application exec
 
 For portable backups and recovery, see [data and backups](DATA_AND_BACKUPS.md).
 
-### v1.11 note and schedule controls
+### Note and schedule controls
 
 Use the note formatting toolbar for bold, italic, underline, lists, checkboxes, and tables; Preview displays the formatting. Choose a note font, or use the zoom buttons, Ctrl+plus/minus/0, or Ctrl+wheel over the note to change its zoom. Arrow keys move from text to an inline screenshot and on to the next text block. Select text and choose **Add passage to existing task…** to keep another precise reference in that task.
 
@@ -135,13 +135,13 @@ Schedules accept details and links. Open a particular date in Calendar or Schedu
 
 New reminders open the inbox overlay in app windows already running without opening the main window. The newest row has a distinct background and bold title. Click the bell again or press Escape to close it. Settings → Reminder sound chooses female/male narration, Windows sound, or silence; Preview voice identifies the installed voice used and reports a default-voice fallback when needed.
 
-### v1.12: linked tasks and selection
+### Linked tasks and selection
 
 A note’s Linked tasks list shows active tasks. Completing one keeps the note link but hides it from this list. Reopen it in Completed to show it here again.
 
 In Document, drag across text blocks and screenshots, extend selection with Shift+arrows, or press Ctrl+A to select the whole note body. Selected images receive a tint and outline. Copy/cut, delete, typing, plain-text paste, and formatting act on the mixed selection; removing an image from the page keeps its attachment in Screenshots. Ctrl+Z undoes the document-range edit. Escape clears the selection. Preview also highlights selected screenshots and supports image-only passage links.
 
-### v1.12: direct note formatting
+### Direct note formatting
 
 Select text and choose Bold, Italic, or Underline (Ctrl+B/I/U). The note switches to Rich text so formatting is visible and editable without Preview. Markdown switches to source editing; Rich text returns to the visual editor. Checkbox items can be clicked, and tables contain editable cells. Clicking in a table shows row and column controls. Tab moves to the next cell and adds a row when needed. Ctrl+Z undoes edits and formatting; Ctrl+Shift+Z redoes them.
 

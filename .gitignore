@@ -1,3 +1,10 @@
 node_modules/
 output/
 dist/
+.env
+.env.*
+*.log
+.vscode/
+*.asar
+*.pfx
+Thumbs.db
