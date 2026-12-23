@@ -23,7 +23,7 @@
 
 <br>
 
-<img src="docs/images/demo.gif" alt="Crumbs in action: adding a task with Ctrl+N, ticking a note checklist, and PAN showing the morning brief" width="800">
+<img src="docs/images/demo.gif" alt="Crumbs in action: quick add, tags, notes, screenshots, dark mode, calendar widget, sticky notes, media controls, and PAN reminders" width="800">
 
 </div>
 
