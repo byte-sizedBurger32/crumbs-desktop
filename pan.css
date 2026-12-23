@@ -28,7 +28,5 @@ button.primary {background:var(--accent);border-color:var(--accent);color:var(--
 :root[data-theme=dark] #error {color:#ef9b8e}
 @media (forced-colors:active) {#bubble {background:Canvas;border-color:CanvasText}}
 
-.festive {padding:2px 0;font-size:11px;line-height:1.4}.festive summary {cursor:pointer;color:var(--accent)}.festive p {margin:4px 0}.festive.is-special summary {font-weight:700}
-
-#bubble:has(.festive) li {padding-block:2px}
-#bubble:has(.festive) li .item {padding-block:2px}
+.greeting-message {margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+.greeting-open {color:var(--accent)}

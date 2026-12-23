@@ -1,7 +1,7 @@
 import {SKINS,GRID,PIXEL_SCALE,BLINK_MS,BLINK_EVERY_MS} from './pan-skins.js';
 import {LABELS,PATTERN_LABELS} from './pan-templates.js';
 const bubble=document.querySelector('#bubble'),character=document.querySelector('#character'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let state=null,menu=false,menuText='',choosing=false,drawn='',blinkTimer,press=null,leaveTimer,silhouette=[],sentShape='';
+let state=null,menu=false,menuText='',choosing=false,showingGreeting=false,drawn='',blinkTimer,press=null,leaveTimer,silhouette=[],sentShape='';
 const element=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
 const button=(text,onclick,className='')=>element('button',text,{type:'button',onclick,className});
 const source=(file,skin=SKINS[state.skin])=>skin.folder+file;
@@ -41,20 +41,32 @@ function scheduleBlink() {
   blinkTimer=setTimeout(()=>{show(pose.blink);blinkTimer=setTimeout(()=>{show(pose.image);scheduleBlink();},BLINK_MS);},low+Math.random()*(high-low));
 }
 function send(action,value){window.pan.action(state.bubble.id,action,value);}
+function showGreeting(open){
+  showingGreeting=open;
+  drawBubble();
+  bubble.querySelector(open?'.greeting-back':'.greeting-open')?.focus({preventScroll:true});
+}
 function drawBrief({heading,rows,recap,festive}) {
   const parts=[element('h1',heading)],actions=element('div','',{className:'actions'});
-  if(festive){const greeting=element('details','',{className:festive.special?'festive is-special':'festive'});greeting.append(element('summary',festive.title+(festive.special?' · A wish from PAN':' · A joke from PAN')),element('p',festive.joke));parts.push(greeting);}
   if(rows.length){
     const list=document.createElement('ul');
     for(const row of rows){const line=document.createElement('li'),item=element('div','',{className:'item'});item.append(element('span',row.title),element('small',row.detail));line.append(item);list.append(line);}
     parts.push(list);actions.append(button(LABELS.seeAll,()=>send('see-all'),'primary'));
   }
   if(recap)parts.push(element('p',recap,{className:'recap'}));
+  if(festive)actions.append(button(festive.special?'Holiday greeting':'Read joke',()=>showGreeting(true),'greeting-open'));
   actions.append(button(LABELS.gotIt,()=>send('got-it')));parts.push(actions);return parts;
+}
+function drawGreeting({title,joke}) {
+  const actions=element('div','',{className:'actions'});
+  actions.append(button('Back to brief',()=>showGreeting(false),'greeting-back'),button(LABELS.gotIt,()=>send('got-it'),'primary'));
+  return [element('h1',title),element('p',joke,{className:'greeting-message'}),actions];
 }
 function drawBubble() {
   const current=state.bubble,parts=[];
-  if(current?.kind==='brief')parts.push(...drawBrief(current));
+  const greeting=current?.kind==='brief'&&showingGreeting&&current.festive;
+  if(greeting)parts.push(...drawGreeting(greeting));
+  else if(current?.kind==='brief')parts.push(...drawBrief(current));
   else if(current?.kind==='pattern'){
     const actions=element('div','',{className:'actions choices'});actions.append(...current.choices.map((choice,index)=>button(PATTERN_LABELS[choice],()=>send(choice),index?'':'primary')));
     parts.push(element('h1',current.heading),element('p',current.detail),...(current.error?[element('p',current.error,{id:'error'})]:[]),actions);
@@ -81,7 +93,7 @@ function drawBubble() {
     const actions=element('div','',{className:'actions'}),run=command=>()=>{menu=false;drawBubble();window.pan.command(command);};
     actions.append(button(LABELS.openCrumbs,run('open'),'primary'),button(LABELS.brief,run('brief')),button(LABELS.hide,run('hide')));parts.push(...(menuText?[element('h1',menuText)]:[]),actions);
   }
-  bubble.replaceChildren(...parts);bubble.hidden=!parts.length;outline();
+  bubble.replaceChildren(...parts);bubble.hidden=!parts.length;bubble.scrollTop=0;outline();
 }
 // Leave time to cross the gap between PAN and its menu.
 document.documentElement.addEventListener('mouseenter',()=>clearTimeout(leaveTimer));
@@ -108,7 +120,7 @@ window.pan.onState(next=>{
   document.documentElement.dataset.theme=next.theme==='dark'?'dark':'light';document.body.dataset.vertical=next.vertical;document.body.dataset.horizontal=next.horizontal;size();
   if(previous?.pose!==next.pose||previous?.skin!==next.skin){show(SKINS[next.skin].poses[next.pose].image);document.body.dataset.pose=next.pose;scheduleBlink();}
   const stamp=JSON.stringify(next.bubble);
-  if(stamp!==drawn){drawn=stamp;choosing=false;if(next.bubble)menu=false;drawBubble();}
+  if(stamp!==drawn){drawn=stamp;choosing=false;if(previous?.bubble?.id!==next.bubble?.id)showingGreeting=false;if(next.bubble)menu=false;drawBubble();}
   // Confirm after drawing. Frames can pause while a window is first shown, so a short timer backs them up.
   if(next.bubble){const {id}=next.bubble,confirm=()=>window.pan.shown(id);requestAnimationFrame(confirm);setTimeout(confirm,250);}
 });
