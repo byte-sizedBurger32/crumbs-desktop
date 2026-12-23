@@ -23,7 +23,7 @@
 
 <br>
 
-<img src="docs/images/main-window.png" alt="The Crumbs main window: a December month calendar with colored tasks, and a side panel listing today's and overdue tasks" width="800">
+<img src="docs/images/demo.gif" alt="Crumbs in action: adding a task with Ctrl+N, ticking a note checklist, and PAN showing the morning brief" width="800">
 
 </div>
 
