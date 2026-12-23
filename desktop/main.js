@@ -8,12 +8,12 @@ import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
 import {createPatterns} from './pan-patterns.js';
-import {APP_FILES} from '../app-files.js';
+import {appFilePath} from './app-files.js';
 import {createLog} from './log.js';
 import {createCompanions} from './companions.js';
 import {STARTUP_ARGUMENT} from './startup.js';
 import {createWindowsBridge} from './windows-bridge.js';
-import {MAX_TRANSFER_BYTES} from '../attachments.js';
+import {MAX_TRANSFER_BYTES} from '../src/attachments.js';
 import {createReminders,registerNotificationShortcut,APP_ID,TOAST_CLSID} from './reminders.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -57,15 +57,15 @@ else {
   app.on('second-instance',(_event,args)=>{if(args.includes(STARTUP_ARGUMENT))return;if(desktop)desktop.showMain();else if(unlockWindow){if(unlockWindow.isMinimized())unlockWindow.restore();unlockWindow.focus();}});
   app.whenReady().then(()=>{
     log.info(`Crumbs ${app.getVersion()} started`);
-    const allowed = APP_FILES;
     protocol.handle('crumbs',request=>{
       const url = new URL(request.url),file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       if (url.host === 'app' && file.startsWith('image/')) {
         const name = file.slice(6),bytes = store.image(name);
         return bytes ? new Response(bytes,{headers:{'Content-Type':name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}}) : new Response('Not found',{status:404});
       }
-      if (url.host !== 'app' || !allowed.has(file)) return new Response('Not found',{status:404});
-      return net.fetch(pathToFileURL(path.join(root,file)).toString());
+      const source = url.host === 'app' ? appFilePath(root,file) : null;
+      if (!source) return new Response('Not found',{status:404});
+      return net.fetch(pathToFileURL(source).toString());
     });
     const activity=createActivityLog(path.join(app.getPath('userData'),'pan-activity.json'),{onStatus:()=>desktop?.broadcastSettings()});
     let openTasks=new Set();const trackOpenTasks=data=>{openTasks=new Set((data?.tasks || []).filter(task=>!task.completed).map(task=>task.id));};

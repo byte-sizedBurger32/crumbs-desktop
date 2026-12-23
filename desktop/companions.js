@@ -2,13 +2,13 @@ import {app,BrowserWindow,Menu,Tray,globalShortcut,screen,nativeTheme,ipcMain} f
 import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {textAnchor} from '../anchors.js';
-import {attachScreenshots} from '../attachments.js';
-import {parseTags} from '../tag-input.js';
+import {textAnchor} from '../src/anchors.js';
+import {attachScreenshots} from '../src/attachments.js';
+import {parseTags} from '../src/tag-input.js';
 import {configureStartup,STARTUP_ARGUMENT,STARTUP_REGISTRATION_VERSION} from './startup.js';
 import {validActivityRetention} from './pan-activity.js';
 import {validClock,validNudgeLimit} from './pan-reminders.js';
-import {inheritedPrivacy} from '../pan-privacy.js';
+import {inheritedPrivacy} from '../src/pan-privacy.js';
 
 export function createCompanions({root,store,getMain,loadMain=()=>false,activity,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false,previewVoice=()=>Promise.resolve(),onPanChanged=()=>{},showBrief=()=>''}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');

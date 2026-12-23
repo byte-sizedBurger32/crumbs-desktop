@@ -1,8 +1,8 @@
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {reminderCandidates,taskReminder,taskFollowUp,pendingReminders,pendingFollowUps} from '../reminders.js';
-import {scheduleOccurrences} from '../schedules.js';
-import {dateKey,addDays} from '../calendar.js';
+import {reminderCandidates,taskReminder,taskFollowUp,pendingReminders,pendingFollowUps} from '../src/reminders.js';
+import {scheduleOccurrences} from '../src/schedules.js';
+import {dateKey,addDays} from '../src/calendar.js';
 
 const MINUTE=60000,HOUR=3600000,DAY=86400000,GAP=90000,KEEP_DAYS=30;
 export const SNOOZE_CHOICES=['15m','1h','tomorrow'];

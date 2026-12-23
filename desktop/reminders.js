@@ -1,10 +1,10 @@
 import {app,Notification,powerMonitor,shell} from 'electron';
 import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
 import path from 'node:path';
-import {pendingReminders,taskReminder,taskIdFromActivation,taskFollowUp,pendingFollowUps,reminderCandidates} from '../reminders.js';
+import {pendingReminders,taskReminder,taskIdFromActivation,taskFollowUp,pendingFollowUps,reminderCandidates} from '../src/reminders.js';
 import {inQuietHours,reminderIdentity} from './pan-reminders.js';
-import {displayTitle} from '../pan-privacy.js';
-import {timingLine,groupHeading,moreLine} from '../pan-templates.js';
+import {displayTitle} from '../src/pan-privacy.js';
+import {timingLine,groupHeading,moreLine} from '../src/pan-templates.js';
 import {ensureNotificationShortcut} from './notification-shortcut.js';
 export const APP_ID='local.crumbs.desktop';
 export const TOAST_CLSID='{B6F15C60-95FA-4ECF-9EF7-0E359F38C1A1}';

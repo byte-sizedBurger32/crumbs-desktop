@@ -1,6 +1,6 @@
-import {briefView,briefDue,menuText} from '../pan-brief.js';
-import {dateKey} from '../calendar.js';
-import {BRIEF_WAITS} from '../pan-templates.js';
+import {briefView,briefDue,menuText} from '../src/pan-brief.js';
+import {dateKey} from '../src/calendar.js';
+import {BRIEF_WAITS} from '../src/pan-templates.js';
 
 /**
  * Decides when the morning brief is on screen. Reminders always come first: the scheduler in

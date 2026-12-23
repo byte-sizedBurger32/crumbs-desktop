@@ -1,11 +1,11 @@
 import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,copyFileSync,openSync,fsyncSync,closeSync,readdirSync,statSync,unlinkSync,constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
-import {emptyData,validateData} from '../model.js';
-import {mergeWorkspace} from '../sync.js';
-import {usesNewFields} from '../pan-privacy.js';
-import {moveItemPassages} from '../anchors.js';
-import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../attachments.js';
+import {emptyData,validateData} from '../src/model.js';
+import {mergeWorkspace} from '../src/sync.js';
+import {usesNewFields} from '../src/pan-privacy.js';
+import {moveItemPassages} from '../src/anchors.js';
+import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../src/attachments.js';
 import {createLock,openLock,seal,unseal,isSealed,sealText,unsealText,readEnvelope} from './vault.js';
 import {silentLog,reason} from './log.js';
 // Flush before the rename so a power loss cannot leave an empty file in place of the workspace.

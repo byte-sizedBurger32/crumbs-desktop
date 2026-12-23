@@ -1,9 +1,9 @@
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {findPatterns,isPaused} from '../pan-patterns.js';
-import {displayTitle} from '../pan-privacy.js';
-import {patternText,droppedText,PATTERN_QUESTION,DROPPED_DETAIL} from '../pan-templates.js';
-import {dateKey,addDays} from '../calendar.js';
+import {findPatterns,isPaused} from '../src/pan-patterns.js';
+import {displayTitle} from '../src/pan-privacy.js';
+import {patternText,droppedText,PATTERN_QUESTION,DROPPED_DETAIL} from '../src/pan-templates.js';
+import {dateKey,addDays} from '../src/calendar.js';
 
 const DROPPED_MS=10000,TITLE_LIMIT=60;
 /**

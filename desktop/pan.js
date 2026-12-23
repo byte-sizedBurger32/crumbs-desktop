@@ -1,6 +1,6 @@
 import {BrowserWindow,ipcMain,screen} from 'electron';
 import path from 'node:path';
-import {GRID,PIXEL_SCALE,CELEBRATE_MS,DEFAULT_SKIN} from '../pan-skins.js';
+import {GRID,PIXEL_SCALE,CELEBRATE_MS,DEFAULT_SKIN} from '../src/pan-skins.js';
 import {silentLog} from './log.js';
 
 export const PAN_SIZE={width:GRID.width*PIXEL_SCALE,height:GRID.height*PIXEL_SCALE};
