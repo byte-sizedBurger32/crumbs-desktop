@@ -83,7 +83,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
   // PAN path: the durable queue decides what is owed; the overlay or a Windows notification displays it.
   let bubble=null,bubbleSequence=0,bubbleError='',refreshing=false;
   function rowsFor(data,entries,now){
-    return entries.flatMap(entry=>{const found=queue.current(data,entry);return found?[{entry,...found,title:displayTitle(found.item),detail:timingLine({...entry,schedule:entry.itemType==='schedule'},now),missed:entry.missed===true}]:[];});
+    return entries.flatMap(entry=>{const found=queue.current(data,entry);return found?[{entry,...found,title:displayTitle(found.item),detail:timingLine({...entry,schedule:entry.itemType==='schedule'},now),missed:entry.missed===true&&entry.start<=now}]:[];});
   }
   const reminderOf=row=>({...row.reminder,task:row.item});
   function deliverQueue(data,now,settings){

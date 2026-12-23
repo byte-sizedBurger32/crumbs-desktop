@@ -61,6 +61,15 @@ else {
     function restrict(win) {
       win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));win.webContents.session.setPermissionCheckHandler(()=>false);
       win.webContents.on('will-navigate',event=>event.preventDefault());
+      win.webContents.on('context-menu',(_event,params)=>{
+        if(!params.isEditable)return;
+        const entries=params.dictionarySuggestions.map(word=>({label:word,click:()=>win.webContents.replaceMisspelling(word)}));
+        if(params.misspelledWord&&!entries.length)entries.push({label:'No spelling suggestions',enabled:false});
+        if(params.misspelledWord)entries.push({label:'Add to dictionary',click:()=>win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord)});
+        if(entries.length)entries.push({type:'separator'});
+        entries.push({role:'cut'},{role:'copy'},{role:'paste'},{type:'separator'},{role:'selectAll'});
+        Menu.buildFromTemplate(entries).popup({window:win});
+      });
     }
     function begin() {
     desktop = createCompanions({root,store,getMain:()=>window,loadMain,activity,onPreferencesChanged:()=>reminders?.refresh(),onPanChanged:()=>pan?.refresh(),showBrief:()=>brief?.reopen() ?? '',getNotificationStatus:()=>reminders?.status(),testNotification:()=>reminders?.test(),previewVoice:voice=>windows.speak(voice)});

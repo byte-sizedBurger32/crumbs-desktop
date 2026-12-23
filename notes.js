@@ -38,7 +38,7 @@ export function renderNote(body,attachments=[]) {
     const line=lines[index];
     if(/^\s*\|.*\|\s*$/.test(line)&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[index+1] || '')){
       if(inList){result+='</ul>';inList=false;}
-      const row=(text,base,tag)=>`<tr>${[...text.matchAll(/\|((?:\\.|[^|])*)(?=\|)/g)].map(cell=>{const raw=cell[1],trim=raw.length-raw.trimStart().length;return `<${tag}>${formatted(raw.trim(),base+cell.index+1+trim)}</${tag}>`;}).join('')}</tr>`;
+      const row=(text,base,tag)=>`<tr>${[...text.matchAll(/\|((?:\\.|[^|])*)(?=\|)/g)].map(cell=>{const raw=cell[1],trim=raw.length-raw.trimStart().length,start=base+cell.index+1+trim;const content=noteParts(raw.trim()).map(part=>{if(part.kind==='text')return formatted(part.text,start+part.start);const image=attachments.find(image=>image.id===part.id);return image?`<figure data-source-start="${start+part.start}" data-source-end="${start+part.end}"><img src="${escape(image.annotatedDataUrl||image.dataUrl)}" alt="${escape(image.name)}" width="${part.width}" draggable="false"></figure>`:'Screenshot removed';}).join('');return `<${tag}>${content}</${tag}>`;}).join('')}</tr>`;
       result+='<div class="note-table-scroll"><table><thead>'+row(line,offset,'th')+'</thead><tbody>';offset+=line.length+1+lines[index+1].length+1;index+=2;
       while(index<lines.length&&/^\s*\|.*\|\s*$/.test(lines[index])){result+=row(lines[index],offset,'td');offset+=lines[index].length+1;index++;}
       result+='</tbody></table></div>';index--;continue;

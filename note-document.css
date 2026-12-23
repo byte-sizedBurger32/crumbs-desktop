@@ -57,3 +57,9 @@
 /* Table controls float just above the table being edited instead of sitting at the top of the note. */
 .rich-table-tools.is-floating{position:fixed;z-index:30;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex-wrap:nowrap;width:max-content}
 .rich-table-tools.is-offscreen{visibility:hidden}
+
+#note-rich-editor input[type=checkbox] {margin-inline-end:10px}
+#note-rich-editor :is(td,th) .rich-image {display:block;max-width:100%;margin:8px 0}
+#note-rich-editor :is(td,th) .rich-image img {max-width:100%;height:auto}
+
+#note-rich-editor .preview-checkbox {display:block}

@@ -62,6 +62,7 @@ export function readRichNote(root,selection=window.getSelection()){
     if(node.nodeType!==Node.ELEMENT_NODE)return;
     const tag=node.tagName.toLowerCase();if(node.matches('figure[data-note-image]')){const start=body.length;emit(imagePlacement({id:node.dataset.noteImage,name:node.dataset.imageName||'Screenshot'},Number(node.dataset.width)||480));boundaries.set(node,[start,body.length]);images.push({node,start,end:body.length});return;}
     if(tag==='input'||tag==='button'||tag==='figcaption')return;
+    if(cell&&/^(p|div)$/.test(tag)){if(node.previousSibling)emit('<br>');children(node,true);return;}
     if(tag==='table'||tag==='ul'||tag==='ol'){block(node);return;}
     if(tag==='br'){emit(cell?'<br>':'\n');return;}
     const markers={b:['**','**'],strong:['**','**'],i:['*','*'],em:['*','*'],u:['<u>','</u>'],code:['`','`']};
@@ -190,9 +191,14 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
     if(event.key==='Tab'&&cell){event.preventDefault();const cells=[...cell.closest('table').querySelectorAll('td,th')],index=cells.indexOf(cell)+(event.shiftKey?-1:1);let next=cells[index];if(!next&&!event.shiftKey){activeTable=cell.closest('table');tableAction('row');next=activeTable.rows[activeTable.rows.length-1].cells[0];}if(next){const range=document.createRange();range.selectNodeContents(next);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);remember();}return;}
     if(event.key==='Enter'&&cell){event.preventDefault();edit(()=>document.execCommand('insertLineBreak'));return;}
     const p=selectionElement()?.closest('p');
+    const check=p?.querySelector(':scope > input[type=checkbox]'),selection=window.getSelection();
+    if(check&&selection.isCollapsed&&['Backspace','Delete'].includes(event.key)){
+      const range=selection.getRangeAt(0),prefix=range.cloneRange();prefix.selectNodeContents(p);prefix.setEnd(range.startContainer,range.startOffset);
+      if(!prefix.toString()&&(event.key==='Backspace'||range.startContainer===p&&range.startOffset===0)){event.preventDefault();edit(()=>check.remove());return;}
+    }
     if(event.key==='Enter'&&p?.querySelector(':scope > input[type=checkbox]')){event.preventDefault();edit(()=>{const next=document.createElement('p');if(p.textContent.trim()){const box=document.createElement('input');box.type='checkbox';box.contentEditable='false';next.append(box);}next.append(document.createElement('br'));if(p.textContent.trim())p.after(next);else p.replaceWith(next);const range=document.createRange();range.selectNodeContents(next);range.collapse(false);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);});}
   }
-  function paste(event){if(event.defaultPrevented||event.clipboardData.files.length)return;event.preventDefault();const rows=pastedRows(event.clipboardData);if(rows){edit(()=>document.execCommand('insertHTML',false,tableHTML(rows)));return;}edit(()=>document.execCommand('insertText',false,event.clipboardData.getData('text/plain')));}
+  function paste(event){if(event.defaultPrevented||event.clipboardData.files.length)return;event.preventDefault();const cell=selectionElement()?.closest('td,th');if(cell){const text=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n'),html=text.split('\n').map(line=>line.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]))).join('<br>');edit(()=>document.execCommand('insertHTML',false,html));return;}const rows=pastedRows(event.clipboardData);if(rows){edit(()=>document.execCommand('insertHTML',false,tableHTML(rows)));return;}edit(()=>document.execCommand('insertText',false,event.clipboardData.getData('text/plain')));}
   // Tables from spreadsheets or web pages arrive as HTML or tab-separated text; keep them as tables.
   function pastedRows(data){
     const html=data.getData('text/html');if(html&&html.length<2e6&&/<table/i.test(html)){const table=new DOMParser().parseFromString(html,'text/html').querySelector('table');const rows=table?[...table.rows].map(row=>[...row.cells].map(cell=>cell.textContent.replace(/\s+/g,' ').trim())):[];if(rows.length&&rows.some(row=>row.length>1))return rows;}
@@ -208,7 +214,7 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
       if(old?.contains(element))return;if(old)old.remove();
       const token=imagePlacement(image,Number(old?.dataset.width)||480),temporary=document.createElement('div');temporary.innerHTML=renderNote(token,[image]);const placed=temporary.firstChild;Object.assign(placed.dataset,{noteImage:image.id,imageName:image.name,width:Number(old?.dataset.width)||480});
       const block=element.closest('p,h1,h2,h3,h4,li'),table=element.closest('table'),other=element.closest('figure');
-      if(table)table.after(placed);else if(other)other.after(placed);else if(block&&editor.contains(block)){const tail=range.cloneRange();tail.setEnd(block,block.childNodes.length);const after=document.createElement('p');after.append(tail.extractContents());block.after(placed);if(after.textContent||after.querySelector('img'))placed.after(after);if(!block.textContent&&!block.querySelector('input'))block.remove();}else range.insertNode(placed);
+      if(table&&element.closest('td,th')){range.deleteContents();range.insertNode(placed);}else if(table)table.after(placed);else if(other)other.after(placed);else if(block&&editor.contains(block)){const tail=range.cloneRange();tail.setEnd(block,block.childNodes.length);const after=document.createElement('p');after.append(tail.extractContents());block.after(placed);if(after.textContent||after.querySelector('img'))placed.after(after);if(!block.textContent&&!block.querySelector('input'))block.remove();}else range.insertNode(placed);
       const body=readRichNote(editor).body;lastBody='';updateBody(body,{typing:true});refresh();
     }catch(error){onError(error.message);}
   }
@@ -239,7 +245,7 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   }
   root.addEventListener('pointerdown',event=>{if(event.target.closest('#rich-table-tools button'))event.preventDefault();});
   function announceSelection(event){const selected=sourceSelection();if(selected&&selected.end>selected.start){const body=selected.body.slice(selected.start,selected.end),visibleText=previewSelection(field())?.visibleText||noteParts(body).map(part=>part.kind==='text'?part.text:`[${part.name||'Screenshot'}]`).join('');onRange?.({...selected,visibleText},event);}else clearSelection();}
-  for(const type of ['mouseup','keyup'])root.addEventListener(type,event=>{if(event.target.closest('#note-rich-editor'))announceSelection(event);});
+  for(const type of ['mouseup','keyup'])root.addEventListener(type,event=>{if(event.target.closest('#note-rich-editor')&&(type==='mouseup'||['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)))announceSelection(event);});
   root.addEventListener('click',event=>{if(event.target.closest('#toggle-rich-editor')){const note=getNote(),enabled=root.dataset.richEditor!=='true';modes.set(note.id,enabled);saveMode();clearSelection();refresh();refreshDocument();if(enabled)restore();else root.querySelector('#note-body')?.focus();}const action=event.target.closest('[data-table-action]')?.dataset.tableAction;if(action)tableAction(action);if(event.target.closest('#note-rich-editor a'))event.preventDefault();});
   document.addEventListener('selectionchange',()=>{remember();updateTools();});
   new MutationObserver(refresh).observe(root,{childList:true,subtree:true});refresh();

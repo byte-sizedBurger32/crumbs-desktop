@@ -41,8 +41,9 @@ function scheduleBlink() {
   blinkTimer=setTimeout(()=>{show(pose.blink);blinkTimer=setTimeout(()=>{show(pose.image);scheduleBlink();},BLINK_MS);},low+Math.random()*(high-low));
 }
 function send(action,value){window.pan.action(state.bubble.id,action,value);}
-function drawBrief({heading,rows,recap}) {
+function drawBrief({heading,rows,recap,festive}) {
   const parts=[element('h1',heading)],actions=element('div','',{className:'actions'});
+  if(festive){const greeting=element('details','',{className:festive.special?'festive is-special':'festive'});greeting.append(element('summary',festive.title+(festive.special?' · A wish from PAN':' · A joke from PAN')),element('p',festive.joke));parts.push(greeting);}
   if(rows.length){
     const list=document.createElement('ul');
     for(const row of rows){const line=document.createElement('li'),item=element('div','',{className:'item'});item.append(element('span',row.title),element('small',row.detail));line.append(item);list.append(line);}

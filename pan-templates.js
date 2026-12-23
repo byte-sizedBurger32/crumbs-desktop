@@ -52,3 +52,31 @@ export const DROPPED_DETAIL='It is in Completed, under Archived.';
 export const PATTERN_LABELS={break:'Break it down',reschedule:'Reschedule',drop:'Drop',keep:'Keep',undo:'Undo',ok:'OK'};
 export const BREAK_DOWN_HINT='Add smaller steps under Details.';
 export const MENU_TEXT='Hi! Nothing needs you right now.';
+
+// Local calendar dates: Christmas week Dec 22–28, New Year week Dec 29–Jan 4.
+// Deterministic jokes keep a reopened brief consistent throughout the day.
+export function festiveGreeting(now) {
+  const date=new Date(now),month=date.getMonth(),day=date.getDate();
+  if(month===11&&day===25)return {title:'Merry Christmas!',joke:'A little Christmas magic, a few crumbs, and time for the people you love. My gift to you? No wrapping required: you have got this.',special:true};
+  if(month===0&&day===1)return {title:`Happy New Year, ${date.getFullYear()}!`,joke:'A fresh year, a fresh page, and one small step at a time. Here is to the things you will do—and the breaks you will take. Confetti mode: emotionally enabled.',special:true};
+  const christmas=month===11&&day>=22&&day<=28,newYear=month===11&&day>=29||month===0&&day<=4;
+  if(!christmas&&!newYear)return null;
+  const jokes=christmas?[
+    'Why did the Christmas tree open Crumbs? It had a lot of things to spruce up.',
+    'What is an elf’s favorite task? A short one.',
+    'My Christmas checklist: make a list, check it twice, take a cookie break.',
+    'Why was the ornament so organized? It liked to hang things up in the right place.',
+    'Santa uses reminders. Even he cannot keep everything under wraps.',
+    'What do snowmen put on their task lists? Chill time.',
+    'I asked a gingerbread person for advice. They said: take it one crumb at a time.'
+  ]:[
+    'My New Year resolution? Stay pixel perfect. So far, so square.',
+    'Why did the calendar look excited? Its days were about to get a fresh start.',
+    'I made a resolution to stop putting things off. It starts… today, actually.',
+    'A new year is like a blank note. It is okay to start with a doodle.',
+    'Why did the clock get invited to the party? It knew how to count down.',
+    'My year is off to a great start. I have already remembered what year it is. Mostly.',
+    'New Year tip from a tiny desktop friend: small steps still count. Mine are pixels.'
+  ];
+  return {title:christmas?'A little Christmas cheer':'Cheers to a fresh year',joke:jokes[(christmas?day-22:month===11?day-29:day+2)%jokes.length],special:false};
+}

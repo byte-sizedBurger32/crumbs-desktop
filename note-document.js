@@ -75,7 +75,7 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     for(const element of document.querySelectorAll('#note-canvas [data-start]')) {if(element===input)element.dataset.end=start+input.value.length;else if(Number(element.dataset.start)>=end){element.dataset.start=Number(element.dataset.start)+delta;element.dataset.end=Number(element.dataset.end)+delta;}}
     lastStamp=JSON.stringify([note.id,body,note.attachments]);updateBody(body,{typing:true});grow(input);
   });
-  for(const event of ['mouseup','keyup','select']) document.addEventListener(event,e=>{const input=e.target;if(!selection.current()&&input.matches?.('.document-text'))onSelection?.(input,Number(input.dataset.start),e);});
+  for(const event of ['mouseup','keyup','select']) document.addEventListener(event,e=>{const input=e.target;if(e.type==='keyup'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;if(!selection.current()&&input.matches?.('.document-text'))onSelection?.(input,Number(input.dataset.start),e);});
   document.addEventListener('dragstart',event=>{
     const source=event.target.closest('[data-drag-image]'),note=getNote();if(!source || !note)return;
     event.dataTransfer.setData(dragType,JSON.stringify({noteId:note.id,imageId:source.dataset.dragImage,start:source.matches('figure') ? Number(source.dataset.start) : null}));event.dataTransfer.effectAllowed='move';

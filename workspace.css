@@ -343,3 +343,6 @@ select {color-scheme:inherit}
 select option,select optgroup {color:var(--ink);background:var(--field)}
 select option:checked {color:var(--ink);background:var(--tint)}
 @media(forced-colors:active){select option,select optgroup {color:CanvasText;background:Canvas}select option:checked {color:HighlightText;background:Highlight}}
+
+.selection-menu {max-width:calc(100vw - 20px);max-height:calc(100vh - 78px);overflow-y:auto}
+.selection-menu :is(button,select):focus-visible {outline:2px solid var(--accent);outline-offset:2px}

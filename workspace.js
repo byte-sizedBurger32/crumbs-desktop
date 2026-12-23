@@ -217,8 +217,8 @@ function renderRight() {
       const routines=scheduleOccurrences(data.schedules,[state.date]).map(item=>({...item,id:item.scheduleId})),notes=[...new Set(routines.flatMap(item=>item.noteIds))].map(noteById).filter(Boolean);
       $('#summary').innerHTML=`<div class="summary-heading"><h2>${escape(fullDate(state.date))}</h2></div>${routineRows(routines) || '<p class="quiet">No routines on this day.</p>'}${notes.length?`<section class="task-notes"><h3>Linked notes</h3>${notes.map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title)}</button></div>`).join('')}</section>`:''}`;return;
     }
-    const onDate = activeTasks().filter(task=>onDay(task,state.date)), done = onDate.filter(task=>task.completed).length;
-    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length-done} open${done ? ` · ${done} completed` : ''}</span></div>${taskGroup('On this day',onDate,'Nothing scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && !onDay(task,state.date)),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
+    const onDate = activeTasks().filter(task=>onDay(task,state.date)&&!task.completed), done = activeTasks().filter(task=>onDay(task,state.date)&&task.completed).length;
+    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length} open${done ? ` · ${done} completed` : ''}</span></div>${taskGroup('On this day',onDate,'No open tasks scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && !onDay(task,state.date)),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
     const occurrences=scheduleOccurrences(data.schedules,[state.date]);if(occurrences.length)$('#summary').insertAdjacentHTML('beforeend',`<section class="agenda-group"><h3>Schedule</h3>${routineRows(occurrences.map(item=>({...item,id:item.scheduleId})))}</section>`);
   }
 }
@@ -318,7 +318,8 @@ function adoptImage(id) {
 function placeNoteImages(id,images,position) {
     const current=noteById(id);if(!current)throw Error('This note was removed before the screenshot finished loading.');
     const next=structuredClone(data),target=next.notes.find(note=>note.id===id),at=Math.min(position ?? current.body.length,current.body.length);
-    const placements=images.map(image=>imagePlacement(image)).join('\n'),body=current.body.slice(0,at)+(at&&current.body[at-1]!=='\n'?'\n':'')+placements+'\n'+current.body.slice(at);
+    const lineStart=current.body.lastIndexOf('\n',Math.max(0,at-1))+1,lineEnd=current.body.indexOf('\n',at),line=current.body.slice(lineStart,lineEnd<0?undefined:lineEnd),inCell=/^\s*\|.*\|\s*$/.test(line);
+    const placements=images.map(image=>imagePlacement(image)).join(inCell?'<br>':'\n'),body=current.body.slice(0,at)+(inCell?'':at&&current.body[at-1]!=='\n'?'\n':'')+placements+(inCell?'':'\n')+current.body.slice(at);
     target.attachments=[...(target.attachments || []),...images];for(const item of [...next.tasks,...(next.schedules || [])])moveItemPassages(item,id,current.body,body);target.body=body;validateData(next);checkpoint();data=next;save();
     if(state.noteId===id){$('#note-document').dataset.noteId='';render();}notify('Screenshot inserted',true);
 }
@@ -382,10 +383,17 @@ function showPresentCapture() {
 }
 function hideSelection() { $('#selection-menu').hidden = true; selectedPassage = null;documentEditor?.selection.clear(false); }
 function showSelectionMenu(text,x,y) {
-  const menu=$('#selection-menu');$('#selection-excerpt').textContent=text;$('#selection-font').value=richEditor?.currentFont() || noteById(state.noteId)?.fontFamily || 'system';if($('#selection-size'))$('#selection-size').value=richEditor?.currentSize() || 'normal';menu.hidden=false;
-  menu.style.left=`${Math.max(10,Math.min(innerWidth-menu.offsetWidth-10,x))}px`;menu.style.top=`${Math.max(58,Math.min(innerHeight-menu.offsetHeight-10,y))}px`;
+  const menu=$('#selection-menu');$('#selection-excerpt').textContent=text;$('#selection-font').value=richEditor?.currentFont() || noteById(state.noteId)?.fontFamily || 'system';if($('#selection-size'))$('#selection-size').value=richEditor?.currentSize() || 'normal';menu.hidden=false;menu.style.maxHeight='';
+  const dom=window.getSelection(),rects=dom?.rangeCount&&!dom.isCollapsed?[...dom.getRangeAt(0).getClientRects()].filter(rect=>rect.bottom>58&&rect.top<innerHeight-10):[];
+  const top=rects.length?Math.min(...rects.map(r=>r.top)):y-15,bottom=rects.length?Math.max(...rects.map(r=>r.bottom)):y-15;
+  const height=menu.offsetHeight,width=menu.offsetWidth;
+  let left=Math.max(10,Math.min(innerWidth-width-10,x)),at=bottom+12;
+  if(at+height>innerHeight-10){if(top-height-12>=58)at=top-height-12;else{const right=rects.length?Math.max(...rects.map(r=>r.right)):x;if(right+12+width<innerWidth-10)left=right+12;else{const edge=rects.length?Math.min(...rects.map(r=>r.left)):x;if(edge-width-12>=10)left=edge-width-12;else{const below=innerHeight-bottom-22,above=top-70;if(Math.max(below,above)>=64){menu.style.maxHeight=`${Math.max(below,above)}px`;at=below>=above?bottom+12:58;}else at=innerHeight-height-10;}}}}
+  menu.style.left=`${left}px`;menu.style.top=`${Math.max(58,Math.min(innerHeight-menu.offsetHeight-10,at))}px`;
+
 }
 function inspectSelection(event) {
+  if(event?.type==='keyup'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
   const input = $('#note-body'), note = noteById(state.noteId);
   if (suppressSelection || !input || !note || document.activeElement !== input) return;
   const {selectionStart:start,selectionEnd:end} = input;
@@ -523,6 +531,7 @@ document.addEventListener('input',event=>{
 });
 ['mouseup','keyup','select'].forEach(type=>document.addEventListener(type,event=>{if (event.target.id === 'note-body') inspectSelection(event);}));
 function inspectPreviewSelection(event) {
+  if(event?.type==='keyup'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
   const preview=$('#note-preview'),note=noteById(state.noteId),selection=previewSelection(preview);if(!note)return;
   if(!selection){hideSelection();return;}
   const {start,end,rect}=selection;
@@ -712,6 +721,7 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('contextmenu',async event=>{
   if (!desktop) return;
+  if(event.target.closest('input,textarea,[contenteditable=true]'))return;
   if ((event.target.id === 'note-body' && event.target.selectionEnd > event.target.selectionStart) || event.target.closest('#note-preview')) {
     event.target.id === 'note-body' ? inspectSelection(event) : inspectPreviewSelection(event); if (!selectedPassage) return; event.preventDefault();
     const action = await desktop.contextMenu({type:'selection'}); if (action === 'create-task') taskFromSelection();if(action==='create-schedule')routineFromSelection();return;
@@ -769,8 +779,10 @@ function pasteNoteFragment(fragment,start,end){
   start=Math.max(0,Math.min(original.body.length,start));end=Math.max(start,Math.min(original.body.length,end));
   // A table only works on lines of its own, so a pasted table never joins the text around it.
   let placed=body;const tableLine=/^\s*\|.*\|\s*$/;
-  if(tableLine.test(placed.split('\n')[0])&&start>0&&original.body[start-1]!=='\n')placed='\n'+placed;
-  if(tableLine.test(placed.split('\n').at(-1))&&end<original.body.length&&original.body[end]!=='\n')placed+='\n';
+  const lineStart=original.body.lastIndexOf('\n',Math.max(0,start-1))+1,lineEnd=original.body.indexOf('\n',end),inCell=tableLine.test(original.body.slice(lineStart,lineEnd<0?undefined:lineEnd))&&!original.body.slice(start,end).includes('\n');
+  if(inCell)placed=placed.replace(/\r?\n/g,'<br>').replace(/(?<!\\)\|/g,'\\|');
+  if(!inCell&&tableLine.test(placed.split('\n')[0])&&start>0&&original.body[start-1]!=='\n')placed='\n'+placed;
+  if(!inCell&&tableLine.test(placed.split('\n').at(-1))&&end<original.body.length&&original.body[end]!=='\n')placed+='\n';
   body=placed;
   note.body=original.body.slice(0,start)+body+original.body.slice(end);for(const item of [...next.tasks,...(next.schedules||[])])moveItemPassages(item,note.id,original.body,note.body);
   validateData(next);checkpoint();data=next;save();$('#note-document').dataset.noteId='';render();documentEditor(true);richEditor?.refresh();return start+body.length;
