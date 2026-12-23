@@ -10,6 +10,33 @@ Get the latest Windows x64 build from the [GitHub Releases page](https://github.
 
 Builds are unsigned, so Windows SmartScreen shows "Windows protected your PC" on first launch. Choose **More info**, then **Run anyway**. Before running, compare the zip's SHA256 with the `.sha256` file attached to the release (`Get-FileHash Crumbs-*.zip`).
 
+## Install, update, and uninstall
+
+Crumbs is a portable app: there is no installer. Your tasks, notes, and settings live in `%APPDATA%\Crumbs`, separate from the app folder, so replacing or deleting the app folder does not touch your data.
+
+**Install**
+
+1. Download the latest `Crumbs-*-win-x64.zip` from [Releases](https://github.com/byte-sizedBurger32/crumbs-desktop/releases).
+2. Extract it to a permanent location, for example `C:\Apps\Crumbs`, not your Downloads folder. Crumbs starts with Windows from this location.
+3. Open the extracted `Crumbs-win32-x64` folder and run `Crumbs.exe`. If SmartScreen appears, choose **More info**, then **Run anyway**.
+4. Optional: right-click `Crumbs.exe` and choose **Pin to taskbar**, or **Send to > Desktop (create shortcut)**.
+
+**Update**
+
+1. Optional but recommended: choose **... > Export workspace** to save a backup.
+2. Quit Crumbs fully from the tray icon with **Quit Crumbs**. Closing the window only hides it in the tray.
+3. Download and extract the new release, then replace the old `Crumbs-win32-x64` folder with the new one in the same location.
+4. Run `Crumbs.exe`. Your data is still there, and existing shortcuts keep working because the path did not change.
+
+To go back to an earlier version, quit Crumbs and put that release's folder back in the same place. Export a backup first, because an older version may not read data saved by a newer one.
+
+**Uninstall**
+
+1. Turn off **Start with Windows** in **... > Quick access settings**.
+2. Quit Crumbs from the tray with **Quit Crumbs**.
+3. Delete the `Crumbs-win32-x64` folder and any shortcuts you made.
+4. Optional: delete `%APPDATA%\Crumbs` to remove your tasks, notes, and settings. Export a backup first if you might want them again.
+
 ## Features
 
 - Month and hourly week calendars, timed/all-day tasks, priorities, tags, search, and session undo.
