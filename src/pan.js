@@ -1,6 +1,6 @@
 import {SKINS,GRID,PIXEL_SCALE,BLINK_MS,BLINK_EVERY_MS} from './pan-skins.js';
 import {LABELS,PATTERN_LABELS} from './pan-templates.js';
-const bubble=document.querySelector('#bubble'),character=document.querySelector('#character'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const bubble=document.querySelector('#bubble'),character=document.querySelector('#character'),edge=document.querySelector('#edge'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let state=null,menu=false,menuText='',choosing=false,showingGreeting=false,drawn='',blinkTimer,press=null,leaveTimer,silhouette=[],sentShape='';
 const element=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
 const button=(text,onclick,className='')=>element('button',text,{type:'button',onclick,className});
@@ -10,10 +10,10 @@ const source=(file,skin=SKINS[state.skin])=>skin.folder+file;
 function size() {
   const scale=Math.max(1,Math.floor(PIXEL_SCALE*devicePixelRatio))/devicePixelRatio;
   character.style.width=`${GRID.width*scale}px`;character.style.height=`${GRID.height*scale}px`;
-  document.body.style.setProperty('--character-height',`${GRID.height*scale}px`);
+  document.body.style.setProperty('--character-height',`${GRID.height*scale}px`);document.body.style.setProperty('--pixel',`${scale}px`);
   outline();
 }
-function show(file){if(character.dataset.file===file)return;character.dataset.file=file;character.src=source(file);}
+function show(file){const url=source(file);if(character.dataset.file===url)return;character.dataset.file=url;character.src=url;}
 function measure() {
   const canvas=document.createElement('canvas');canvas.width=GRID.width;canvas.height=GRID.height;
   const context=canvas.getContext('2d',{willReadFrequently:true});context.imageSmoothingEnabled=false;context.drawImage(character,0,0,GRID.width,GRID.height);
@@ -30,7 +30,8 @@ function measure() {
 function outline() {
   const rect=(left,top,right,bottom)=>{const x=Math.max(0,Math.floor(left)),y=Math.max(0,Math.floor(top));return {x,y,width:Math.min(innerWidth,Math.ceil(right))-x,height:Math.min(innerHeight,Math.ceil(bottom))-y};};
   const box=character.getBoundingClientRect(),unit=box.width/GRID.width,rects=silhouette.map(({row,first,last})=>rect(box.left+first*unit,box.top+row*unit,box.left+(last+1)*unit,box.top+(row+1)*unit));
-  if(!bubble.hidden){const area=bubble.getBoundingClientRect();rects.push(rect(area.left,area.top,area.right,area.bottom));}
+  // The holiday decoration rests outside the bubble, so it needs its own area; it measures zero when it is not displayed.
+  if(!bubble.hidden)for(const part of [bubble,edge]){const area=part.getBoundingClientRect();rects.push(rect(area.left,area.top,area.right,area.bottom));}
   const visible=rects.filter(({width,height})=>width>0&&height>0),stamp=JSON.stringify(visible);
   if(visible.length&&stamp!==sentShape){sentShape=stamp;window.pan.shape(visible);}
 }
@@ -57,10 +58,17 @@ function drawBrief({heading,rows,recap,festive}) {
   if(festive)actions.append(button(festive.special?'Holiday greeting':'Read joke',()=>showGreeting(true),'greeting-open'));
   actions.append(button(LABELS.gotIt,()=>send('got-it')));parts.push(actions);return parts;
 }
-function drawGreeting({title,joke}) {
+// Gold numerals from one strip of 0 to 9; pan.css moves the strip to each digit.
+const numerals=year=>[...String(year || '')].map(digit=>{const mark=document.createElement('span');mark.style.setProperty('--digit',digit);return mark;});
+const CARD_ART={christmas:['christmas/tree','christmas/gift'],newyear:['newyear/hat','newyear/toast'],newyearsday:['newyear/firework','newyear/firework']};
+function drawGreeting({title,joke,season,year}) {
   const actions=element('div','',{className:'actions'});
   actions.append(button('Back to brief',()=>showGreeting(false),'greeting-back'),button(LABELS.gotIt,()=>send('got-it'),'primary'));
-  return [element('h1',title),element('p',joke,{className:'greeting-message'}),actions];
+  const text=[element('h1',title),element('p',joke,{className:'greeting-message'})];
+  const card=element('div','',{className:'greeting-card'+(year?' new-years-day':'')}),words=document.createElement('div'),art=element('div','',{className:'greeting-art'});
+  art.setAttribute('aria-hidden','true');art.append(...CARD_ART[year?'newyearsday':season].map(file=>element('img','',{src:`assets/${file}.png`,className:file.split('/')[1],alt:'',draggable:false})));
+  if(year){const marks=element('div','',{className:'year'});marks.append(...numerals(year));art.append(marks);}
+  words.append(...text);card.append(words,art);return [card,actions];
 }
 function drawBubble() {
   const current=state.bubble,parts=[];
@@ -117,7 +125,9 @@ async function toggleMenu() {
 character.addEventListener('pointerup',release);character.addEventListener('pointercancel',release);
 window.pan.onState(next=>{
   const previous=state;state=next;
-  document.documentElement.dataset.theme=next.theme==='dark'?'dark':'light';document.body.dataset.vertical=next.vertical;document.body.dataset.horizontal=next.horizontal;size();
+  document.documentElement.dataset.theme=next.theme==='dark'?'dark':'light';document.body.dataset.vertical=next.vertical;document.body.dataset.horizontal=next.horizontal;document.body.dataset.season=next.season || '';document.body.classList.toggle('new-years-day',!!next.newYearsDay);
+  if(previous?.newYearsDay!==next.newYearsDay)edge.querySelector('.year').replaceChildren(...numerals(next.newYearsDay));
+  size();
   if(previous?.pose!==next.pose||previous?.skin!==next.skin){show(SKINS[next.skin].poses[next.pose].image);document.body.dataset.pose=next.pose;scheduleBlink();}
   const stamp=JSON.stringify(next.bubble);
   if(stamp!==drawn){drawn=stamp;choosing=false;if(previous?.bubble?.id!==next.bubble?.id)showingGreeting=false;if(next.bubble)menu=false;drawBubble();}

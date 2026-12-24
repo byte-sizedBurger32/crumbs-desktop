@@ -53,13 +53,14 @@ export const PATTERN_LABELS={break:'Break it down',reschedule:'Reschedule',drop:
 export const BREAK_DOWN_HINT='Add smaller steps under Details.';
 export const MENU_TEXT='Hi! Nothing needs you right now.';
 
-// Local calendar dates: Christmas week Dec 22–28, New Year week Dec 29–Jan 4.
-// Deterministic jokes keep a reopened brief consistent throughout the day.
+// Local calendar dates: Christmas jokes Dec 22–30, New Year Dec 31–Jan 9, one joke for each day.
+// Deterministic jokes keep a reopened brief consistent throughout the day. `season` picks the card's artwork.
 export function festiveGreeting(now) {
   const date=new Date(now),month=date.getMonth(),day=date.getDate();
-  if(month===11&&day===25)return {title:'Merry Christmas!',joke:'A little Christmas magic, a few crumbs, and time for the people you love. My gift to you? No wrapping required: you have got this.',special:true};
-  if(month===0&&day===1)return {title:`Happy New Year, ${date.getFullYear()}!`,joke:'A fresh year, a fresh page, and one small step at a time. Here is to the things you will do—and the breaks you will take. Confetti mode: emotionally enabled.',special:true};
-  const christmas=month===11&&day>=22&&day<=28,newYear=month===11&&day>=29||month===0&&day<=4;
+  if(month===11&&day===25)return {title:'Merry Christmas!',joke:'A little Christmas magic, a few crumbs, and time for the people you love. My gift to you? No wrapping required: you have got this.',special:true,season:'christmas'};
+  if(month===11&&day===31)return {title:'Happy New Year’s Eve!',joke:'The last page of the year is almost full. Thank you for spending some of it with me. Raise a glass of something nice, and save a few crumbs for midnight.',special:true,season:'newyear'};
+  if(month===0&&day===1)return {title:`Happy New Year, ${date.getFullYear()}!`,joke:'A fresh year, a fresh page, and one small step at a time. Here is to the things you will do—and the breaks you will take. Confetti mode: emotionally enabled.',special:true,season:'newyear',year:date.getFullYear()};
+  const christmas=month===11&&day>=22&&day<=30,newYear=month===0&&day<=9;
   if(!christmas&&!newYear)return null;
   const jokes=christmas?[
     'Why did the Christmas tree open Crumbs? It had a lot of things to spruce up.',
@@ -68,7 +69,8 @@ export function festiveGreeting(now) {
     'Why was the ornament so organized? It liked to hang things up in the right place.',
     'Santa uses reminders. Even he cannot keep everything under wraps.',
     'What do snowmen put on their task lists? Chill time.',
-    'I asked a gingerbread person for advice. They said: take it one crumb at a time.'
+    'I asked a gingerbread person for advice. They said: take it one crumb at a time.',
+    'What do you call a gift that wraps itself? Done ahead of schedule.'
   ]:[
     'My New Year resolution? Stay pixel perfect. So far, so square.',
     'Why did the calendar look excited? Its days were about to get a fresh start.',
@@ -76,7 +78,8 @@ export function festiveGreeting(now) {
     'A new year is like a blank note. It is okay to start with a doodle.',
     'Why did the clock get invited to the party? It knew how to count down.',
     'My year is off to a great start. I have already remembered what year it is. Mostly.',
-    'New Year tip from a tiny desktop friend: small steps still count. Mine are pixels.'
+    'New Year tip from a tiny desktop friend: small steps still count. Mine are pixels.',
+    'What does a calendar have for breakfast in January? Fresh dates.'
   ];
-  return {title:christmas?'A little Christmas cheer':'Cheers to a fresh year',joke:jokes[(christmas?day-22:month===11?day-29:day+2)%jokes.length],special:false};
+  return {title:christmas?'A little Christmas cheer':'Cheers to a fresh year',joke:jokes[christmas?day-(day<25?22:23):day-2],special:false,season:christmas?'christmas':'newyear'};
 }

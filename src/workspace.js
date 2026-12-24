@@ -26,12 +26,22 @@ import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,r
 import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-color.js';
 import {weekHTML,positionWeekEvents,updateNowLine} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
+import {seasonFor,isNewYearsDay} from './season.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
 import {ScreenshotDraft,attachmentGallery,installImageViewer,linkedTaskImages,linkedImageGallery,imageFiles,pastedImage} from './screenshot-ui.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const desktop = window.crumbsDesktop;
+// The holiday look is all in christmas.css and newyear.css; the page only says which one applies today.
+function applySeason() {
+  const root=document.documentElement,season=seasonFor(),newYearsDay=isNewYearsDay();
+  if(root.dataset.season!==(season || undefined)){if(season)root.dataset.season=season;else delete root.dataset.season;}
+  if(newYearsDay===('newyearsday' in root.dataset))return;
+  if(newYearsDay)[...String(new Date().getFullYear())].forEach((digit,place)=>{const glyph=$('#new-year').children[place];glyph.style.setProperty('--digit',digit);glyph.style.setProperty('--place',place);});
+  root.toggleAttribute('data-newyearsday',newYearsDay);
+}
+applySeason();
 const state = {view:'calendar',date:today(),mode:'month',taskId:null,scheduleId:null,noteId:null,notePreview:false,tag:'',query:'',showTasks:true,showSchedules:true};
 state.scheduleRange='week';
 let documentEditor,richEditor;
@@ -174,6 +184,7 @@ function renderCalendar() {
 }
 let shownDay = today();
 setInterval(()=>{
+  applySeason();
   if (document.hidden || state.mode !== 'week' || $('#calendar').hidden) return;
   // After midnight, redraw once so the highlighted date moves with the line.
   if (shownDay !== today()) {shownDay = today();renderCalendar();}else updateNowLine($('#calendar'),today(),currentTime());

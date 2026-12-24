@@ -1,0 +1,16 @@
+/* Holiday look of the calendar widget: what the seasons share, then Christmas (New Year is in companion-newyear.css).
+   companion.js sets data-season on the widget only, so out of season nothing here applies. */
+@property --garland-out {syntax:"<percentage>";inherits:true;initial-value:100%}
+@keyframes garland {from {--garland-out:0%}}
+@media(forced-colors:none){
+[data-season] :is(.companion-header>strong,.widget-filters,.widget-footer,.widget-day) {position:relative}
+[data-season] :is(.companion-header>strong,.widget-filters,.widget-footer,.widget-day)::before {position:absolute;pointer-events:none;image-rendering:pixelated}
+[data-season] .widget-filters {padding-top:13px}
+[data-season] .widget-filters::before {inset:0 0 auto;clip-path:inset(0 calc(100% - var(--garland-out)) 0 0)}
+[data-season] .widget-day::before {right:max(-3px,calc(50% - 22px));top:2px}
+[data-season=christmas] .companion-header>strong::before {content:"";width:14px;height:10px;left:-5px;top:-4px;background:url(assets/christmas/hat.png);transform:rotate(-14deg)}
+[data-season=christmas] .widget-filters::before {content:"";height:13px;background:url(assets/christmas/lights.png) repeat-x}
+[data-season=christmas] .widget-day[data-day$="-12-25"]::before {content:"";width:12px;height:12px;background:url(assets/christmas/gift.png)}
+}
+/* Runs on the body, which is never hidden, so going back to the calendar does not replay it. */
+@media(prefers-reduced-motion:no-preference){[data-season] body {animation:garland .8s cubic-bezier(.16,1,.3,1) .1s backwards}}

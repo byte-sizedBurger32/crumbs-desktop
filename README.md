@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/crumbs.png" alt="Crumbs logo" width="96">
+<img src="docs/images/holiday-banner.png" alt="Happy holidays from PAN and Crumbs: PAN in a Santa outfit beside a Christmas tree, gifts, and string lights" width="800">
 
 # Crumbs
 
@@ -32,6 +32,25 @@
 ## What is Crumbs
 
 Crumbs helps you plan your days on a calendar and keep notes and screenshots in one place. A small calendar widget, sticky notes, and PAN, a pixel-art helper, keep your plans on your desktop. Everything stays on your computer. You don't need an account or an internet connection.
+
+## The Holidays Update
+
+<div align="center">
+<img src="docs/images/holiday-main.png" alt="Crumbs main window with string lights, a Santa hat on the logo, and a small Christmas tree in the sidebar" width="800">
+<br><br>
+<img src="docs/images/holiday-pan.png" alt="PAN in a Santa outfit, showing a Christmas greeting in a snow-topped speech bubble" width="300">
+&nbsp;&nbsp;
+<img src="docs/images/holiday-widget.png" alt="The calendar widget with string lights and a gift on December 25" width="260">
+</div>
+
+<br>
+
+Version 2.1.6 dresses up Crumbs for the season. The main window, the calendar widget, and PAN all join in.
+
+- **December 1 to 30:** Santa PAN, string lights, and snow.
+- **December 31 to January 9:** PAN's New Year look, with a surprise on January 1.
+
+The look changes by itself, using your computer's date. After January 9, Crumbs goes back to normal. Your tasks, notes, and settings stay the same.
 
 ## Download
 

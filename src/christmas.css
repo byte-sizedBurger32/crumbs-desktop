@@ -1,0 +1,42 @@
+/* The holiday look of the main window. Everything hangs off data-season, which workspace.js sets from season.js;
+   out of season nothing here applies. The first block is the frame both seasons share: where the hat, the garland,
+   the sidebar scene and the calendar mark sit. The art follows; newyear.css supplies its own.
+   All of it is background art on pseudo-elements, so it is never read aloud or clicked.
+   --px is the size of one sprite pixel, kept to whole screen pixels at common Windows scales. */
+@media (forced-colors:none) {
+  :root[data-season] {--px:1px;--bleed:22px;--side:14px}
+  [data-season] .wordmark {position:relative}
+  [data-season] .wordmark:before {content:'';position:absolute;transform:rotate(-14deg)}
+  /* In-flow strips that take no room: they scroll away with the right pane instead of crossing its text. */
+  [data-season] :is(main,#right-pane):before {content:'';display:block;flex-shrink:0;height:var(--drop);margin-bottom:calc(-1*var(--drop));background:0 0/calc(64*var(--px)) 100% repeat-x}
+  [data-season] main:before {margin-left:9px}
+  [data-season] #right-pane:before {margin-inline:calc(-1*var(--bleed))}
+  /* The scene takes only the room the tags leave. */
+  [data-season] .tags-section {margin-inline:calc(-1*var(--side));padding-inline:calc(var(--side) + 5px)}
+  [data-season] #tags {flex:0 1 auto}
+  [data-season] .tags-section:after {content:'';flex:1 1 0;min-height:0;margin-inline:calc(-1*var(--side) - 5px)}
+  [data-season] :is(.wordmark,main,#right-pane):before,[data-season] .tags-section:after,[data-season] .month .calendar-day:after {image-rendering:pixelated;pointer-events:none}
+  @media (min-resolution:1.2dppx) and (max-resolution:1.3dppx) {:root[data-season] {--px:.8px}}
+  @media (min-resolution:1.45dppx) and (max-resolution:1.55dppx) {:root[data-season] {--px:1.3333px}}
+  @media (min-resolution:1.7dppx) and (max-resolution:1.8dppx) {:root[data-season] {--px:1.1429px}}
+  @media (max-width:1100px) {:root[data-season] {--bleed:17px;--side:10px}}
+  @media (max-width:700px) {[data-season] #right-pane:before {display:none}}
+
+  :root[data-season=christmas] {--drop:calc(13*var(--px))}
+  [data-season=christmas] .wordmark:before {left:-5px;top:-4px;width:calc(14*var(--px));height:calc(10*var(--px));background:url(assets/christmas/hat.png) 0 0/100% 100%}
+  [data-season=christmas] :is(main,#right-pane):before {background-image:url(assets/christmas/lights.png)}
+  /* Whole or not at all: with less than 50px to stand in, max() turns the negative offset into a large positive
+     one, which moves every layer out of sight together. */
+  [data-season=christmas] .tags-section:after {
+    background-image:url(assets/christmas/snow.png),url(assets/christmas/gift.png),url(assets/christmas/tree.png);
+    background-repeat:repeat-x,no-repeat,no-repeat;background-size:120px 16px,24px 24px,34px 36px;
+    background-position:0 max(100%,3400px - 10000%),62px max(100% - 9px,2600px - 10000%),24px max(100% - 9px,1400px - 10000%)}
+  [data-season=christmas] .month [data-calendar-day$="-12-25"]:after {content:'';position:absolute;top:9px;right:30px;width:17px;height:18px;background:url(assets/christmas/tree.png) 0 0/100% 100%}
+  @media (max-width:700px) {[data-season=christmas] .month [data-calendar-day$="-12-25"]:after {top:6px;right:3px}}
+}
+/* The garland goes up once, left to right. */
+@media (prefers-reduced-motion:no-preference) {
+  [data-season] :is(main,#right-pane):before {animation:garland .7s cubic-bezier(.16,1,.3,1) backwards}
+  [data-season] #right-pane:before {animation-delay:.25s}
+  @keyframes garland {from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)}}
+}

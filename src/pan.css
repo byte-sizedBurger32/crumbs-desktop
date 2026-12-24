@@ -30,3 +30,43 @@ button.primary {background:var(--accent);border-color:var(--accent);color:var(--
 
 .greeting-message {margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
 .greeting-open {color:var(--accent)}
+
+/* Holidays: snow (Christmas) or confetti (New Year) on the bubble's top edge. #edge is a sibling of the bubble, so it neither
+   scrolls nor gets clipped. One artwork pixel is --pixel wide. The bubble gives up a little height so both fit the window. */
+#edge {display:none;position:absolute;pointer-events:none;image-rendering:pixelated;animation:settle .4s cubic-bezier(.16,1,.3,1)}
+#edge > * {display:none}
+body:not([data-season=""]) #bubble {anchor-name:--bubble;max-height:280px}
+body:not([data-season=""])[data-vertical=below] #bubble {margin-top:14px}
+body:not([data-season=""]) #bubble:not([hidden]) + #edge {display:block}
+/* The drift is cut where the artwork is lowest, and each cut gets an outline. */
+body[data-season=christmas] #edge {bottom:calc(anchor(--bubble top) - 2px);left:calc(anchor(--bubble center) - 70.5*var(--pixel));width:calc(141*var(--pixel));height:calc(8*var(--pixel));
+  background:linear-gradient(#0a0b26,#0a0b26) left bottom/var(--pixel) calc(3*var(--pixel)) no-repeat,linear-gradient(#0a0b26,#0a0b26) right bottom/var(--pixel) calc(3*var(--pixel)) no-repeat,url(assets/christmas/snow.png) calc(-32*var(--pixel)) 0/calc(60*var(--pixel)) 100% repeat-x}
+body[data-season=christmas] #edge img {display:block;position:absolute;left:calc(5*var(--pixel));top:0;width:calc(13*var(--pixel));height:calc(7*var(--pixel))}
+/* The two top rows of the confetti artwork are empty. */
+body[data-season=newyear] #edge {bottom:anchor(--bubble top);left:calc(anchor(--bubble left) + 10px);width:280px;height:calc(6*var(--pixel));background:url(assets/newyear/confetti.png) left bottom/calc(60*var(--pixel)) calc(8*var(--pixel)) repeat-x}
+.year {display:flex;--unit:var(--pixel);image-rendering:pixelated}
+.year span {width:calc(9*var(--unit));height:calc(9*var(--unit));background:url(assets/newyear/digits.png) calc(-9*var(--digit)*var(--unit)) 0/calc(90*var(--unit)) 100% no-repeat}
+/* January 1: a gold bubble with the year standing on it. */
+body.new-years-day #bubble {border-color:#d9981e;max-height:278px}
+body.new-years-day[data-vertical=below] #bubble {margin-top:16px}
+body.new-years-day #edge {bottom:calc(anchor(--bubble top) - 2px);height:calc(9*var(--pixel));background-position:left bottom 2px}
+body.new-years-day #edge .year {display:flex;position:absolute;right:calc(5*var(--pixel));bottom:0}
+body.new-years-day #bubble:has(.greeting-card.new-years-day) + #edge .year {display:none}
+@keyframes settle {from {clip-path:inset(100% 0 0)} to {clip-path:inset(0)}}
+.greeting-card {display:flex;align-items:flex-end;gap:12px}
+.greeting-card > :first-child {flex:1;min-width:0}
+.greeting-art {display:flex;align-items:flex-end;flex:none;pointer-events:none;image-rendering:pixelated}
+.greeting-art .tree {width:calc(17*var(--pixel));height:calc(18*var(--pixel))}
+.greeting-art .gift {width:calc(12*var(--pixel));height:calc(12*var(--pixel));margin-left:calc(-4*var(--pixel))}
+.greeting-art .hat {width:calc(11*var(--pixel));height:calc(13*var(--pixel))}
+.greeting-art .toast {width:calc(13*var(--pixel));height:calc(13*var(--pixel));margin-left:calc(4*var(--pixel))}
+/* The hat and glasses have dark outlines, which need a light edge to show on the dark bubble. */
+:root[data-theme=dark] .greeting-art :is(.hat,.toast) {filter:drop-shadow(var(--pixel) 0 #ece8de) drop-shadow(calc(-1*var(--pixel)) 0 #ece8de) drop-shadow(0 var(--pixel) #ece8de) drop-shadow(0 calc(-1*var(--pixel)) #ece8de)}
+/* The fireworks are pale, so they get a night sky in both themes. */
+.greeting-card.new-years-day {flex-direction:column-reverse;align-items:stretch;gap:10px}
+.new-years-day .greeting-art {position:relative;height:72px;align-items:center;justify-content:center;overflow:hidden;background:#14173a;border-radius:6px}
+.new-years-day .greeting-art .firework {position:absolute;top:calc(50% - 16.5*var(--pixel));left:0;width:calc(33*var(--pixel));height:calc(33*var(--pixel))}
+.new-years-day .greeting-art .firework + .firework {left:auto;right:0}
+.new-years-day .greeting-art .year {--unit:calc(2*var(--pixel))}
+@media (prefers-reduced-motion:reduce) {#edge {animation:none}}
+@media (forced-colors:active) {body:not([data-season=""]) #bubble:not([hidden]) + #edge,.greeting-art,.new-years-day .greeting-art {display:none} body.new-years-day #bubble {border-color:CanvasText}}

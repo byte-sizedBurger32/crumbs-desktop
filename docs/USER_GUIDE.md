@@ -221,6 +221,18 @@ Reminders due at the same time share one bubble.
 - To bring PAN back, use the tray menu (**Show PAN**) or **... > PAN**.
 - While hidden, PAN appears only for reminders and the morning brief.
 
+### Holiday looks
+
+PAN, the main window, and the calendar widget dress up for the holidays. The look follows your computer's date, so there is nothing to turn on or off.
+
+| Dates | Look |
+| --- | --- |
+| December 1 to 30 | Christmas: PAN wears a Santa outfit. |
+| December 31 to January 9 | New Year: PAN wears a tuxedo and a party hat. |
+| January 1 | New Year's Day: a special look for one day. |
+
+From December 22 to January 9, PAN's daily brief also has a holiday joke or greeting. Choose **Read joke** or **Holiday greeting** to see it.
+
 ### PAN settings
 
 Open **... > PAN** to change:

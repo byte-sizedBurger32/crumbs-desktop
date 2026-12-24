@@ -1,0 +1,16 @@
+/* New Year on the calendar widget; positions shared by the holidays are in companion-christmas.css. */
+.widget-year {display:none}
+@media(forced-colors:none){
+[data-season=newyear] .companion-header>strong::before {content:"";width:11px;height:13px;left:-4px;top:-7px;background:url(assets/newyear/hat.png);transform:rotate(-14deg)}
+[data-season=newyear] .widget-filters {padding-top:14px}
+[data-season=newyear] .widget-filters::before {content:"";height:14px;background:url(assets/newyear/pennants.png) repeat-x}
+[data-season=newyear] .widget-day[data-day$="-01-01"]::before {content:"";width:11px;height:11px;background:url(assets/newyear/spark.png)}
+/* The confetti has its own strip above the footer, so agenda text never runs under it; a short widget keeps the room. */
+@media(min-height:400px){[data-season=newyear] .widget-footer {margin-top:8px}[data-season=newyear] .widget-footer::before {content:"";height:8px;inset:auto 0 100%;background:url(assets/newyear/confetti.png) repeat-x}}
+/* January 1: the new year in gold beside a firework, in the empty end of the Filters row. */
+[data-newyearsday] .widget-filters {padding:21px 17px 14px}
+[data-newyearsday] .widget-filters summary {position:relative}
+[data-newyearsday] .widget-year {display:flex;position:absolute;right:0;top:1px;padding-left:39px;pointer-events:none;image-rendering:pixelated}
+.widget-year::before {content:"";position:absolute;left:0;top:-7px;width:33px;height:33px;background:url(assets/newyear/firework.png)}
+.widget-year i {width:18px;height:18px;background:url(assets/newyear/digits.png) calc(var(--digit)*-18px) 0/180px 18px}
+}

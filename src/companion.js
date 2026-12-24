@@ -10,6 +10,7 @@ import {installDatePicker} from './date-picker.js';
 import {installTimePicker} from './time-picker.js';
 import {monthDays,weekDays,parseDay,shiftMonth} from './calendar.js';
 import {today} from './model.js';
+import {seasonFor,isNewYearsDay} from './season.js';
 import {timeRange,defaultEnd,validSchedule,refreshClockDefaults,updateDefaultEnd,onDay,taskDates} from './schedule.js';
 import {colorAttribute,colorPickerHTML,pickedColor} from './task-color.js';
 import {ScreenshotDraft} from './screenshot-ui.js';
@@ -97,8 +98,18 @@ if (meta.kind === 'widget') {
   desktop.onFocus(payload=>{refreshClockDefaults($('#quick-form'));if (payload?.due && !$('#quick-title').value) $('#quick-date').value = payload.due;$('#quick-title').focus();});
 }
 function widgetCalendarItems(days){return filteredItems([...(widgetShowTasks?data.tasks.filter(task=>!task.archived&&days.some(day=>onDay(task,day))):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
+function renderSeason(){
+  const root=document.documentElement,season=seasonFor(),newYearsDay=isNewYearsDay();
+  if(season)root.dataset.season=season;else delete root.dataset.season;
+  root.toggleAttribute('data-newyearsday',newYearsDay);$('.widget-year')?.remove();
+  if(!newYearsDay)return;
+  const year=document.createElement('span');year.className='widget-year';year.setAttribute('aria-hidden','true');
+  for(const digit of String(new Date().getFullYear())){const glyph=document.createElement('i');glyph.style.setProperty('--digit',digit);year.append(glyph);}
+  $('#widget-filters summary').append(year);
+}
 function renderContent() {
   if (meta.kind === 'widget') {
+    renderSeason();
     widgetFilters?.render();
     $('#month').textContent = parseDay(selected).toLocaleDateString(undefined,{month:'long',year:'numeric'});
     $('#widget-grid').innerHTML = ['M','T','W','T','F','S','S'].map((day,index)=>`<span class="${index === 6 ? 'sunday' : ''}">${day}</span>`).join('')+monthDays(selected).map(day=>`<button class="widget-day ${parseDay(day).getDay() === 0 ? 'sunday' : ''} ${day === selected ? 'selected' : ''} ${day === today() ? 'today' : ''} ${day.slice(0,7) === selected.slice(0,7) ? '' : 'outside'}" data-day="${day}" aria-label="${day}">${parseDay(day).getDate()}<i class="${widgetCalendarItems([day]).some(item=>!item.completed) ? '' : 'empty'}"></i></button>`).join('');
@@ -117,6 +128,8 @@ function renderContent() {
     }
   }
 }
+// A widget left open overnight redraws once after midnight, so today's mark and the holiday look move on.
+let shownDay=today();if(meta.kind==='widget')setInterval(()=>{if(shownDay!==today()){shownDay=today();renderContent();}},10000);
 document.addEventListener('click',event=>{const button = event.target.closest('button');if (button?.dataset.day) {selected = button.dataset.day;renderContent();}if (button?.dataset.task) action('show-main',{taskId:button.dataset.task});if(button?.dataset.schedule)action('show-main',{scheduleId:button.dataset.schedule,date:button.dataset.occurrence});});
 document.addEventListener('change',event=>{if (event.target.dataset.complete) action('toggle-task',{id:event.target.dataset.complete});});
 $('#close').onclick = ()=>action(meta.kind === 'quick' ? 'hide' : 'close');

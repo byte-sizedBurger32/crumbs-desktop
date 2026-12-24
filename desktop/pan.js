@@ -1,6 +1,7 @@
 import {BrowserWindow,ipcMain,screen} from 'electron';
 import path from 'node:path';
-import {GRID,PIXEL_SCALE,CELEBRATE_MS,DEFAULT_SKIN} from '../src/pan-skins.js';
+import {GRID,PIXEL_SCALE,CELEBRATE_MS,skinFor} from '../src/pan-skins.js';
+import {seasonFor,isNewYearsDay} from '../src/season.js';
 import {silentLog} from './log.js';
 
 export const PAN_SIZE={width:GRID.width*PIXEL_SCALE,height:GRID.height*PIXEL_SCALE};
@@ -25,12 +26,12 @@ export function panLayout(position,area) {
 
 /** The overlay: one transparent window that never takes focus and only ever receives display-safe text. */
 export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>{},getMenuText=()=>'',onUnavailable=()=>{},hideWindow=false,log=silentLog}) {
-  let win=null,windowDisplay=null,loaded=false,failedAt=-Infinity,error='',bubble=null,pending=null,resting=false,fullScreen=false,celebrating=false,celebrateTimer,layout=null,drag=null,stopped=false,shape=[];
+  let win=null,windowDisplay=null,loaded=false,failedAt=-Infinity,error='',bubble=null,pending=null,resting=false,fullScreen=false,celebrating=false,celebrateTimer,layout=null,drag=null,stopped=false,shape=[],skin='';
   const enabled=()=>getSettings().notificationStyle==='pan',wanted=()=>enabled()&&!fullScreen&&(getSettings().panVisible!==false||!!bubble);
   const available=()=>!stopped&&enabled()&&Date.now()-failedAt>=RETRY_MS;
   function state() {
-    const {theme}=getSettings();
-    return {theme,skin:DEFAULT_SKIN,pose:celebrating?'celebrate':bubble?(bubble.kind==='brief'?'brief':'nudge'):resting?'sleeping':'idle',bubble,vertical:layout?.vertical || 'above',horizontal:layout?.horizontal || 'left'};
+    const {theme}=getSettings(),now=Date.now();skin=skinFor(now);
+    return {theme,skin,season:seasonFor(now),newYearsDay:isNewYearsDay(now)?new Date(now).getFullYear():0,pose:celebrating?'celebrate':bubble?(bubble.kind==='brief'?'brief':'nudge'):resting?'sleeping':'idle',bubble,vertical:layout?.vertical || 'above',horizontal:layout?.horizontal || 'left'};
   }
   function fail(reason) {
     if(stopped||!win&&!pending)return;
@@ -96,7 +97,8 @@ export function createPan({root,getSettings,savePosition,onAction,onCommand=()=>
     if(!enabled())return;
     celebrating=true;clearTimeout(celebrateTimer);celebrateTimer=setTimeout(()=>{celebrating=false;render();},CELEBRATE_MS);render();
   }
-  function setResting(value){if(resting!==value){resting=value;render();}}
+  // The reminder scheduler calls this at least every 30 seconds, so the outfit also changes at midnight.
+  function setResting(value){if(resting!==value||win&&skin!==skinFor()){resting=value;render();}}
   function setFullScreen(value){if(fullScreen!==value){fullScreen=value;render();}}
   const listen=(channel,handler)=>ipcMain.on(channel,(event,...args)=>{if(win&&!win.isDestroyed()&&event.sender===win.webContents)handler(...args);});
   listen('pan:ready',()=>{loaded=true;error='';render();});

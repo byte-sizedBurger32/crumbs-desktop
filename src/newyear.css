@@ -1,0 +1,33 @@
+/* New Year in the main window (December 31 to January 9). christmas.css holds the shared frame; this is the art.
+   January 1 (data-newyearsday) swaps the sidebar scene for fireworks over the year in gold. */
+#new-year {display:none}
+@media (forced-colors:none) {
+  :root[data-season=newyear] {--drop:calc(14*var(--px))}
+  [data-season=newyear] .wordmark:before {left:0;top:-7px;width:calc(11*var(--px));height:calc(13*var(--px));background:url(assets/newyear/hat.png) 0 0/100% 100%}
+  [data-season=newyear] :is(main,#right-pane):before {background-image:url(assets/newyear/pennants.png)}
+  [data-season=newyear] .tags-section:after {
+    background-image:url(assets/newyear/toast.png),url(assets/newyear/confetti.png);background-repeat:no-repeat,repeat-x;background-size:26px 26px,120px 16px;
+    background-position:24px max(100% - 2px,1400px - 10000%),0 max(100%,2400px - 10000%)}
+  [data-season=newyear] .month [data-calendar-day$="-01-01"]:after {content:'';position:absolute;top:7px;right:30px;width:22px;height:22px;background:url(assets/newyear/spark.png) 0 0/100% 100%}
+  @media (max-width:1100px) {[data-season=newyear] .month [data-calendar-day$="-01-01"]:after {top:13px;width:11px;height:11px}}
+  @media (max-width:700px) {[data-season=newyear] .month [data-calendar-day$="-01-01"]:after {top:10px;right:4px}}
+
+  [data-newyearsday] .tags-section:after {display:none}
+  [data-newyearsday] #new-year {display:block;position:relative;flex:1 1 0;min-height:0;margin-inline:calc(-1*var(--side) - 5px);container-type:size;image-rendering:pixelated;pointer-events:none}
+  #new-year :is(i,b) {position:absolute;background-repeat:no-repeat}
+  #new-year i {bottom:2px;left:calc(24px + 18px*var(--place));width:18px;height:18px;background:url(assets/newyear/digits.png) calc(-18px*var(--digit)) 0/180px 18px}
+  #new-year b {bottom:32px;left:74px;width:66px;height:66px;background:url(assets/newyear/firework.png) 0 0/100% 100%}
+  #new-year b+b {bottom:42px;left:32px;width:22px;height:22px;background-image:url(assets/newyear/spark.png)}
+  #new-year:before {content:'';position:absolute;inset:auto 0 0;height:26px;background:url(assets/newyear/toast.png) 106px 0/26px 26px no-repeat,url(assets/newyear/confetti.png) 0 100%/120px 16px repeat-x}
+  /* With less height the large firework comes down beside the year, then goes, then the year goes too. */
+  @container (height<116px) {#new-year b {left:auto;right:4px;bottom:3px} #new-year b+b {display:none} #new-year:before {background:url(assets/newyear/confetti.png) 0 100%/120px 16px repeat-x}}
+  @container (height<72px) {#new-year b {display:none}}
+  @container (height<40px) {#new-year i,#new-year:before {display:none}}
+}
+/* On January 1 the one moment is the fireworks, not the garland. */
+@media (prefers-reduced-motion:no-preference) {
+  [data-newyearsday] :is(main,#right-pane):before {animation:none}
+  #new-year b {animation:burst .65s .1s cubic-bezier(.16,1,.3,1) backwards}
+  #new-year b+b {animation-delay:.3s}
+  @keyframes burst {from {clip-path:circle(0)} to {clip-path:circle(75%)}}
+}
