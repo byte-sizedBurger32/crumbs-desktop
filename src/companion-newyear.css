@@ -4,7 +4,11 @@
 [data-season=newyear] .companion-header>strong::before {content:"";width:11px;height:13px;left:-4px;top:-7px;background:url(assets/newyear/hat.png);transform:rotate(-14deg)}
 [data-season=newyear] .widget-filters {padding-top:14px}
 [data-season=newyear] .widget-filters::before {content:"";height:14px;background:url(assets/newyear/pennants.png) repeat-x}
-[data-season=newyear] .widget-day[data-day$="-01-01"]::before {content:"";width:11px;height:11px;background:url(assets/newyear/spark.png)}
+/* January 1 is marked in both seasons. In December it is a faded next-month day, so its number and dot fade on their own and the firework stays bright. */
+[data-season] .widget-day[data-day$="-01-01"]::before {content:"";width:11px;height:11px;background:url(assets/newyear/spark.png)}
+[data-season] .widget-day.outside[data-day$="-01-01"] {--day:var(--ink);opacity:1;color:color-mix(in srgb,var(--day) 35%,transparent)}
+[data-season] .widget-day.outside.sunday[data-day$="-01-01"] {--day:var(--danger)}
+[data-season] .widget-day.outside[data-day$="-01-01"] i {opacity:.35}
 /* The confetti has its own strip above the footer, so agenda text never runs under it; a short widget keeps the room. */
 @media(min-height:400px){[data-season=newyear] .widget-footer {margin-top:8px}[data-season=newyear] .widget-footer::before {content:"";height:8px;inset:auto 0 100%;background:url(assets/newyear/confetti.png) repeat-x}}
 /* January 1: the new year in gold beside a firework, in the empty end of the Filters row. */

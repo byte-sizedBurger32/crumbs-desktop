@@ -8,9 +8,10 @@
   [data-season=newyear] .tags-section:after {
     background-image:url(assets/newyear/toast.png),url(assets/newyear/confetti.png);background-repeat:no-repeat,repeat-x;background-size:26px 26px,120px 16px;
     background-position:24px max(100% - 2px,1400px - 10000%),0 max(100%,2400px - 10000%)}
-  [data-season=newyear] .month [data-calendar-day$="-01-01"]:after {content:'';position:absolute;top:7px;right:30px;width:22px;height:22px;background:url(assets/newyear/spark.png) 0 0/100% 100%}
-  @media (max-width:1100px) {[data-season=newyear] .month [data-calendar-day$="-01-01"]:after {top:13px;width:11px;height:11px}}
-  @media (max-width:700px) {[data-season=newyear] .month [data-calendar-day$="-01-01"]:after {top:10px;right:4px}}
+  /* The January 1 mark shows in both seasons, so it is already waiting at the end of December. */
+  [data-season] .month [data-calendar-day$="-01-01"]:after {content:'';position:absolute;top:7px;right:30px;width:22px;height:22px;background:url(assets/newyear/spark.png) 0 0/100% 100%}
+  @media (max-width:1100px) {[data-season] .month [data-calendar-day$="-01-01"]:after {top:13px;width:11px;height:11px}}
+  @media (max-width:700px) {[data-season] .month [data-calendar-day$="-01-01"]:after {top:10px;right:4px}}
 
   [data-newyearsday] .tags-section:after {display:none}
   [data-newyearsday] #new-year {display:block;position:relative;flex:1 1 0;min-height:0;margin-inline:calc(-1*var(--side) - 5px);container-type:size;image-rendering:pixelated;pointer-events:none}
