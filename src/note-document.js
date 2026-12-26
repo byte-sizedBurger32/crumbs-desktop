@@ -31,8 +31,8 @@ export function installNoteDocument({getNote,updateBody,adoptImage,annotate,onSe
     let host=doc.querySelector('#note-canvas');if (!host) {host=document.createElement('div');host.id='note-canvas';host.setAttribute('aria-label','Note document');doc.querySelector('#note-preview').after(host);}
     const preview=doc.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true';
     const rich=doc.dataset.richEditor==='true'&&!preview;
-    toggle.hidden=doc.dataset.richEditor==='true';
-    const enabled=!rich && !preview && (modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image'));
+    toggle.hidden=!!note.plainText || doc.dataset.richEditor==='true';
+    const enabled=!note.plainText && !rich && !preview && (modes.get(note.id) ?? noteParts(note.body).some(part=>part.kind==='image'));
     if(enabled && !modes.has(note.id))modes.set(note.id,true);
     toggle.setAttribute('aria-pressed',String(enabled));host.hidden=!enabled;
     doc.querySelector('#note-body').hidden=rich || enabled || preview;

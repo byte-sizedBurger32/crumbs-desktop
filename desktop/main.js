@@ -4,6 +4,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createStore} from './store.js';
 import {createActivityLog} from './pan-activity.js';
+import {startChromeCapture} from './chrome-connection.js';
+import {captureUrl} from '../src/capture-source.js';
 import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
@@ -76,6 +78,10 @@ else {
       const opened = unlockWindow;unlockWindow = null;begin();opened.destroy();return {ok:true};
     });
     if (store.locked()) openUnlockWindow();else begin();
+    if (process.platform==='win32' && process.argv.includes('--chrome-capture')) {
+      const stop = startChromeCapture({root,packaged:app.isPackaged,store,log});
+      app.once('before-quit',stop);
+    }
     function openUnlockWindow() {
       unlockWindow = new BrowserWindow({width:400,height:330,resizable:false,maximizable:false,fullscreenable:false,title:'Unlock Crumbs',icon:path.join(root,'assets','crumbs.ico'),show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
       Menu.setApplicationMenu(null);restrict(unlockWindow);unlockWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -113,6 +119,12 @@ else {
     ipcMain.on('app:theme',(event,theme)=>{if (trusted(event.sender)) desktop.setTheme(theme);});
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
     ipcMain.on('media:state',event=>{event.returnValue=trusted(event.sender) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
+    ipcMain.handle('capture:open-source',async(event,id)=>{
+      if (!window || event.sender !== window.webContents || typeof id !== 'string') return;
+      const {data} = store.read();
+      const item = data?.tasks.find(task=>task.id===id) || data?.notes.find(note=>note.id===id);
+      if (captureUrl(item?.sourceUrl)) await shell.openExternal(item.sourceUrl);
+    });
     ipcMain.handle('media:control',async(event,payload)=>{if(!trusted(event.sender))return {error:'Unrecognized window.'};try{return await windows.control(payload);}catch(error){return {error:error.message};}});
     ipcMain.on('workspace:load',event=>{event.returnValue = trusted(event.sender) ? store.read() : {error:'Unrecognized app window.'};});
     ipcMain.on('workspace:save',(event,data,base,options)=>{

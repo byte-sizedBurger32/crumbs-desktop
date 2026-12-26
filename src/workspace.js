@@ -21,6 +21,7 @@ import {DOTS,createSensitiveFields} from './sensitive-field.js';
 import {emptyData, today, validateData, matching, markdownExport} from './model.js';
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth,daysBetween} from './calendar.js';
 import {textAnchor,moveItemPassages,removeItemPassages,itemPassages,unlinkPassage} from './anchors.js';
+import {captureUrl} from './capture-source.js';
 import {renderNote,hasInlineFormatting,stripStyleTags} from './notes.js';
 import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,refreshClockDefaults,updateDefaultEnd,firstDay,isRange,onDay,taskDates,movedDates,rangeClass} from './schedule.js';
 import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-color.js';
@@ -233,13 +234,14 @@ function renderRight() {
     const occurrences=scheduleOccurrences(data.schedules,[state.date]);if(occurrences.length)$('#summary').insertAdjacentHTML('beforeend',`<section class="agenda-group"><h3>Schedule</h3>${routineRows(occurrences.map(item=>({...item,id:item.scheduleId})))}</section>`);
   }
 }
-function passageHTML(source){if(isSensitive(noteById(source.noteId),'body'))return DOTS;return noteParts(source.quote).some(part=>part.kind==='image')||hasInlineFormatting(source.quote)?renderNote(source.quote,noteById(source.noteId)?.attachments || []):escape(source.quote);}
+function passageHTML(source){const note=noteById(source.noteId);if(isSensitive(note,'body'))return DOTS;if(note?.plainText)return escape(source.quote);return noteParts(source.quote).some(part=>part.kind==='image')||hasInlineFormatting(source.quote)?renderNote(source.quote,noteById(source.noteId)?.attachments || []):escape(source.quote);}
 function renderTaskEditor() {
   const task = taskById(state.taskId); if (!task) { renderRight(); return; }
   $('#editor').dataset.taskId = task.id;
   $('#summary').hidden = true; $('#editor').hidden = false;
   const source = task.source, sourceNote = source && noteById(source.noteId);
   $('#editor').innerHTML = `<div class="pane-heading"><span>Task details</span><button data-close-task class="icon-button" aria-label="Close details">×</button></div><label class="task-completion"><input type="checkbox" class="task-check" data-complete="${escape(task.id)}" ${task.completed ? 'checked' : ''}>Completed</label><label class="sr-only" for="edit-task-title">Task title</label><textarea id="edit-task-title" data-task-field="title" class="task-title" maxlength="500" rows="3">${escape(task.title)}</textarea><div class="task-properties"><label>Date<input type="date" data-task-field="due" aria-label="Task date" value="${escape(firstDay(task))}"></label><label>Until<input type="date" data-task-field="lastDay" aria-label="Task end date (optional)" value="${isRange(task) ? escape(task.due) : ''}"></label>${colorPickerHTML('edit-task-color',task.color,'data-task-field="color"')}<label>Priority<select data-task-field="priority">${['none','low','medium','high'].map(priority=>`<option value="${priority}" ${task.priority === priority ? 'selected' : ''}>${priority[0].toUpperCase()+priority.slice(1)}</option>`).join('')}</select></label><label>Tags<input data-task-field="tags" value="${escape(task.tags.join(', '))}" placeholder="Separate with commas"></label></div><label class="task-details">Details<textarea data-task-field="details" rows="4" maxlength="20000" placeholder="Steps, links, or anything to remember" spellcheck="true">${escape(task.details)}</textarea></label>${sourceNote ? `<section class="source-section"><h3>From a passage</h3><button class="source-link" data-passage="${escape(task.id)}">${escape(sourceNote.title || 'Untitled note')} <span aria-hidden="true">↗</span></button><blockquote class="source-quote">${passageHTML(source)}</blockquote><p class="quiet">${source.missing ? 'This passage was removed. The original reference is kept here.' : 'Opens the exact passage in your note.'}</p><button class="text-button" data-unlink-passage="0">Unlink passage</button></section>` : ''}<section class="task-notes"><h3>Linked notes</h3>${task.noteIds.map(noteById).filter(Boolean).map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title || 'Untitled note')}</button><button data-unlink="${escape(note.id)}" class="icon-button" aria-label="Unlink ${escape(note.title)}">×</button></div>`).join('')}<select id="connect-note" aria-label="Link an existing note"><option value="">Link an existing note…</option>${data.notes.filter(note=>!task.noteIds.includes(note.id)).map(note=>`<option value="${escape(note.id)}">${escape(note.title || 'Untitled note')}</option>`).join('')}</select><button class="text-button" id="task-to-note">+ Create linked note</button></section><button class="delete-button" id="delete-task">Delete task</button>`;
+  if (captureUrl(task.sourceUrl)) $('.task-details').insertAdjacentHTML('afterend',captureSourceHTML(task));
   $('.task-properties').insertAdjacentHTML('beforeend',`<label class="all-day-setting">All day<input id="task-all-day" type="checkbox" ${task.startTime ? '' : 'checked'}></label><div id="time-properties" ${task.startTime ? '' : 'hidden'}><label>Start<input type="time" data-task-field="startTime" value="${escape(task.startTime || '')}"></label><label>End<input type="time" data-task-field="endTime" value="${escape(task.endTime || '')}"></label><label>Reminder<select data-task-field="reminderMinutes" aria-label="Task reminder">${reminderOptions(task.reminderMinutes===null ? null : task.reminderMinutes ?? 0)}</select></label></div>`);
   if(!task.startTime){$('#time-properties').insertAdjacentHTML('afterend',`<div class="all-day-reminder-properties"><label>Reminder<select data-task-field="reminderMinutes" aria-label="All-day task reminder">${reminderOptions(task.reminderMinutes===null?null:task.reminderMinutes ?? 0)}</select></label><label>Remind at<input type="time" data-task-field="allDayReminderTime" data-default-time="09:00" aria-label="All-day task reminder time" value="${escape(task.allDayReminderTime || '09:00')}" ${task.reminderMinutes===null?'disabled':''}></label><p class="quiet">Advance options count back from Remind at. If unfinished, follow-up at 9 AM the morning after the last day.</p></div>`);}
   if(task.passages?.length)$('#delete-task').insertAdjacentHTML('beforebegin',task.passages.map((source,index)=>{const note=noteById(source.noteId);return `<section class="source-section"><h3>Linked passage</h3><button class="source-link" data-passage="${escape(task.id)}" data-passage-index="${index+(task.source?1:0)}">${escape(note?.title)}</button><blockquote class="source-quote">${passageHTML(source)}</blockquote>${source.missing?'<p class="quiet">This passage was removed.</p>':''}<button class="text-button" data-unlink-passage="${index+(task.source?1:0)}">Unlink passage</button></section>`;}).join(''));
@@ -270,8 +272,15 @@ function refreshNoteTyping(note){
   if($('#note-tag-summary')&&$('#note-tag-summary').innerHTML!==noteTagsHTML(note))$('#note-tag-summary').innerHTML=noteTagsHTML(note);
   if(state.taskId)renderTaskEditorIfOpen();
 }
+function captureSourceHTML(item) {
+  return `<section class="source-section"><h3>Source page</h3><p class="capture-url">${escape(item.sourceUrl)}</p>${desktop ? `<button class="source-link" data-open-capture="${escape(item.id)}">Open source page</button>` : ''}</section>`;
+}
+function notePreviewHTML(note) {
+  return note.plainText ? `<div class="capture-text">${escape(note.body)}</div>` : renderNote(note.body,note.attachments);
+}
 function noteExcerpt(note) {
   if(isSensitive(note,'body'))return DOTS;
+  if (note.plainText) return note.body.split('\n').find(line=>line.trim()) || 'Empty note';
   const text=noteParts(note.body).filter(part=>part.kind==='text').map(part=>part.text).join('\n');
   const line=stripStyleTags(text).split('\n').find(line=>line.trim());return line?line.replace(/\*{1,3}([^*\n]+)\*{1,3}/g,'$1').replace(/^#{1,3} /,'').replace(/^- \[([ x])\] /,(_,state)=>state==='x'?'☑ ':'☐ ').replace(/^\- /,'• ').replace(/`([^`]+)`/g,'$1'):(note.attachments?.length?`${note.attachments.length} screenshot${note.attachments.length===1?'':'s'}`:'Empty note');
 }
@@ -282,7 +291,9 @@ function renderNotes() {
   if (!note) { doc.dataset.noteId = ''; doc.innerHTML = '<div class="empty"><h2>Room to think</h2><p>Keep your notes here and turn a passage into a task.</p><button data-new-note>Write a note</button></div>'; return; }
   if (doc.dataset.noteId === note.id) {$('#note-tag-summary').innerHTML = noteTagsHTML(note);syncNoteImages(note);syncNotePrivacy(note);return;}
   doc.dataset.noteId = note.id;
-  doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><div id="note-tag-summary" class="note-tag-summary">${noteTagsHTML(note)}</div><label class="note-tags">Edit tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label>${privacyOptionsHTML(note,'body','Hide note text behind dots')}<label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${renderNote(note.body,note.attachments)}</div>`;
+  doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><div id="note-tag-summary" class="note-tag-summary">${noteTagsHTML(note)}</div><label class="note-tags">Edit tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label>${privacyOptionsHTML(note,'body','Hide note text behind dots')}<label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${notePreviewHTML(note)}</div>`;
+  if (note.plainText) $('#note-body').value = note.body;
+  if (captureUrl(note.sourceUrl)) $('#note-preview').insertAdjacentHTML('afterend',captureSourceHTML(note));
   $('#note-to-task').insertAdjacentHTML('afterend','<button id="note-to-schedule" class="text-button">Create schedule</button>');
   $('#note-to-task').insertAdjacentHTML('beforebegin','<button id="insert-note-image" class="text-button">Insert screenshot</button><input id="note-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>');
   $('#note-image-file').onchange=event=>{insertNoteImages([...event.target.files]);event.target.value='';};
@@ -448,6 +459,7 @@ document.addEventListener('click',event=>{
   if (!button) return;
   if (button.dataset.view) navigate(button.dataset.view);
   if (button.dataset.task) openTask(button.dataset.task);
+  if (button.dataset.openCapture) desktop?.openCaptureSource(button.dataset.openCapture).catch(()=>notify('The source page could not be opened.'));
   if(button.id==='toggle-screenshots'){screenshotsOpen=!screenshotsOpen;try{localStorage.setItem('crumbs.screenshotsPanel',screenshotsOpen?'open':'closed');}catch{}syncNoteImages(noteById(state.noteId));}
   if(button.id==='insert-note-image')$('#note-image-file').click();
   if(button.dataset.useImage){const image=copyTaskImage(button.dataset.useImage);if(image)try{placeNoteImages(state.noteId,[image]);}catch(error){notify(error.message);}}
@@ -536,7 +548,7 @@ document.addEventListener('input',event=>{
     const note = noteById(state.noteId);
     if (noteField === 'body') { linkedItems().forEach(task=>{moveItemPassages(task,note.id,note.body,input.value);}); hideSelection(); }
     note[noteField] = noteField === 'tags' ? [...new Set(input.value.split(',').map(tag=>tag.trim()).filter(Boolean))] : input.value;
-    if (noteField === 'body'&&!$('#note-preview').hidden) $('#note-preview').innerHTML = renderNote(note.body,note.attachments);
+    if (noteField === 'body'&&!$('#note-preview').hidden) $('#note-preview').innerHTML = notePreviewHTML(note);
     save();if(noteField==='tags')render();else refreshNoteTyping(note);
   }
 });
@@ -803,7 +815,7 @@ documentEditor=installNoteDocument({
   updateBody:(body,{typing=false}={})=>{
     const note=noteById(state.noteId);if(!note || note.body===body)return;if(!typing)checkpoint();
     linkedItems().forEach(task=>{moveItemPassages(task,note.id,note.body,body);});
-    note.body=body;$('#note-body').value=body;if(!$('#note-preview').hidden)$('#note-preview').innerHTML=renderNote(body,note.attachments);hideSelection();save();if(typing)refreshNoteTyping(note);else {render();renderTaskEditorIfOpen();}
+    note.body=body;$('#note-body').value=body;if(!$('#note-preview').hidden)$('#note-preview').innerHTML=notePreviewHTML(note);hideSelection();save();if(typing)refreshNoteTyping(note);else {render();renderTaskEditorIfOpen();}
   },adoptImage,annotate:annotateImage,onError:message=>notify(message),
   getRichSelection:()=>richEditor?.sourceSelection(),focusRich:offset=>richEditor?.selectSource(offset),replaceRich:text=>richEditor?.replace(text),
   onClearSelection:hideSelection,onUndo:undo,onPasteFragment:pasteNoteFragment,

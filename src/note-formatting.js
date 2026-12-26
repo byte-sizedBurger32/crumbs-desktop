@@ -12,6 +12,7 @@ export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{},fo
   function paint(){
     const note=getNote();if(!note||!root.querySelector('#note-body'))return;
     root.dataset.noteFont=note.fontFamily||'system';
+    if(note.plainText)return;
     if(!root.querySelector('.note-formatting'))root.querySelector('.document-toolbar').insertAdjacentHTML('afterend',`<div class="note-formatting" role="toolbar" aria-label="Note formatting"><label class="sr-only" for="note-font">Text font</label><select id="note-font" aria-label="Text font">${fontOptions()}</select><label class="sr-only" for="note-color">Text color</label><select id="note-color" aria-label="Text color">${Object.keys(NOTE_COLORS).map(name=>`<option value="${name}">${colorLabel(name)}</option>`).join('')}</select><label class="sr-only" for="note-size">Text size</label><select id="note-size" aria-label="Text size">${sizeOptions()}</select><button type="button" data-format="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-format="italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-format="underline" title="Underline (Ctrl+U)"><u>U</u></button><button type="button" data-format="bullet">• List</button><button type="button" data-format="check">☐ Checklist</button><button type="button" data-format="table">Table</button><span class="formatting-hint">Format selected text</span><button type="button" data-zoom="-10" aria-label="Zoom note out">−</button><output id="note-zoom" aria-label="Note zoom"></output><button type="button" data-zoom="10" aria-label="Zoom note in">+</button><button type="button" data-zoom="reset" aria-label="Reset note zoom">Reset</button></div>`);
     root.querySelector('#note-font').value=getSelectionFont()||note.fontFamily||'system';root.querySelector('#note-color').value=getSelectionColor();if(document.activeElement?.id!=='note-size')root.querySelector('#note-size').value=getSelectionSize();const output=root.querySelector('#note-zoom');if(output.textContent!==zoom+'%')output.textContent=zoom+'%';
     for(const host of root.querySelectorAll('#note-body,#note-canvas,#note-preview,#note-rich-editor'))host.style.zoom=String(zoom/100);
@@ -20,7 +21,7 @@ export function installNoteFormatting({getNote,updateFont,beforeChange=()=>{},fo
   for(const name of ['select','keyup','mouseup','focusin','input'])root.addEventListener(name,remember);
   root.addEventListener('pointerdown',e=>{if(e.target.closest('.note-formatting button'))e.preventDefault();});
   function format(kind){
-    if(formatRich(kind))return;
+    if(getNote()?.plainText || formatRich(kind))return;
     const selected=getDocumentSelection();
     if(selected){
       const text=selected.body.slice(selected.start,selected.end);

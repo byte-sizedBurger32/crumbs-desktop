@@ -128,6 +128,7 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   }
   function refresh(){
     const note=getNote();if(!note||root.dataset.noteId!==note.id||!root.querySelector('#note-body'))return;
+    if (note.plainText) {root.dataset.richEditor='false';return;}
     let toggle=root.querySelector('#toggle-rich-editor');if(!toggle){toggle=document.createElement('button');toggle.type='button';toggle.id='toggle-rich-editor';toggle.className='text-button';root.querySelector('.document-toolbar').insertBefore(toggle,root.querySelector('.document-toolbar>span'));}
     const enabled=modes.get(note.id)??hasFormatting(note.body),preview=root.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true';
     const changedMode=(root.dataset.richEditor==='true')!==enabled;root.dataset.richEditor=String(enabled);const label=enabled?'Markdown':'Rich text';if(toggle.textContent!==label)toggle.textContent=label;toggle.setAttribute('aria-pressed',String(enabled));if(changedMode)refreshDocument();
@@ -151,7 +152,7 @@ export function installRichNoteEditor({getNote,updateBody,beforeChange,onUndo,on
   }
   let rawSelection;
   for(const type of ['select','keyup','mouseup','focusin'])root.addEventListener(type,event=>{const input=event.target;if(input.matches('#note-body,.document-text'))rawSelection={noteId:getNote()?.id,body:getNote()?.body,start:Number(input.dataset.start||0)+input.selectionStart,end:Number(input.dataset.start||0)+input.selectionEnd};});
-  function activate(){const note=getNote(),selection=getDocumentSelection()||previewSelection(root.querySelector('#note-preview'))||(rawSelection?.noteId===note.id&&rawSelection.body===note.body?rawSelection:null);if(root.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true')root.querySelector('#toggle-preview').click();modes.set(note.id,true);saveMode();clearSelection();refresh();refreshDocument();if(selection)selectSource(selection.start,selection.end);else restore();return field();}
+  function activate(){const note=getNote();if(note?.plainText)return null;const selection=getDocumentSelection()||previewSelection(root.querySelector('#note-preview'))||(rawSelection?.noteId===note.id&&rawSelection.body===note.body?rawSelection:null);if(root.querySelector('#toggle-preview')?.getAttribute('aria-pressed')==='true')root.querySelector('#toggle-preview').click();modes.set(note.id,true);saveMode();clearSelection();refresh();refreshDocument();if(selection)selectSource(selection.start,selection.end);else restore();return field();}
   function persist(){
     const editor=field();
     adoptInlineStyles(editor);

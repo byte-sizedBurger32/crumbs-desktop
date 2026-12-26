@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Crumbs Companion",
+  "version": "0.1.0",
+  "description": "Save a page reminder or selected text to Crumbs on this PC.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsah6XCnbzJQsxeO2RFqBwnbtbVc+lhR1YHJU3PcSz35n+x60TYUCkNDqHI21enLNk9HHl+c9O02zXnJT+xDtAUcW3Nk1UFMo2Bjk2B1tDRSPevb0OkiNN3//Fxhg58ESTCyHoeAjdgN9NgHWpiGw1pisM+oUR3yQNP7eXOIvhxGV0DhqeBKGBEmj8p3Q/knIxqzyU8iaKPUFqdnYBJX7YSodiGQ8spjmIuqTLWgreANGJC2WRRgk4nIKB1tAKv3Al4+wV7hQqt2gYXXS5KgCeslaaUoDkV86ggUkrUjBwPJG/UmjuEJzECBTiB5l2PqeP6LB4I96knmOGbB7b3x4LwIDAQAB",
+  "permissions": ["activeTab", "contextMenus", "nativeMessaging"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Remind me about this page"}
+}
