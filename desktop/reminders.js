@@ -52,6 +52,16 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
     for(const item of [...grouped,reminder])if(entries[item.key])Object.assign(entries[item.key],{delivery:value,error:message});
     persistInbox();updateHistory();
   }
+  function rememberStandaloneDelivery(items) {
+    const sent = new Map(items.filter(item=>item.kind==='reminder' && Number.isFinite(delivered[item.key]))
+      .map(item=>[item.taskId,delivered[item.key]]));
+    if(!sent.size || !store.read().data?.reminders?.some(item=>!item.deliveredAt && sent.has(item.id)))return;
+    try {
+      store.mutate(data=>{
+        for(const item of data.reminders || [])if(!item.deliveredAt && sent.has(item.id))item.deliveredAt=sent.get(item.id);
+      });
+    }catch(failure){error=failure.message;}
+  }
   function status(){return {supported:Notification.isSupported(),error:error || queue?.error() || pan?.error() || '',lastSent,items:history};}
   function report(){onStatus?.(status());}
   function persist(){
@@ -76,7 +86,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
       const options={title,body,icon:path.join(root,'assets','crumbs.ico'),...(process.platform==='win32'?{toastXml:`<toast duration="short" scenario="reminder" launch="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}"><visual><binding template="ToastGeneric"><text>${xml(title)}</text><text>${xml(body)}</text></binding></visual>${getSettings().notificationVoice==='windows'?'<audio src="ms-winsoundevent:Notification.Reminder" loop="false"/>':'<audio silent="true"/>'}<actions><action content="Open" arguments="${xml(new URLSearchParams({task:id,kind:details.notificationKind,date:details.date}).toString())}" activationType="foreground"/></actions></toast>`}:{})};
       const notification=createNotification(options) || new Notification(options);
       notification.fromQueue=!!custom;pending.add(key);active.set(key,notification);
-      notification.on('show',()=>{if(notification.cancelled)return;pending.delete(key);error='';if(!test){const sent=Date.now();for(const item of [...grouped,reminder])delivered[item.key]=sent;persist();delivery(reminder,grouped,'sent');logReminder('fired',reminder,task,grouped);custom?.onShown();}lastSent=new Date().toISOString();report();});
+      notification.on('show',()=>{if(notification.cancelled)return;pending.delete(key);error='';if(!test){const sent=Date.now();for(const item of [...grouped,reminder])delivered[item.key]=sent;persist();delivery(reminder,grouped,'sent');logReminder('fired',reminder,task,grouped);custom?.onShown();rememberStandaloneDelivery([...grouped,reminder]);}lastSent=new Date().toISOString();report();});
       notification.on('failed',(_event,message)=>{pending.delete(key);active.delete(key);failed.set(key,Date.now());if(!test&&Object.hasOwn(delivered,key)){for(const item of [...grouped,reminder])delete delivered[item.key];persist();updateHistory(store.read().data?.tasks || []);}error=`Windows could not display the notification${message ? ': '+message : '.'}`;if(!test)delivery(reminder,grouped,'failed',error);report();});
       notification.on('click',()=>activate(id,details));notification.on('close',details=>{active.delete(key);pending.delete(key);if(!test&&!notification.cancelled&&details?.reason==='UserCanceled')logReminder('dismissed',reminder,task,grouped);if(!test&&notification.cancelled&&entries[key]?.delivery==='pending'){delivery(reminder,grouped,'cancelled');report();}});notification.show();return true;
     }catch(failure){pending.delete(key);active.delete(key);failed.set(key,Date.now());error=failure.message;if(!test)delivery(reminder,grouped,'failed',error);report();return false;}
@@ -101,7 +111,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
       pan.present({id,...view,...(bubbleError?{error:bubbleError}:{})},()=>{
         // Only now has the user been able to see it.
         if(bubble?.id===id)bubble.seen=new Set(rows.map(row=>reminderIdentity(row.entry.key)));
-        if(fresh.length){const [first,...others]=fresh.map(reminderOf);record(first,first.task,others,'pan');const sent=Date.now();for(const item of [first,...others])delivered[item.key]=sent;persist();delivery(first,others,'sent');logReminder('fired',first,first.task,others);queue.shown(fresh.map(row=>row.entry));lastSent=new Date(sent).toISOString();report();}
+        if(fresh.length){const [first,...others]=fresh.map(reminderOf);record(first,first.task,others,'pan');const sent=Date.now();for(const item of [first,...others])delivered[item.key]=sent;persist();delivery(first,others,'sent');logReminder('fired',first,first.task,others);queue.shown(fresh.map(row=>row.entry));rememberStandaloneDelivery([first,...others]);lastSent=new Date(sent).toISOString();report();}
       });
       return;
     }
@@ -144,8 +154,9 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
     }
     if(updateHistory())report();
     const candidates=[...tasks.map(task=>taskReminder(task)),...data.tasks.map(task=>taskFollowUp(task))].filter(Boolean),valid=new Set(candidates.map(item=>item.key));
+    rememberStandaloneDelivery(candidates);
     // Record reminders due while unavailable, without changing existing delivery/catch-up rules.
-    if(enabled&&activity&&!usePan)for(const task of tasks){const reminder=taskReminder(task);if(reminder&&now-reminder.at>=60000&&!Object.hasOwn(delivered,reminder.key)&&!pending.has(reminder.key))logReminder('missed',reminder,task);}
+    if(enabled&&activity&&!usePan)for(const task of tasks){const reminder=taskReminder(task);if(reminder&&!task.deliveredAt&&now-reminder.at>=60000&&!Object.hasOwn(delivered,reminder.key)&&!pending.has(reminder.key))logReminder('missed',reminder,task);}
     if(enabled&&activity&&!usePan)for(const reminder of pendingFollowUps(data.tasks,now,delivered))if(now-reminder.at>=60000&&!pending.has(reminder.key))logReminder('missed',reminder,reminder.task);
     for(const [key,notification] of active)if(key!=='test'&&(!enabled||!valid.has(key)&&!notification.fromQueue)){notification.cancelled=true;notification.close();active.delete(key);pending.delete(key);}
     if(queue&&readable){

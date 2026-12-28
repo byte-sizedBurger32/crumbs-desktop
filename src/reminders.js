@@ -32,6 +32,7 @@ export function pendingFollowUps(tasks,now,delivered={}) {
 }
 export function pendingReminders(tasks,now,delivered={}, {catchUpToday=false}={}) {
   return tasks.flatMap(task=>{
+    if(task.standalone && task.deliveredAt)return [];
     const reminder=taskReminder(task);
     const recent=reminder && now-reminder.at<=15*60000 && now-reminder.start<=15*60000;
     const ended=task.endTime && new Date(`${task.due}T${task.endTime}:00`).getTime()<=now;

@@ -65,6 +65,7 @@ export function createPanQueue(file,{now=()=>Date.now()}={}) {
       const first=Math.max(from,time-KEEP_DAYS*DAY),days=[];
       for(let day=dateKey(new Date(first)),last=addDays(dateKey(new Date(time)),1);day<=last;day=addDays(day,1))days.push(day);
       for(const item of [...data.tasks,...standaloneItems(data),...scheduleOccurrences(data.schedules,days).map(asTask)]){
+        if(item.standalone && item.deliveredAt)continue;
         const reminder=taskReminder(item);if(reminder&&reminder.at>first&&reminder.at<=time)list.push({...reminder,task:item});
       }
     }

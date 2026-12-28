@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('crumbsDesktop', {
-  openCaptureSource:id=>ipcRenderer.invoke('capture:open-source',id),
+  openCaptureSource:(id,index)=>ipcRenderer.invoke('capture:open-source',id,index),
   unlock: passphrase => ipcRenderer.invoke('lock:unlock',passphrase),
   changeLock: payload => ipcRenderer.invoke('lock:change',payload),
   lockEnabled: () => ipcRenderer.sendSync('lock:enabled'),

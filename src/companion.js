@@ -1,5 +1,6 @@
 import {installMediaControls} from './media-controls.js';
 import {captureUrl} from './capture-source.js';
+let stickySourceIndex;
 import {installNotificationInbox} from './notification-inbox.js';
 import {captureModesHTML,taskNoteHTML,extraCaptureHTML,installQuickCapture} from './quick-capture.js';
 import {installAllDayReminder} from './all-day-reminder.js';
@@ -74,7 +75,7 @@ if (meta.kind === 'widget') {
   $('#open-main').onclick = ()=>action('show-main');
 } else if (meta.kind === 'sticky') {
   $('#companion').innerHTML = `${header}<label for="sticky-title" hidden>Sticky note title</label><input id="sticky-title" class="sticky-title" maxlength="500" aria-label="Sticky note title"><label for="sticky-body" hidden>Sticky note</label><textarea id="sticky-body" class="sticky-body" placeholder="Leave yourself a note…" aria-label="Sticky note"></textarea><div id="sticky-source" hidden><button type="button" id="sticky-open-source">Open source page ↗</button><div id="sticky-source-url"></div></div><p id="message" class="message" role="status"></p><footer class="sticky-footer"><button id="sticky-task" disabled>Create task from selection</button><button id="open-note">Open in Crumbs ↗</button><button id="reload-note" hidden>Reload</button></footer>`;
-  $('#sticky-open-source').onclick=()=>desktop.openCaptureSource(meta.noteId).catch(()=>message('The source page could not be opened.'));
+  $('#sticky-open-source').onclick=()=>desktop.openCaptureSource(meta.noteId,stickySourceIndex).catch(()=>message('The source page could not be opened.'));
   function edit(field,event) {
     if (blocked) return;
     const note = data.notes.find(note=>note.id === meta.noteId), result = desktop.editNote({noteId:meta.noteId,field,value:event.target.value,expected:note[field]});
@@ -126,9 +127,11 @@ function renderContent() {
   }
   if (meta.kind === 'sticky' && !blocked) {
     const note = data.notes.find(note=>note.id === meta.noteId);if (!note) return;
-    $('#sticky-source').hidden = !captureUrl(note.sourceUrl);
-    $('#sticky-source-url').textContent = note.sourceUrl || '';
-    $('#sticky-source-url').title = note.sourceUrl || '';
+    stickySourceIndex = note.captureSources?.length ? note.captureSources.length-1 : undefined;
+    const sourceUrl = stickySourceIndex===undefined ? note.sourceUrl : note.captureSources[stickySourceIndex].sourceUrl;
+    $('#sticky-source').hidden = !captureUrl(sourceUrl);
+    $('#sticky-source-url').textContent = sourceUrl || '';
+    $('#sticky-source-url').title = sourceUrl || '';
     if(coveredState!==isSensitive(note,'body')){coveredState=isSensitive(note,'body');const body=$('#sticky-body');sensitive.cover(note,'body',{anchor:body,label:'note text',focus:()=>body.focus()});}
     for (const [id,field] of [['sticky-title','title'],['sticky-body','body']]) {
       const input = $('#'+id);if (input.value === note[field]) continue;

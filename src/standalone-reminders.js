@@ -15,7 +15,7 @@ export function standaloneItems(data) {
     const link = data.notes.find(note=>note.id===reminder.itemId) || data.tasks.find(task=>task.id===reminder.itemId);
     const [due,time] = reminder.when.split('T');
     const title = reminder.title || reminder.body.trim().replace(/\s+/g,' ').slice(0,500) || link?.title || 'Scheduled reminder';
-    return {id:reminder.id,title,due,allDayReminderTime:time,standalone:true,tags:link?.tags || [],
+    return {id:reminder.id,title,due,allDayReminderTime:time,standalone:true,deliveredAt:reminder.deliveredAt,tags:link?.tags || [],
       private:link?.private === true,reminderMinutes:0};
   });
 }

@@ -11,6 +11,8 @@ import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './atta
 export const emptyData = () => ({ version: 2, tasks: [], notes: [], schedules: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 export const newestFirst = (a,b)=>(Number.isFinite(b.updatedAt) ? b.updatedAt : 0)-(Number.isFinite(a.updatedAt) ? a.updatedAt : 0);
+const validSourceHighlight = item => item.sourceHighlight === undefined ||
+  (captureUrl(item.sourceUrl) && typeof item.sourceHighlight === 'string' && Array.from(item.sourceHighlight).length<=200);
 
 export function validateData(value) {
   if (!value || ![1,2].includes(value.version) || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export made by this version or earlier.');
@@ -25,11 +27,13 @@ export function validateData(value) {
     if (!item || typeof item.id !== 'string' || ids.has(item.id) || typeof item.title !== 'string' || !Array.isArray(item.tags) || item.tags.some(t => typeof t !== 'string')) throw Error('This export contains invalid or duplicate items.');
     ids.add(item.id);
     validateAttachments(item.attachments,imageIds);
-    if (item.sourceHighlight !== undefined && (!captureUrl(item.sourceUrl) || typeof item.sourceHighlight !== 'string' || Array.from(item.sourceHighlight).length>200)) throw Error('This export contains an invalid source highlight.');
+    if (!validSourceHighlight(item) || (item.captureSources !== undefined && (!Array.isArray(item.captureSources) ||
+        item.captureSources.some(source=>!source || !captureUrl(source.sourceUrl) || !validSourceHighlight(source))))) throw Error('This export contains an invalid capture source.');
   }
   if (value.notes.some(note=>note.quick!==undefined && typeof note.quick!=='boolean')) throw Error('This export contains an invalid sticky note.');
   if (value.reminders !== undefined && (!Array.isArray(value.reminders) || value.reminders.some(item=>{
-    if (!item || typeof item.id !== 'string' || ids.has(item.id) || !Number.isFinite(reminderTime(item.when)) ||
+    if (!item || !validSourceHighlight(item) || (item.deliveredAt!==undefined && (!Number.isFinite(item.deliveredAt) || item.deliveredAt<=0)) ||
+        typeof item.id !== 'string' || ids.has(item.id) || !Number.isFinite(reminderTime(item.when)) ||
         typeof item.body !== 'string' || (item.sourceUrl === undefined ? item.body.length>2000 : !captureUrl(item.sourceUrl) || new TextEncoder().encode(item.body).length>16384) ||
         (item.title !== undefined && (typeof item.title !== 'string' || !item.title.trim() || item.title.length>500 || /[\r\n\t]/.test(item.title))) ||
         (item.itemId !== undefined && typeof item.itemId !== 'string')) return true;

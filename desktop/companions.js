@@ -125,7 +125,12 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
   }
   function newSticky() {
     const result = store.mutate(data=>{const note = {id:randomUUID(),title:'Sticky note',body:'',tags:[],quick:true};data.notes.unshift(note);return note.id;});
-    return open('sticky',result.result);
+    return openNewSticky(result.result);
+  }
+  function openNewSticky(id) {
+    preferences.stickyPins[id] ??= true;
+    savePreferences();
+    return open('sticky',id);
   }
   function toggleQuick(payload={}) {
     const quick = locate('quick');
@@ -324,5 +329,5 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     win.on('close',event=>{if (!quitting && !hideWindows) {event.preventDefault();win.hide();}});
   }
   return {trusted,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings,
-    openSticky:id=>open('sticky',id),ownsSticky:(sender,id)=>{const meta=info(sender);return meta?.kind==='sticky' && meta.noteId===id;}};
+    openSticky:openNewSticky,ownsSticky:(sender,id)=>{const meta=info(sender);return meta?.kind==='sticky' && meta.noteId===id;}};
 }

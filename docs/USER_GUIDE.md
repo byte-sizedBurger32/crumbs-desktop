@@ -388,6 +388,8 @@ Completed tasks are not offered when you link a task or add a passage. Reopen th
 
 ## Use the widget, sticky notes, and quick capture
 
+In **Notes**, **Sticky Notes**, **All tasks**, and **Completed**, use **Tag** in the view header to show items with a particular tag. Choose **No tag** for untagged items or **All tags** to clear the filter. The lists show recently updated items first. In the task lists, **Sort by** also lets you choose due date, priority, or title.
+
 ### Calendar widget
 
 The widget is a small calendar that sits on your desktop. Open it from **... > Calendar widget** or the tray menu. It opens with Crumbs by default.
@@ -403,6 +405,10 @@ The widget is a small calendar that sits on your desktop. Open it from **... > C
 The widget hides while the main window is open. It comes back when you minimize or close the main window. Sticky notes you are using appear in front of the widget.
 
 ### Sticky notes
+
+In the main **Sticky Notes** view, use the **+** beside the note count to create a note. Select **Open on desktop** to open the same saved note in a floating window. In **Reminders**, select **+ New reminder** to schedule an alert. The calendar’s **On this day** panel shows reminders for the selected date.
+
+After an alert is delivered, its entry leaves **Reminders** and stays on the calendar at its scheduled time. Select it in the calendar to review its details or open its source page. Newly created floating sticky notes start with **Always on top** enabled. Use the pin button to turn it off.
 
 Choose **+ Sticky note** in the widget, or **New sticky note** in the menu or tray, to put a note on your desktop.
 

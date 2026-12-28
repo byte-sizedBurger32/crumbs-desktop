@@ -72,7 +72,9 @@ export function captureRequest(bytes, store, now = Date.now(), openSticky = ()=>
     if (destination==='existing' && !data.notes.some(item=>item.id===noteId && eligibleNote(item))) return 'missing-note';
     store.mutate(next=>{
       const item = {id,title:title ?? 'Clipped from Chrome',tags:[],sourceUrl:url};
-      if (type==='standalone-reminder') (next.reminders ||= []).push({id,title,when,body:text || '',sourceUrl:url});
+      const sourceHighlight = Array.from((text && (!note || text!==url) ? text : '').trim().replace(/\s+/gu,' ')).slice(0,200).join('');
+      item.sourceHighlight=sourceHighlight;
+      if (type==='standalone-reminder') (next.reminders ||= []).push({id,title,when,body:text || '',sourceUrl:url,sourceHighlight});
       else if (note && destination==='existing') {
         const target = next.notes.find(item=>item.id===noteId);
         const content = text===url ? url : text+'\n\n'+url;
@@ -80,9 +82,9 @@ export function captureRequest(bytes, store, now = Date.now(), openSticky = ()=>
         const body = target.body ? target.body+'\n\n'+addition : addition;
         for (const linked of [...next.tasks,...(next.schedules || [])]) moveItemPassages(linked,target.id,target.body,body);
         target.body = body;
+        (target.captureSources ||= []).push({sourceUrl:url,sourceHighlight});
       }
-      else if (note) next.notes.unshift({...item,body:text,plainText:true,...(['quick','sticky'].includes(destination) ? {quick:true} : {}),
-        ...(destination==='sticky' && text!==url ? {sourceHighlight:Array.from(text.trim().replace(/\s+/gu,' ')).slice(0,200).join('')} : {})});
+      else if (note) next.notes.unshift({...item,body:text,plainText:true,...(['quick','sticky'].includes(destination) ? {quick:true} : {})});
       else next.tasks.push({...item,completed:false,priority:'none',noteIds:[],
         ...(task ? {due,reminderMinutes:null} : {due:when.slice(0,10),allDayReminderTime:when.slice(11),reminderMinutes:0}),
         ...(text ? {details:text} : {})});

@@ -120,16 +120,19 @@ else {
     ipcMain.on('app:theme',(event,theme)=>{if (trusted(event.sender)) desktop.setTheme(theme);});
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
     ipcMain.on('media:state',event=>{event.returnValue=trusted(event.sender) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
-    ipcMain.handle('capture:open-source',async(event,id)=>{
+    ipcMain.handle('capture:open-source',async(event,id,index)=>{
       if (typeof id !== 'string' || !trusted(event.sender)) return;
       const main = event.sender === window?.webContents;
       if (!main && !desktop?.ownsSticky(event.sender,id)) return;
       const {data} = store.read();
       const item = data?.tasks.find(task=>task.id===id) || data?.notes.find(note=>note.id===id) || data?.reminders?.find(reminder=>reminder.id===id);
-      if (!captureUrl(item?.sourceUrl)) return;
-      const excerpt = item.sourceHighlight ?? (item.plainText && item.body!==item.sourceUrl ? item.body : '');
-      const highlight = !main && !item.private && !isSensitive(item,'body') && !looksSecret(excerpt);
-      await shell.openExternal(highlight ? highlightSourceUrl(item.sourceUrl,excerpt) : item.sourceUrl);
+      const source = index===undefined ? item : Number.isSafeInteger(index) && index>=0 ? item?.captureSources?.[index] : null;
+      if (!captureUrl(source?.sourceUrl)) return;
+      const field = data.tasks.includes(item) ? 'details' : 'body';
+      const originalText = field==='details' || item.plainText || data.reminders?.includes(item) ? item[field] : '';
+      const excerpt = source.sourceHighlight ?? (index===undefined && originalText!==source.sourceUrl ? originalText : '');
+      const highlight = !item.private && !isSensitive(item,field) && !looksSecret(excerpt);
+      await shell.openExternal(highlight ? highlightSourceUrl(source.sourceUrl,excerpt) : source.sourceUrl);
     });
     ipcMain.handle('media:control',async(event,payload)=>{if(!trusted(event.sender))return {error:'Unrecognized window.'};try{return await windows.control(payload);}catch(error){return {error:error.message};}});
     ipcMain.on('workspace:load',event=>{event.returnValue = trusted(event.sender) ? store.read() : {error:'Unrecognized app window.'};});

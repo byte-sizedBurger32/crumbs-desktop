@@ -137,10 +137,16 @@ function taskGroup(title,tasks,empty = '') {
 }
 function openTask(id) { if (!taskById(id)) return; state.scheduleId=null;state.taskId = id; renderRight(); }
 function openReminder(id) {
-  if (!(data.reminders || []).some(item=>item.id===id)) return false;
-  listTagByView.delete('reminders');
-  navigate('reminders');
-  document.getElementById('reminder-'+id)?.focus();
+  const item = (data.reminders || []).find(item=>item.id===id);
+  if (!item) return false;
+  if (item.deliveredAt) {
+    const dialog = $('#delivered-reminder-dialog');
+    dialog.querySelector('.delivered-reminder-content').innerHTML=reminderCard(item);
+    if (!dialog.open) dialog.showModal();
+  } else {
+    navigate('reminders');
+    document.getElementById('reminder-'+id)?.focus();
+  }
   return true;
 }
 function openNotificationTask(id,details={}) {
@@ -177,10 +183,9 @@ function render() {
   const isReminders = state.view==='reminders' && !searching && !state.tag;
   $('#new-reminder').hidden = !isReminders || !desktop;
   const isTaskList = ['tasks','completed'].includes(state.view) && !searching && !state.tag;
-  $('#list-tag-filter').hidden = !(isNotes || isReminders || isTaskList);
+  $('#list-tag-filter').hidden = !(isNotes || isTaskList);
   if (!$('#list-tag-filter').hidden) {
     const items = isNotes ? data.notes.filter(note=>!!note.quick===(state.view==='quick-notes')) :
-      isReminders ? standaloneItems(data) :
       data.tasks.filter(task=>state.view==='completed' ? task.completed || task.archived : !task.completed && !task.archived);
     const options = [...new Set(items.flatMap(item=>item.tags))].sort((a,b)=>a.localeCompare(b));
     const selected = listTagByView.get(state.view) || '';
@@ -212,10 +217,7 @@ function render() {
   else renderList();
   renderRight(); showSaveState();
 }
-function renderReminders() {
-  const matchingIds = new Set(standaloneItems(data).filter(matchesListTag).map(item=>item.id));
-  const items = (data.reminders || []).filter(item=>matchingIds.has(item.id)).sort((a,b)=>newestFirst(a,b) || a.when.localeCompare(b.when));
-  $('#list').innerHTML = items.map(item=>{
+function reminderCard(item) {
     const linkedNote = noteById(item.itemId),linkedTask = taskById(item.itemId);
     const [day,time]=item.when.split('T');
     return `<article class="reminder-entry" tabindex="-1" id="reminder-${escape(item.id)}">
@@ -223,9 +225,13 @@ function renderReminders() {
       ${item.body ? `<p>${escape(item.body)}</p>` : ''}
       ${linkedNote ? `<button data-note="${escape(linkedNote.id)}">Open note · ${escape(linkedNote.title)}</button>` : ''}
       ${linkedTask ? `<button data-linked-reminder-task="${escape(linkedTask.id)}">Open task · ${escape(linkedTask.title)}</button>` : ''}
+      ${item.deliveredAt ? '<p class="quiet">Delivered</p>' : ''}
       ${captureUrl(item.sourceUrl) ? captureSourceHTML(item) : ''}
       <button data-delete-reminder="${escape(item.id)}">Delete reminder</button></article>`;
-  }).join('') || `<div class="empty"><h2>${listTag.value ? 'No matching reminders' : 'No reminders'}</h2></div>`;
+}
+function renderReminders() {
+  const items = (data.reminders || []).filter(item=>!item.deliveredAt).sort((a,b)=>newestFirst(a,b) || a.when.localeCompare(b.when));
+  $('#list').innerHTML = items.map(reminderCard).join('') || '<div class="empty"><h2>No pending reminders</h2></div>';
 }
 function renderMiniCalendar() {
   const month = state.date.slice(0,7);
@@ -358,7 +364,8 @@ function refreshNoteTyping(note){
   if(state.taskId)renderTaskEditorIfOpen();
 }
 function captureSourceHTML(item) {
-  return `<section class="source-section"><h3>Source page</h3><p class="capture-url">${escape(item.sourceUrl)}</p>${desktop ? `<button class="source-link" data-open-capture="${escape(item.id)}">Open source page</button>` : ''}</section>`;
+  const sources = [item,...(item.captureSources || [])];
+  return sources.map((source,index)=>captureUrl(source.sourceUrl) ? `<section class="source-section"><h3>Source page</h3><p class="capture-url">${escape(source.sourceUrl)}</p>${desktop ? `<button class="source-link" data-open-capture="${escape(item.id)}"${index ? ` data-capture-index="${index-1}"` : ''}>Open source page</button>` : ''}</section>` : '').join('');
 }
 function notePreviewHTML(note) {
   return note.plainText ? `<div class="capture-text">${escape(note.body)}</div>` : renderNote(note.body,note.attachments);
@@ -381,7 +388,7 @@ function renderNotes() {
   doc.innerHTML = `<div class="document-toolbar"><button id="note-to-task" class="text-button">Create task</button><button id="toggle-preview" class="text-button" aria-pressed="${state.notePreview}">${state.notePreview ? 'Edit' : 'Preview'}</button><span></span><button id="delete-note" class="icon-button" aria-label="Delete note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 3h4M6 5l1 12h6l1-12M9 8v6m2-6v6"/></svg></button></div><label class="sr-only" for="note-title">Note title</label><input id="note-title" class="note-title" data-note-field="title" value="${escape(note.title)}" placeholder="Untitled note" maxlength="500"><div id="note-tag-summary" class="note-tag-summary">${noteTagsHTML(note)}</div><label class="note-tags">Edit tags<input data-note-field="tags" value="${escape(note.tags.join(', '))}" placeholder="Separate with commas"></label>${privacyOptionsHTML(note,'body','Hide note text behind dots')}<label class="sr-only" for="note-body">Note</label><textarea id="note-body" data-note-field="body" placeholder="Start writing…" spellcheck="true" ${state.notePreview ? 'hidden' : ''}>${escape(note.body)}</textarea><div id="note-preview" aria-label="Formatted note" ${state.notePreview ? '' : 'hidden'}>${notePreviewHTML(note)}</div>`;
   if (note.quick && desktop) $('.document-toolbar').insertAdjacentHTML('afterbegin','<button id="open-desktop-sticky" class="text-button">Open on desktop</button>');
   if (note.plainText) $('#note-body').value = note.body;
-  if (captureUrl(note.sourceUrl)) $('#note-preview').insertAdjacentHTML('afterend',captureSourceHTML(note));
+  if (note.sourceUrl || note.captureSources?.length) $('#note-preview').insertAdjacentHTML('afterend',captureSourceHTML(note));
   $('#note-to-task').insertAdjacentHTML('afterend','<button id="note-to-schedule" class="text-button">Create schedule</button>');
   $('#note-to-task').insertAdjacentHTML('beforebegin','<button id="insert-note-image" class="text-button">Insert screenshot</button><input id="note-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>');
   $('#note-image-file').onchange=event=>{insertNoteImages([...event.target.files]);event.target.value='';};
@@ -579,7 +586,8 @@ document.addEventListener('click',event=>{
   if (!button) return;
   if (button.dataset.view) navigate(button.dataset.view);
   if (button.dataset.task) openTask(button.dataset.task);
-  if (button.dataset.openCapture) desktop?.openCaptureSource(button.dataset.openCapture).catch(()=>notify('The source page could not be opened.'));
+  if (button.dataset.openCapture) desktop?.openCaptureSource(button.dataset.openCapture,
+    button.dataset.captureIndex===undefined ? undefined : Number(button.dataset.captureIndex)).catch(()=>notify('The source page could not be opened.'));
   if(button.id==='toggle-screenshots'){screenshotsOpen=!screenshotsOpen;try{localStorage.setItem('crumbs.screenshotsPanel',screenshotsOpen?'open':'closed');}catch{}syncNoteImages(noteById(state.noteId));}
   if(button.id==='insert-note-image')$('#note-image-file').click();
   if(button.dataset.useImage){const image=copyTaskImage(button.dataset.useImage);if(image)try{placeNoteImages(state.noteId,[image]);}catch(error){notify(error.message);}}
@@ -600,7 +608,10 @@ document.addEventListener('click',event=>{
   if(button.dataset.reschedule){openTask(button.dataset.reschedule);showReschedule();}
   if(button.dataset.briefOccurrence){const item=routineById(button.dataset.briefOccurrence);if(item){openRoutine(item.id,today());showRoutineForm(item,{day:today()});}}
   if (button.id==='open-desktop-sticky') desktop?.action('open-sticky',{id:state.noteId}).then(result=>{if(result.error)notify(result.error);});
-  if (button.dataset.note) openNote(button.dataset.note);
+  if (button.dataset.note) {
+    button.closest('#delivered-reminder-dialog')?.close();
+    openNote(button.dataset.note);
+  }
   if (button.dataset.passage) openPassage(button.dataset.passage,button.dataset.passageIndex);
   if (button.dataset.day) { state.date = button.dataset.day; state.taskId = null;state.scheduleId=null; if (state.view !== 'calendar') state.view = 'calendar'; state.query = ''; state.tag = ''; $('#search').value = ''; render(); }
   if (button.dataset.addDay) { state.date = button.dataset.addDay; const time = button.dataset.addTime || ''; render(); showCapture(button.dataset.addDay,time); }
@@ -621,8 +632,13 @@ document.addEventListener('click',event=>{
     return;
   }
   if (button.dataset.openReminder) {openReminder(button.dataset.openReminder);return;}
-  if (button.dataset.linkedReminderTask) {openNotificationTask(button.dataset.linkedReminderTask);return;}
+  if (button.dataset.linkedReminderTask) {
+    button.closest('#delivered-reminder-dialog')?.close();
+    openNotificationTask(button.dataset.linkedReminderTask);
+    return;
+  }
   if (button.dataset.deleteReminder) {
+    button.closest('#delivered-reminder-dialog')?.close();
     checkpoint();
     data.reminders = data.reminders.filter(item=>item.id!==button.dataset.deleteReminder);
     commit('Reminder deleted');
