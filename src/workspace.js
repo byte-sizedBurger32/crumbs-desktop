@@ -19,7 +19,7 @@ import {isSensitive,inheritedPrivacy} from './pan-privacy.js';
 import {briefItems} from './pan-brief.js';
 import {BRIEF_LIST,BREAK_DOWN_HINT,briefHeading} from './pan-templates.js';
 import {DOTS,createSensitiveFields} from './sensitive-field.js';
-import {emptyData, today, validateData, matching, markdownExport} from './model.js';
+import {emptyData, today, validateData, matching, markdownExport, newestFirst} from './model.js';
 import {dateKey, parseDay, addDays, monthDays, weekDays, shiftMonth,daysBetween} from './calendar.js';
 import {textAnchor,moveItemPassages,removeItemPassages,itemPassages,unlinkPassage} from './anchors.js';
 import {captureUrl} from './capture-source.js';
@@ -50,6 +50,24 @@ let documentEditor,richEditor;
 const sensitive=createSensitiveFields();
 let data = emptyData(), storageError = '', undoStack = [], redoStack = [], selectedPassage = null, suppressSelection = false, pendingRestore;
 $('#page-title').insertAdjacentHTML('afterend','<button id="new-schedule" hidden>+ Add routine</button>');
+$('#page-title').insertAdjacentHTML('afterend','<button id="new-reminder" hidden>+ New reminder</button>');
+const taskSortControls = $('#task-controls');
+$('#task-sort').prepend(new Option('Recently updated','updated',true,true));
+const listControls = document.createElement('div');
+listControls.id = 'list-controls';
+taskSortControls.before(listControls);
+listControls.append(taskSortControls);
+listControls.insertAdjacentHTML('beforeend','<label id="list-tag-filter" hidden>Tag <select id="list-tag" aria-label="Filter by tag"></select></label>');
+const listTagByView = new Map();
+const listTag = $('#list-tag');
+function matchesListTag(item) {
+  const filter = listTagByView.get(state.view);
+  return !filter || (filter==='none' ? !item.tags.length : item.tags.includes(filter.slice(4)));
+}
+listTag.onchange = ()=>{
+  listTagByView.set(state.view,listTag.value);
+  render();
+};
 $('#calendar').insertAdjacentHTML('beforebegin','<div id="calendar-layers" class="calendar-layers"><label><input id="show-tasks" type="checkbox" checked>Tasks</label><label><input id="show-schedules" type="checkbox" checked>Schedule</label></div>');
 $('#calendar-layers').insertAdjacentHTML('beforeend','<details class="calendar-filter-details"><summary>Filters</summary><div id="calendar-filter-options" class="calendar-filter-options"></div></details>');
 $('#calendar-mode').insertAdjacentHTML('beforebegin','<select id="schedule-range" aria-label="Schedule range" hidden><option value="week">Week</option><option value="month">Month</option></select>');
@@ -109,6 +127,9 @@ function shortDate(value) { return value ? parseDay(value).toLocaleDateString(un
 function taskDateLabel(task) {return isRange(task) ? `${shortDate(task.startDate)} – ${shortDate(task.due)}` : shortDate(task.due);}
 function fullDate(value) { return parseDay(value).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}); }
 function taskRow(task) {
+  if (task.standalone) {
+    return `<div class="task-row"><button class="task-open" data-open-reminder="${escape(task.id)}"><span>${escape(task.title)}</span><small>Reminder · ${escape(task.allDayReminderTime)}</small></button></div>`;
+  }
   return `<div class="task-row ${task.completed ? 'is-complete' : ''}"${colorAttribute(task)}><input class="task-check" type="checkbox" data-complete="${escape(task.id)}" aria-label="Complete ${escape(task.title)}" ${task.completed ? 'checked' : ''}><button class="task-open" data-task="${escape(task.id)}"><span>${escape(task.title || 'Untitled task')}</span><small>${escape([task.archived ? 'Archived' : '',task.due ? taskDateLabel(task) : '',task.startTime ? timeRange(task) : '',...task.tags,task.noteIds.length ? 'Linked note' : ''].filter(Boolean).join(' · '))}</small></button>${task.priority === 'high' ? '<span class="priority-dot" title="High priority" aria-label="High priority"></span>' : ''}</div>`;
 }
 function taskGroup(title,tasks,empty = '') {
@@ -117,6 +138,7 @@ function taskGroup(title,tasks,empty = '') {
 function openTask(id) { if (!taskById(id)) return; state.scheduleId=null;state.taskId = id; renderRight(); }
 function openReminder(id) {
   if (!(data.reminders || []).some(item=>item.id===id)) return false;
+  listTagByView.delete('reminders');
   navigate('reminders');
   document.getElementById('reminder-'+id)?.focus();
   return true;
@@ -133,6 +155,10 @@ function openNotificationTask(id,details={}) {
 }
 function openNote(id) {
   if (!noteById(id)) return;
+  const view = noteById(id).quick ? 'quick-notes' : 'notes';
+  const filter = listTagByView.get(view);
+  const tags = noteById(id).tags;
+  if (filter && (filter==='none' ? tags.length : !tags.includes(filter.slice(4)))) listTagByView.delete(view);
   state.view = noteById(id).quick ? 'quick-notes' : 'notes'; state.noteId = id; state.taskId = null; state.scheduleId=null;state.query = ''; state.tag = ''; $('#search').value = ''; hideSelection(); render();
 }
 function navigate(view) {
@@ -149,13 +175,28 @@ function render() {
   const isCalendar = state.view === 'calendar' && !searching && !state.tag;
   const isNotes = ['notes','quick-notes'].includes(state.view) && !searching && !state.tag;
   const isReminders = state.view==='reminders' && !searching && !state.tag;
+  $('#new-reminder').hidden = !isReminders || !desktop;
+  const isTaskList = ['tasks','completed'].includes(state.view) && !searching && !state.tag;
+  $('#list-tag-filter').hidden = !(isNotes || isReminders || isTaskList);
+  if (!$('#list-tag-filter').hidden) {
+    const items = isNotes ? data.notes.filter(note=>!!note.quick===(state.view==='quick-notes')) :
+      isReminders ? standaloneItems(data) :
+      data.tasks.filter(task=>state.view==='completed' ? task.completed || task.archived : !task.completed && !task.archived);
+    const options = [...new Set(items.flatMap(item=>item.tags))].sort((a,b)=>a.localeCompare(b));
+    const selected = listTagByView.get(state.view) || '';
+    listTag.innerHTML = '<option value="">All tags</option><option value="none">No tag</option>' +
+      options.map(tag=>`<option value="tag:${escape(tag)}">${escape(tag)}</option>`).join('');
+    listTag.value = selected;
+    if(listTag.selectedIndex<0){listTagByView.delete(state.view);listTag.value='';}
+  }
   const isSchedule=state.view==='schedule' && !searching && !state.tag;
   const isBrief=state.view==='brief' && !searching && !state.tag;
   $('#schedule-view').hidden=!isSchedule;$('#new-schedule').hidden=!isSchedule;$('#calendar-layers').hidden=!isCalendar;
   $('#calendar-mode').hidden=isSchedule;$('#show-tasks').checked=state.showTasks;$('#show-schedules').checked=state.showSchedules;
   $('#schedule-range').hidden=!isSchedule;
   $('#calendar').hidden = !isCalendar; $('#calendar-controls').hidden = !isCalendar&&!isSchedule;
-  $('#task-controls').hidden = isCalendar || isNotes || isSchedule || isBrief || isReminders;
+  taskSortControls.hidden = isCalendar || isNotes || isSchedule || isBrief || isReminders;
+  listControls.hidden = taskSortControls.hidden && $('#list-tag-filter').hidden;
   $('#note-workspace').hidden = !isNotes; $('#list').hidden = isCalendar || isNotes || isSchedule;
   $('#page-title').textContent = isCalendar ? (state.mode === 'month' ? parseDay(state.date).toLocaleDateString(undefined,{month:'long',year:'numeric'}) : `${shortDate(weekDays(state.date)[0])} – ${shortDate(weekDays(state.date)[6])}`) : searching ? 'Search results' : state.tag || ({notes:'Notes','quick-notes':'Sticky Notes',reminders:'Reminders',tasks:'All tasks',completed:'Completed',brief:BRIEF_LIST.title}[state.view]);
   if(isSchedule) $('#page-title').textContent=state.scheduleRange==='month'?parseDay(state.date).toLocaleDateString(undefined,{month:'long',year:'numeric'}):`${shortDate(weekDays(state.date)[0])} – ${shortDate(weekDays(state.date)[6])}`;
@@ -172,7 +213,8 @@ function render() {
   renderRight(); showSaveState();
 }
 function renderReminders() {
-  const items = [...(data.reminders || [])].sort((a,b)=>a.when.localeCompare(b.when));
+  const matchingIds = new Set(standaloneItems(data).filter(matchesListTag).map(item=>item.id));
+  const items = (data.reminders || []).filter(item=>matchingIds.has(item.id)).sort((a,b)=>newestFirst(a,b) || a.when.localeCompare(b.when));
   $('#list').innerHTML = items.map(item=>{
     const linkedNote = noteById(item.itemId),linkedTask = taskById(item.itemId);
     const [day,time]=item.when.split('T');
@@ -183,7 +225,7 @@ function renderReminders() {
       ${linkedTask ? `<button data-linked-reminder-task="${escape(linkedTask.id)}">Open task · ${escape(linkedTask.title)}</button>` : ''}
       ${captureUrl(item.sourceUrl) ? captureSourceHTML(item) : ''}
       <button data-delete-reminder="${escape(item.id)}">Delete reminder</button></article>`;
-  }).join('') || '<div class="empty"><h2>No reminders</h2><p>Use quick capture to schedule a reminder.</p></div>';
+  }).join('') || `<div class="empty"><h2>${listTag.value ? 'No matching reminders' : 'No reminders'}</h2></div>`;
 }
 function renderMiniCalendar() {
   const month = state.date.slice(0,7);
@@ -226,15 +268,20 @@ function renderBrief() {
 function renderList() {
   const found = matching(data,state.query,state.tag), searching = !!state.query.trim();
   const rank = {high:0,medium:1,low:2,none:3}, sort = $('#task-sort').value;
-  const tasks = found.tasks.filter(task => searching || state.tag || (!task.archived && (state.view === 'completed' ? task.completed : !task.completed))).sort((a,b)=>sort === 'title' ? a.title.localeCompare(b.title) : sort === 'priority' ? rank[a.priority]-rank[b.priority] || a.title.localeCompare(b.title) : (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
-  const notes = searching || state.tag ? found.notes : [];
+  const tasks = found.tasks.filter(task => searching || state.tag || (!task.archived && matchesListTag(task) && (state.view === 'completed' ? task.completed : !task.completed))).sort((a,b)=>{
+    if (sort==='updated') return newestFirst(a,b);
+    if (sort==='title') return a.title.localeCompare(b.title);
+    if (sort==='priority') return rank[a.priority]-rank[b.priority] || a.title.localeCompare(b.title);
+    return (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title);
+  });
+  const notes = searching || state.tag ? found.notes.sort(newestFirst) : [];
   $('#list').innerHTML = tasks.map(taskRow).join('') + notes.map(note=>`<button class="note-result" data-note="${escape(note.id)}"><span>Note</span><strong>${escape(note.title || 'Untitled note')}</strong><p>${escape(noteExcerpt(note).slice(0,160))}</p><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('') || `<div class="empty"><h2>${searching ? 'No matches' : state.view === 'completed' ? 'No completed tasks yet' : 'No tasks here yet'}</h2><p>${searching ? 'Try another title, tag, or phrase from a note.' : 'Add a task when you’re ready.'}</p></div>`;
-  const archived=data.tasks.filter(task=>task.archived);
+  const archived=data.tasks.filter(task=>task.archived && matchesListTag(task)).sort(newestFirst);
   if(state.view==='completed'&&!searching&&!state.tag&&archived.length){
     if(!tasks.length)$('#list').innerHTML='';
     $('#list').insertAdjacentHTML('beforeend',`<section id="archived-tasks" class="agenda-group"><h3>Archived<span>${archived.length}</span></h3>${archived.map(task=>`<div class="brief-row">${taskRow(task)}<button class="text-button brief-reschedule" data-restore-task="${escape(task.id)}" aria-label="Restore ${escape(task.title)}">Restore</button></div>`).join('')}</section>`);
   }
-  if((searching || state.tag) && found.schedules.length){if(!tasks.length&&!notes.length)$('#list').innerHTML='';$('#list').insertAdjacentHTML('beforeend',routineRows(found.schedules));}
+  if((searching || state.tag) && found.schedules.length){if(!tasks.length&&!notes.length)$('#list').innerHTML='';$('#list').insertAdjacentHTML('beforeend',routineRows(found.schedules.sort(newestFirst)));}
 }
 function renderRight() {
   const routine=routineById(state.scheduleId);$('#schedule-editor').hidden=!routine;
@@ -259,7 +306,9 @@ function renderRight() {
       $('#summary').innerHTML=`<div class="summary-heading"><h2>${escape(fullDate(state.date))}</h2></div>${routineRows(routines) || '<p class="quiet">No routines on this day.</p>'}${notes.length?`<section class="task-notes"><h3>Linked notes</h3>${notes.map(note=>`<div class="linked-note-row"><button data-note="${escape(note.id)}">${escape(note.title)}</button></div>`).join('')}</section>`:''}`;return;
     }
     const onDate = activeTasks().filter(task=>onDay(task,state.date)&&!task.completed), done = activeTasks().filter(task=>onDay(task,state.date)&&task.completed).length;
-    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length} open${done ? ` · ${done} completed` : ''}</span></div>${taskGroup('On this day',onDate,'No open tasks scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && !onDay(task,state.date)),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
+    const reminders = standaloneItems(data).filter(item=>item.due===state.date).sort((a,b)=>a.allDayReminderTime.localeCompare(b.allDayReminderTime));
+    const reminderCount = reminders.length ? ` · ${reminders.length} reminder${reminders.length===1 ? '' : 's'}` : '';
+    $('#summary').innerHTML = `<div class="summary-heading"><p>${escape(parseDay(state.date).toLocaleDateString(undefined,{weekday:'long'}))}</p><h2>${escape(parseDay(state.date).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}</h2><span>${onDate.length} open${done ? ` · ${done} completed` : ''}${reminderCount}</span></div>${taskGroup('On this day',[...onDate,...reminders],'No open tasks or reminders scheduled.')}<button class="agenda-add" data-add-day="${state.date}">+ Add task for this day</button>${taskGroup('Overdue',open.filter(task=>task.due && task.due < today() && !onDay(task,state.date)),'You’re up to date.')}${taskGroup('No date',open.filter(task=>!task.due),'All open tasks have a date.')}`;
     const occurrences=scheduleOccurrences(data.schedules,[state.date]);if(occurrences.length)$('#summary').insertAdjacentHTML('beforeend',`<section class="agenda-group"><h3>Schedule</h3>${routineRows(occurrences.map(item=>({...item,id:item.scheduleId})))}</section>`);
   }
 }
@@ -297,7 +346,14 @@ function noteTagsHTML(note,compact=false) {
 }
 function refreshNoteTyping(note){
   const row=[...document.querySelectorAll('#note-list [data-note]')].find(row=>row.dataset.note===note.id);
-  if(row){row.querySelector('strong').textContent=note.title||'Untitled note';row.querySelector('span').textContent=noteExcerpt(note);row.querySelector('.note-tag-summary').innerHTML=noteTagsHTML(note,true);}
+  if(row){
+    row.querySelector('strong').textContent=note.title||'Untitled note';
+    row.querySelector('span').textContent=noteExcerpt(note);
+    row.querySelector('.note-tag-summary').innerHTML=noteTagsHTML(note,true);
+    const saved=noteById(note.id);
+    const first=row.parentElement.querySelector('[data-note]');
+    if(first!==row && newestFirst(saved,noteById(first.dataset.note))<0)first.before(row);
+  }
   if($('#note-tag-summary')&&$('#note-tag-summary').innerHTML!==noteTagsHTML(note))$('#note-tag-summary').innerHTML=noteTagsHTML(note);
   if(state.taskId)renderTaskEditorIfOpen();
 }
@@ -315,7 +371,7 @@ function noteExcerpt(note) {
 }
 function renderNotes() {
   const quick = state.view==='quick-notes';
-  const notes = data.notes.filter(note=>!!note.quick===quick);
+  const notes = data.notes.filter(note=>!!note.quick===quick && matchesListTag(note)).sort(newestFirst);
   if (!notes.some(note=>note.id===state.noteId)) state.noteId = notes[0]?.id || null;
   $('#note-list').innerHTML = `<div class="note-list-heading"><span>${notes.length} ${notes.length === 1 ? 'note' : 'notes'}</span><button data-new-note class="icon-button" aria-label="Create note">+</button></div>${notes.map(note=>`<button class="note-list-item ${note.id === state.noteId ? 'selected' : ''}" data-note="${escape(note.id)}"><strong>${escape(note.title || 'Untitled note')}</strong><span>${escape(noteExcerpt(note))}</span><span class="note-tag-summary">${noteTagsHTML(note,true)}</span></button>`).join('')}`;
   const note = noteById(state.noteId), doc = $('#note-document');
@@ -346,6 +402,7 @@ function syncScreenshotPanel(count) {
   toggle.textContent=`${screenshotsOpen?'▾':'▸'} Screenshots (${count})`;toggle.setAttribute('aria-expanded',String(screenshotsOpen));$('#note-screenshots-body').hidden=!screenshotsOpen;
 }
 function newNote(taskId) {
+  listTagByView.delete(state.view);
   checkpoint(); const task = taskById(taskId) || routineById(taskId);
   const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : [],...(!task && state.view==='quick-notes'?{quick:true}:{})};
   data.notes.unshift(note); if (task) task.noteIds.push(note.id);
@@ -488,6 +545,15 @@ function removeNote(id) {
 function renderTaskEditorIfOpen() { if (taskById(state.taskId)) renderTaskEditor(); }
 
 const noteReminderDialog = $('#note-reminder-dialog'), noteReminderForm = $('#note-reminder-form');
+function showReminderDialog(note) {
+  noteReminderForm.reset();
+  noteReminderForm.dataset.noteId = note?.id || '';
+  $('#note-reminder-title').textContent = note ? note.title || 'Untitled note' : '';
+  $('#note-reminder-error').textContent = '';
+  noteReminderDialog.showModal();
+  noteReminderForm.elements.when.focus();
+}
+$('#new-reminder').onclick = ()=>showReminderDialog();
 $('#note-reminder-cancel').onclick = ()=>noteReminderDialog.close();
 noteReminderForm.onsubmit = async event=>{
   event.preventDefault();
@@ -497,7 +563,8 @@ noteReminderForm.onsubmit = async event=>{
   const error = $('#note-reminder-error');
   error.textContent = '';
   try {
-    const result = await desktop.action('capture-note-reminder',{itemId:noteReminderForm.dataset.noteId,
+    const itemId = noteReminderForm.dataset.noteId;
+    const result = await desktop.action(itemId ? 'capture-note-reminder' : 'capture-reminder',{itemId,
       when:noteReminderForm.elements.when.value,body:noteReminderForm.elements.body.value});
     if (result.error) {error.textContent = result.error;return;}
     if (!result.ok) {error.textContent = 'Crumbs could not confirm the save.';return;}
@@ -550,12 +617,7 @@ document.addEventListener('click',event=>{
   if (button.id==='add-note-reminder') {
     const note=noteById(state.noteId);
     if (!note || !desktop) return;
-    noteReminderForm.reset();
-    noteReminderForm.dataset.noteId=note.id;
-    $('#note-reminder-title').textContent=note.title || 'Untitled note';
-    $('#note-reminder-error').textContent='';
-    noteReminderDialog.showModal();
-    noteReminderForm.elements.when.focus();
+    showReminderDialog(note);
     return;
   }
   if (button.dataset.openReminder) {openReminder(button.dataset.openReminder);return;}

@@ -218,7 +218,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
         savePreferences();broadcastSettings();return {ok:true,pinned};
       }
       else if (((meta?.kind === 'quick' || meta?.kind === 'widget') && (action==='capture-note' || action==='capture-reminder')) ||
-               (event.sender===getMain()?.webContents && action==='capture-note-reminder')) {
+               (event.sender===getMain()?.webContents && ['capture-reminder','capture-note-reminder'].includes(action))) {
         const {when='',itemId='',body,destination} = payload;
         const capturingNote = action==='capture-note';
         const forSavedNote = action==='capture-note-reminder';
@@ -246,7 +246,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
           }
           if (when) (data.reminders ||= []).push({id:randomUUID(),when,body:capturingNote?'':body,
             ...(linkedId ? {itemId:linkedId} : {})});
-        },forSavedNote ? undefined : event.sender);
+        },event.sender===getMain()?.webContents ? undefined : event.sender);
         return {ok:true,data:result.data};
       }
       else if (action === 'toggle-task') return store.mutate(data=>{const task = data.tasks.find(task=>task.id === payload.id);if (!task) throw Error('Task not found.');task.completed = !task.completed;},event.sender);

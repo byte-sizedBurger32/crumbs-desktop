@@ -10,6 +10,8 @@ import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './atta
 // Version 2 separates screenshots from the workspace file and stops 1.3 and earlier from opening, and then overwriting, newer data.
 export const emptyData = () => ({ version: 2, tasks: [], notes: [], schedules: [] });
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+export const newestFirst = (a,b)=>(Number.isFinite(b.updatedAt) ? b.updatedAt : 0)-(Number.isFinite(a.updatedAt) ? a.updatedAt : 0);
+
 export function validateData(value) {
   if (!value || ![1,2].includes(value.version) || !Array.isArray(value.tasks) || !Array.isArray(value.notes)) throw Error('Choose a Crumbs JSON export made by this version or earlier.');
   if(value.schedules!==undefined && !Array.isArray(value.schedules))throw Error('This export contains invalid schedules.');

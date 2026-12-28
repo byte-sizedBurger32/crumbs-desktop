@@ -68,12 +68,14 @@ nav button[aria-current=page] {background:var(--tint); color:var(--accent-ink); 
 #item-count {width:100%; margin-left:10px; font-size:10px; opacity:.8}
 main {grid-area:main; min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:var(--surface); border-radius:16px 0 0 0; border:1px solid var(--line); border-right:0; border-bottom:0}
 .view-header {display:flex; align-items:center; gap:15px; flex-shrink:0; padding:24px 25px 21px; min-height:82px}
+#list-controls {margin-left:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px 12px}
+#list-tag-filter,#task-controls {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px}
+#list-tag {max-width:155px}
 h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-height:1.2; overflow-wrap:anywhere}
 #calendar-controls {margin-left:auto; display:flex; gap:6px; align-items:center}
 #calendar-controls>.icon-button {font-size:25px; width:26px}
 #today {margin:0 9px 0 3px; padding:7px 14px; font-size:12px}
 #calendar-mode {font-size:12px; padding:7px 9px; background:transparent}
-#task-controls {margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
 #task-sort {font-size:11px;padding:6px 8px;background:transparent}
 #calendar {display:flex; flex-direction:column; min-height:0; flex:1; overflow:auto}
 .weekday-row {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:0 0 11px; color:var(--muted); font-size:10px; text-align:center}

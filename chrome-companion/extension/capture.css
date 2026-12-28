@@ -5,7 +5,11 @@ main { box-sizing: border-box; width: min(100vw, 460px); min-width: 325px; paddi
 .toolbar-popup { width:340px; font-size:13px; }
 .toolbar-popup main { width:100%; min-width:0; padding:0 16px 16px; }
 .toolbar-popup .brand { display:flex; align-items:center; gap:9px; margin:0 -16px 14px; padding:11px 16px; background:light-dark(#eee2d7,#322b25); font-size:14px; font-weight:650; }
-.brand-mark { display:grid; place-items:center; width:23px; height:23px; border-radius:6px; background:light-dark(#8c523a,#efb58a); color:light-dark(white,#281a14); font-family:Georgia,serif; }
+.brand-mark { width:23px; height:23px; object-fit:contain; }
+#note-picker {position:relative}
+#note-results {position:absolute;z-index:1;top:100%;left:0;right:0;max-height:165px;overflow:auto;background:light-dark(#fff,#322e29);border:1px solid light-dark(#b7aa9c,#84786e);border-radius:6px;padding:3px}
+#note-results [role=option] {padding:6px;cursor:pointer;overflow-wrap:anywhere}
+#note-results [role=option]:hover,#note-results [aria-selected=true] {background:light-dark(#eee2d7,#49392d)}
 .toolbar-popup h1 { font-size:16px; margin-bottom:13px; }
 .toolbar-popup label { margin-bottom:10px; }
 .toolbar-popup :is(input,textarea,select,button) { padding:7px 9px; }

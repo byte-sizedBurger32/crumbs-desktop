@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {captureUrl, CAPTURE_ID} from '../src/capture-source.js';
 import {validDate} from '../src/schedules.js';
+import {newestFirst} from '../src/model.js';
 import {moveItemPassages} from '../src/anchors.js';
 import {isSensitive,looksSecret} from '../src/pan-privacy.js';
 
@@ -32,7 +33,7 @@ export function captureRequest(bytes, store, now = Date.now(), openSticky = ()=>
     if (!data) return 'save-failed';
     const query = request.query.trim().toLowerCase();
     return {status:'notes',notes:data.notes.filter(note=>eligibleNote(note) && note.id.length<=128 && note.title.toLowerCase().includes(query))
-      .slice(0,25).map(note=>({id:note.id,title:note.title.slice(0,120),quick:!!note.quick}))};
+      .sort(newestFirst).slice(0,25).map(note=>({id:note.id,title:note.title.slice(0,120),quick:!!note.quick}))};
   }
   if (typeof request.id !== 'string' || !CAPTURE_ID.test(request.id)) return 'rejected';
   const {type,id,url,title,text,when,due,destination,noteId} = request;

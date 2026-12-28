@@ -138,6 +138,19 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
     let validated = structuredClone(validateData(next));
     if (!error && usesNewFields(validated) && !usesNewFields(data)) backUpBeforeNewFields();
     try {validated = {...separateImages(validated),version:2};} catch (failure) {log.error('Saving a screenshot file failed',reason(failure));throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
+    if (!restoring) {
+      const now=Date.now();
+      for(const collection of ['tasks','notes','schedules','reminders']){
+        const previous=new Map((data[collection] || []).map(item=>[item.id,item]));
+        for(const item of validated[collection] || []){
+          const {updatedAt:previousTime,...before}=previous.get(item.id) || {};
+          const {updatedAt,...after}=item;
+          if(JSON.stringify(before)!==JSON.stringify(after)) item.updatedAt=now;
+          else if(Number.isFinite(previousTime)) item.updatedAt=previousTime;
+          else delete item.updatedAt;
+        }
+      }
+    }
     persist(validated,{restoring});data = validated;error = '';
     onChange?.(structuredClone(data),sender); return {ok:true,data:structuredClone(data)};
   }

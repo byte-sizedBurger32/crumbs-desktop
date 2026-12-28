@@ -3,6 +3,8 @@ const form = $('capture'), save = $('save'), status = $('status');
 const fields = [$('title'),$('url'),$('when'),$('due')];
 let draftKey, selectionKey, tabId, pageUrl, selection, request;
 let searchTimer, searchVersion=0;
+let selectedNoteId='', activeOption=-1;
+const noteQuery=$('note-query'), noteResults=$('note-results');
 
 const errors = {
   locked:'Crumbs is locked. Unlock your workspace, then reopen this popup to retry.',
@@ -22,23 +24,48 @@ function updateMode() {
   $('due-row').hidden = $('due').disabled = mode !== 'task';
   $('destination-row').hidden = mode !== 'note';
   $('note-picker').hidden = !existing;
-  $('note-id').required = existing && !request;
-  save.disabled = existing && !request && !$('note-id').value;
+  if (!existing || request) showNoteResults(false);
+  save.disabled = existing && !request && !selectedNoteId;
   save.textContent = request ? 'Retry save' : 'Save '+mode;
 }
 
-async function findNotes(selected='') {
+function showNoteResults(visible) {
+  noteResults.hidden = !visible;
+  noteQuery.setAttribute('aria-expanded',String(visible));
+  if (!visible) noteQuery.removeAttribute('aria-activedescendant');
+}
+
+function chooseNote(option) {
+  selectedNoteId=option.dataset.noteId;
+  noteQuery.value=option.dataset.label;
+  showNoteResults(false);
+  updateMode();
+  remember().catch(()=>{});
+}
+
+async function findNotes(query=noteQuery.value) {
   const version=++searchVersion;
-  $('note-id').replaceChildren(new Option('Choose a note',''));
+  noteResults.replaceChildren();
+  activeOption=-1;
+  showNoteResults(false);
   $('note-status').textContent='Looking up notes…';
   updateMode();
   let result;
-  try {result=await chrome.runtime.sendNativeMessage('com.crumbs.capture',{type:'find-notes',query:$('note-query').value});}
+  try {result=await chrome.runtime.sendNativeMessage('com.crumbs.capture',{type:'find-notes',query:query.slice(0,100)});}
   catch {}
   if(version!==searchVersion || request) return;
   if(result?.status==='notes'){
-    for(const note of result.notes) $('note-id').add(new Option((note.title || 'Untitled note')+(note.quick ? ' · Sticky note' : ''),note.id));
-    if(selected && result.notes.some(note=>note.id===selected)) $('note-id').value=selected;
+    for(const [index,note] of result.notes.entries()){
+      const option=document.createElement('div');
+      option.id='note-option-'+index;
+      option.setAttribute('role','option');
+      option.setAttribute('aria-selected','false');
+      option.dataset.noteId=note.id;
+      option.dataset.label=note.title || 'Untitled note';
+      option.textContent=option.dataset.label+(note.quick ? ' · Sticky note' : ' · Note');
+      noteResults.append(option);
+    }
+    showNoteResults(result.notes.length>0 && document.activeElement===noteQuery && !$('note-picker').hidden);
     $('note-status').textContent=result.notes.length ? (result.notes.length===25 ? 'Showing 25 matches. Search to narrow the list.' : '') : 'No matching notes.';
   }else $('note-status').textContent=errors[result?.status] || errors.unavailable;
   updateMode();
@@ -47,13 +74,13 @@ async function findNotes(selected='') {
 function remember(result) {
   const [title,url,when,due] = fields.map(field=>field.value);
   return chrome.storage.session.set({[draftKey]:{pageUrl,title,url,when,due,mode:form.elements.mode.value,
-    destination:$('destination').value,noteId:$('note-id').value,noteLabel:$('note-id').selectedOptions[0]?.text,query:$('note-query').value,request,result}});
+    destination:$('destination').value,noteId:selectedNoteId,noteLabel:selectedNoteId ? noteQuery.value : undefined,query:noteQuery.value,request,result}});
 }
 
 function freeze(value) {
   fields.forEach(field=>{field.readOnly = value;});
   [...form.elements.mode].forEach(input=>{input.disabled = value;});
-  for(const id of ['destination','note-query','note-id']) $(id).disabled=value;
+  for(const id of ['destination','note-query']) $(id).disabled=value;
 }
 
 async function preview() {
@@ -94,29 +121,52 @@ async function preview() {
   $('due').value = draft?.due ?? '';
   form.elements.mode.value = draft?.mode ?? (selection ? 'note' : 'task');
   $('destination').value = draft?.destination==='quick' ? 'sticky' : draft?.destination ?? 'new';
-  $('note-query').value = draft?.query ?? '';
+  selectedNoteId=draft?.noteId || '';
+  noteQuery.value=selectedNoteId ? draft?.noteLabel || 'Selected note' : draft?.query ?? '';
   request = draft?.request;
-  if (draft?.noteId) $('note-id').add(new Option(draft.noteLabel || 'Selected note',draft.noteId,true,true));
   updateMode();
   freeze(!!request);
   if (request || draft?.result) status.textContent = errors[draft.result] || errors.unavailable;
   form.hidden = false;
-  if (!$('note-picker').hidden && !request) await findNotes(draft?.noteId);
 }
+
+noteQuery.addEventListener('focus',()=>{if(!request)findNotes(selectedNoteId ? '' : noteQuery.value);});
+noteQuery.addEventListener('blur',()=>showNoteResults(false));
+noteResults.addEventListener('pointerdown',event=>event.preventDefault());
+noteResults.addEventListener('click',event=>{
+  const option=event.target.closest('[role=option]');
+  if(option && !request)chooseNote(option);
+});
+noteQuery.addEventListener('keydown',event=>{
+  const options=[...noteResults.children];
+  if(event.key==='Escape' && !noteResults.hidden){
+    event.preventDefault();event.stopPropagation();showNoteResults(false);
+  }else if(['ArrowDown','ArrowUp'].includes(event.key) && options.length){
+    event.preventDefault();
+    showNoteResults(true);
+    activeOption=activeOption<0 ? (event.key==='ArrowDown' ? 0 : options.length-1) :
+      (activeOption+(event.key==='ArrowDown' ? 1 : -1)+options.length)%options.length;
+    options.forEach((option,index)=>option.setAttribute('aria-selected',String(index===activeOption)));
+    const active=options[activeOption];
+    noteQuery.setAttribute('aria-activedescendant',active.id);
+    active.scrollIntoView({block:'nearest'});
+  }else if(event.key==='Enter' && !noteResults.hidden && options[activeOption]){
+    event.preventDefault();chooseNote(options[activeOption]);
+  }
+});
 
 form.addEventListener('input',event=>{
   if (request) return;
+  if (event.target===noteQuery){
+    selectedNoteId='';
+    searchVersion++;
+    noteResults.replaceChildren();
+    showNoteResults(false);
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>findNotes(),180);
+  }
   updateMode();
   remember().catch(()=>{});
-  if (!$('note-picker').hidden && (event.target.id==='destination' || event.target.name==='mode' || event.target.id==='note-query')) {
-    clearTimeout(searchTimer);
-    if(event.target.id==='note-query'){
-      searchVersion++;
-      $('note-id').replaceChildren(new Option('Choose a note',''));
-      updateMode();
-    }
-    searchTimer=setTimeout(()=>findNotes(),event.target.id==='note-query' ? 180 : 0);
-  }
 });
 form.addEventListener('submit',async event=>{
   event.preventDefault();
@@ -124,7 +174,7 @@ form.addEventListener('submit',async event=>{
     const common = {id:crypto.randomUUID(),url:$('url').value,title:$('title').value.trim()};
     const mode = form.elements.mode.value;
     if (mode === 'note') {
-      const destination=$('destination').value,noteId=$('note-id').value;
+      const destination=$('destination').value,noteId=selectedNoteId;
       if(destination==='existing' && !noteId) return;
       request = {type:'clipped-note',...common,text:selection || common.url,destination,...(destination==='existing' ? {noteId} : {})};
     }
@@ -154,6 +204,10 @@ form.addEventListener('submit',async event=>{
   status.textContent = errors[result] || errors.unavailable;
   freeze(!!request);
   updateMode();
-  if(result==='missing-note') await findNotes();
+  if(result==='missing-note'){
+    selectedNoteId='';
+    updateMode();
+    noteQuery.focus();
+  }
 });
 preview().catch(()=>{status.textContent = 'Could not load the capture preview. Open the popup again.';});
