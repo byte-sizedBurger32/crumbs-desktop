@@ -12,7 +12,7 @@ internal static class ChromeCapture
 {
     private const string Origin = "chrome-extension://cpocohnlnikdlpjbfpafideekkmkpdmb/";
     private const int MaxRequest = 128 * 1024;
-    private const int MaxResponse = 256;
+    private const int MaxResponse = 32768;
     private static readonly SecurityIdentifier User = WindowsIdentity.GetCurrent().User;
     private static readonly string PipeName = "Crumbs.ChromeCapture.v1." + User.Value;
 

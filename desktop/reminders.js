@@ -1,6 +1,7 @@
 import {app,Notification,powerMonitor,shell} from 'electron';
 import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
 import path from 'node:path';
+import {standaloneItems} from '../src/standalone-reminders.js';
 import {pendingReminders,taskReminder,taskIdFromActivation,taskFollowUp,pendingFollowUps,reminderCandidates} from '../src/reminders.js';
 import {inQuietHours,reminderIdentity} from './pan-reminders.js';
 import {displayTitle} from '../src/pan-privacy.js';
@@ -24,7 +25,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
   try {if(existsSync(inboxFile)){const saved=JSON.parse(readFileSync(inboxFile,'utf8'));if(saved&&typeof saved==='object'&&!Array.isArray(saved))entries=saved;}}catch{error='The local notification history could not be read.';}
   function updateHistory(){
     const before=JSON.stringify(history),data=store.read().data;
-    const byId=new Map([...(data?.tasks || []),...(data?.schedules || [])].map(task=>[task.id,task]));
+    const byId=new Map([...(data?.tasks || []),...(data?.schedules || []),...(data ? standaloneItems(data) : [])].map(task=>[task.id,task]));
     history=[...new Set([...Object.keys(delivered),...Object.keys(entries)])].flatMap(key=>{try{
       const parts=JSON.parse(key),task=byId.get(parts[0]),entry=entries[key],at=entry?.recordedAt || delivered[key];
       if(!task || !Number.isFinite(at))return [];
@@ -57,9 +58,9 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
     const cutoff=Date.now()-30*86400000,followups=new Set((store.read().data?.tasks || []).map(task=>taskFollowUp(task)?.key).filter(Boolean));delivered=Object.fromEntries(Object.entries(delivered).filter(([key,time])=>Number.isFinite(time)&&(time>=cutoff || followups.has(key))).sort((a,b)=>b[1]-a[1]).slice(0,5000));
     try{mkdirSync(path.dirname(file),{recursive:true});writeFileSync(file+'.tmp',JSON.stringify(delivered),'utf8');renameSync(file+'.tmp',file);}catch{error='Reminder history could not be saved. Reminders may repeat after restarting.';report();}
   }
-  function activate(id,details={}){const data=store.read().data;if(id && [...(data?.tasks || []),...(data?.schedules || [])].some(task=>task.id===id))openTask(id,details);else if(id==='test')openTask(null);}
+  function activate(id,details={}){const data=store.read().data;if(id && [...(data?.tasks || []),...(data?.schedules || []),...(data?.reminders || [])].some(task=>task.id===id))openTask(id,details);else if(id==='test')openTask(null);}
   function logReminder(action,reminder,task,grouped=[]){
-    for(const item of [...grouped,reminder]){const owner=item.task||task;activity?.recordReminder(action,{itemId:owner.scheduleId||owner.id,itemType:owner.scheduleId?'schedule':'task',reminderKey:item.key,scheduledAt:item.at});}
+    for(const item of [...grouped,reminder]){const owner=item.task||task;activity?.recordReminder(action,{itemId:owner.scheduleId||owner.id,itemType:owner.standalone?'reminder':owner.scheduleId?'schedule':'task',reminderKey:item.key,scheduledAt:item.at});}
   }
   if(process.platform==='win32')Notification.handleActivation(details=>{const params=new URLSearchParams(details.arguments);activate(taskIdFromActivation(details),{notificationKind:params.get('kind'),date:params.get('date')});});
   function send(task,reminder,test=false,grouped=[],custom=null){
@@ -93,7 +94,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
     const rows=rowsFor(data,queue.ready({held:usePan&&(quiet||pan?.isFullScreen()===true),limit:settings.panNudgeLimit ?? 3,showing}),now);
     if(!rows.length){bubble=null;bubbleError='';const held={quiet,fullScreen:pan?.isFullScreen()===true};if(!(usePan&&(brief?.show(held)||patterns?.show(held))))pan?.clear();return;}
     if(usePan&&pan?.available()){
-      const single=rows.length===1,view=single?{heading:rows[0].title,detail:(rows[0].missed?'Missed · ':'')+rows[0].detail}:{heading:groupHeading(rows),rows:rows.slice(0,3).map(({title,detail})=>({title,detail})),more:moreLine(rows.length-3)};
+      const single=rows.length===1,view=single?{heading:rows[0].title,detail:(rows[0].missed?'Missed · ':'')+rows[0].detail,...(rows[0].item.standalone?{dismiss:true}:{})}:{heading:groupHeading(rows),rows:rows.slice(0,3).map(({title,detail,item})=>({title,detail,...(item.standalone?{dismiss:true}:{})})),more:moreLine(rows.length-3)};
       const stamp=JSON.stringify([view,bubbleError,rows.map(row=>reminderIdentity(row.entry.key))]);
       if(bubble?.stamp===stamp&&pan.showing()===bubble.id){bubble.rows=rows;return;}
       const fresh=rows.filter(row=>!showing.has(reminderIdentity(row.entry.key))),id=++bubbleSequence;bubble={id,stamp,rows,seen:showing};

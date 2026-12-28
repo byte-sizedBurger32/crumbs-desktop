@@ -29,7 +29,7 @@ button.primary {background:var(--accent);border-color:var(--accent);color:var(--
 @media (forced-colors:active) {#bubble {background:Canvas;border-color:CanvasText}}
 
 .greeting-message {margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
-.greeting-open {color:var(--accent)}
+.thought-open {color:var(--accent)}
 
 /* Holidays: snow (Christmas) or confetti (New Year) on the bubble's top edge. #edge is a sibling of the bubble, so it neither
    scrolls nor gets clipped. One artwork pixel is --pixel wide. The bubble gives up a little height so both fit the window. */

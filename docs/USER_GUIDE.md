@@ -231,7 +231,7 @@ PAN, the main window, and the calendar widget dress up for the holidays. The loo
 | December 31 to January 9 | New Year: PAN wears a tuxedo and a party hat. |
 | January 1 | New Year's Day: a special look for one day. |
 
-From December 22 to January 9, PAN's daily brief also has a holiday joke or greeting. Choose **Read joke** or **Holiday greeting** to see it.
+Choose **PAN’s Thoughts** in the daily brief for a short remark from PAN. From December 22 to January 9, this opens the illustrated seasonal card. A new message appears each local day, and reopening the brief brings back the same message. Choose **Back to brief** to return to your list.
 
 ### PAN settings
 
@@ -412,10 +412,17 @@ Choose **+ Sticky note** in the widget, or **New sticky note** in the menu or tr
 
 ### Quick capture
 
-Press **Alt+Space** anywhere to open quick capture while Crumbs is running. Type a task and save it.
+Press **Alt+Space** anywhere while Crumbs is running. Quick capture opens on **Task**. Switch to **Note** or **Reminder** at the top of the window.
+
+- **Note** saves to **Sticky Notes** by default. Choose **New note** for your regular Notes library or **Add to existing note** to append text. You can set a reminder when you save. Open **Sticky Notes** in the main window to read your short notes, or use **Move to Notes** to keep one in your regular library. To schedule a reminder later, open the saved note and choose **+ Add a reminder** in the Reminders section alongside it. Linked reminders are listed there.
+- **Reminder** saves a time and an optional message. You can link a note or task. Every saved reminder appears under **Reminders** in the main window, on the main calendar, and in the widget calendar. Click the calendar entry to open it in Crumbs. PAN or Windows delivers it according to your reminder settings. Dismissing the alert leaves the reminder and any linked item in Crumbs.
+- **Task** saves work you intend to complete. Use **Link an existing note** to connect a note to the task. Task reminders still use the scheduling controls in the Task form.
+
+In an item picker, leave **Find an item** empty to browse alphabetically. Use **Browse** to narrow the list to Sticky Notes, Notes, or Tasks where available. **Previous** and **Next** move through the results. Highlight an item to see a short preview, or search by title, tag, or visible text.
 
 - **Escape** closes the panel and keeps your draft.
 - Change the shortcut in **... > Quick access settings**.
+- In the Calendar widget, select **+ Task** to open capture inside the widget. Task starts with the selected calendar date. Switch to **Note** or **Reminder** to capture those items from the same panel.
 
 ### Keep the main window on top
 

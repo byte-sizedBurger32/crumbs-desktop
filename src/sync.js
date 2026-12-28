@@ -2,8 +2,8 @@ const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 // Merge only fields actually edited in a window. Conflicting edits never silently win.
 export function mergeWorkspace(base, desired, current) {
   const result = structuredClone(current);
-  for (const collection of ['tasks','notes','schedules']) {
-    if(collection==='schedules' && !base.schedules && !desired.schedules && !current.schedules)continue;
+  for (const collection of ['tasks','notes','schedules','reminders']) {
+    if(!base[collection] && !desired[collection] && !current[collection])continue;
     const before = new Map((base[collection] || []).map(item=>[item.id,item]));
     const after = new Map((desired[collection] || []).map(item=>[item.id,item]));
     const remote = new Map((result[collection] || []).map(item=>[item.id,item]));

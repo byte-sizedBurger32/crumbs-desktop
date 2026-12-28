@@ -4,6 +4,7 @@ import {noteMarkdown} from './note-images.js';
 import {validColor} from './task-color.js';
 import {REMINDER_OPTIONS} from './reminders.js';
 import {captureUrl,CAPTURE_ID,CAPTURE_DIGEST} from './capture-source.js';
+import {reminderTime} from './standalone-reminders.js';
 import {validPrivacy} from './pan-privacy.js';
 import {validateAttachments,MAX_WORKSPACE_BYTES,screenshotMarkdown} from './attachments.js';
 // Version 2 separates screenshots from the workspace file and stops 1.3 and earlier from opening, and then overwriting, newer data.
@@ -22,8 +23,17 @@ export function validateData(value) {
     if (!item || typeof item.id !== 'string' || ids.has(item.id) || typeof item.title !== 'string' || !Array.isArray(item.tags) || item.tags.some(t => typeof t !== 'string')) throw Error('This export contains invalid or duplicate items.');
     ids.add(item.id);
     validateAttachments(item.attachments,imageIds);
+    if (item.sourceHighlight !== undefined && (!captureUrl(item.sourceUrl) || typeof item.sourceHighlight !== 'string' || Array.from(item.sourceHighlight).length>200)) throw Error('This export contains an invalid source highlight.');
   }
-  for(const collection of ['tasks','notes','schedules'])if((value[collection] || []).some(item=>!validPrivacy(item,collection)))throw Error('This export contains invalid privacy settings.');
+  if (value.notes.some(note=>note.quick!==undefined && typeof note.quick!=='boolean')) throw Error('This export contains an invalid sticky note.');
+  if (value.reminders !== undefined && (!Array.isArray(value.reminders) || value.reminders.some(item=>{
+    if (!item || typeof item.id !== 'string' || ids.has(item.id) || !Number.isFinite(reminderTime(item.when)) ||
+        typeof item.body !== 'string' || (item.sourceUrl === undefined ? item.body.length>2000 : !captureUrl(item.sourceUrl) || new TextEncoder().encode(item.body).length>16384) ||
+        (item.title !== undefined && (typeof item.title !== 'string' || !item.title.trim() || item.title.length>500 || /[\r\n\t]/.test(item.title))) ||
+        (item.itemId !== undefined && typeof item.itemId !== 'string')) return true;
+    ids.add(item.id);
+    return false;
+  }))) throw Error('This export contains an invalid reminder.');
   for (const task of [...value.tasks,...(value.schedules || [])]) {
     const routine=(value.schedules || []).includes(task);
     if(routine && !validRoutine(task))throw Error('Schedules need weekdays, valid dates, and an end time later than the start.');
@@ -46,6 +56,7 @@ export function validateData(value) {
   if(value.notes.some(n=>n.fontFamily!==undefined&&!['system','serif','mono'].includes(n.fontFamily)))throw Error('Choose a supported note font.');
   if (new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_WORKSPACE_BYTES) throw Error('This workspace exceeds 64 MB. Export a copy, then remove some screenshots to continue saving.');
   return { version: value.version, tasks: value.tasks, notes: value.notes,...(value.schedules!==undefined ? {schedules:value.schedules} : {}),
+    ...(value.reminders !== undefined ? {reminders:value.reminders} : {}),
     ...(value.chromeCaptures ? {chromeCaptures:value.chromeCaptures} : {}) };
 }
 export function matching(data, query = '', tag = '') {
@@ -56,6 +67,11 @@ export function matching(data, query = '', tag = '') {
 const escapeMarkdown = text => text.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char])).replace(/[`*_[\]\\]/g,'\\$&');
 const literalBlock = text => text.split(/\r?\n/).map(line=>'    '+line).join('\n');
 export function markdownExport(data) {
+  const reminders = (data.reminders || []).map(item=>[
+    `- ${item.when.replace('T',' ')} · ${escapeMarkdown(item.title || 'Reminder')}${item.itemId ? ' · linked item '+item.itemId : ''}`,
+    ...(item.body ? [literalBlock(item.body)] : []),
+    ...(item.sourceUrl ? ['  Source URL: '+escapeMarkdown(item.sourceUrl)] : [])
+  ].join('\n')).join('\n\n');
   const taskLines = data.tasks.map(t => `- [${t.completed ? 'x' : ' '}] ${t.sourceUrl ? escapeMarkdown(t.title) : t.title}${t.due ? (t.startDate && t.startDate!==t.due ? ` — ${t.startDate} to ${t.due}` : ` — due ${t.due}`) : ''}${t.priority !== 'none' ? ` — ${t.priority} priority` : ''}${t.archived ? ' — archived' : ''}${t.tags.length ? ` — ${t.tags.map(x => '#'+x).join(' ')}` : ''}\n  ID: ${t.id}${t.noteIds.length ? `\n  Linked notes: ${t.noteIds.join(', ')}` : ''}${t.source ? `\n  Source passage (${t.source.noteId}, ${t.source.start}:${t.source.end}${t.source.missing ? ', removed' : ''}): ${JSON.stringify(t.source.quote)}` : ''}`);
-  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>{const task=data.tasks[index];return line+(task.passages?.length?`\n  Additional passages: ${JSON.stringify(task.passages)}`:'')+(task.details?.trim() ? `\n  Details:\n${task.details.trim().split('\n').map(text=>`    ${text}`).join('\n')}` : '')+(task.startTime ? `\n  Time: ${task.startTime}–${task.endTime} (local time)` : '')+(task.allDayReminderTime && !task.startTime ? `\n  All-day reminder: ${task.allDayReminderTime} (local time)` : '')+(task.sourceUrl ? '\n  Source URL: '+escapeMarkdown(task.sourceUrl) : '')+(task.attachments?.length ? `\n\n${screenshotMarkdown(task)}` : '');}).join('\n')}\n\n${(data.schedules || []).length ? `## Schedule\n\n${data.schedules.map(item=>`### ${item.title}\n\nID: ${item.id}\n\n${item.frequency==='monthly'?'Monthly':item.frequency==='once'?'Date':'Weekly'}: ${routineLabel(item)}\nFrom: ${item.from}${item.until ? ` through ${item.until}` : ''}\nLinked notes: ${item.noteIds.join(', ')}${item.details?`\nDetails: ${item.details}`:''}${item.exceptions?`\nDate exceptions: ${JSON.stringify(item.exceptions)}`:''}${item.source ? `\nSource passage: ${JSON.stringify(item.source)}` : ''}\n`).join('\n')}\n` : ''}## Notes\n\n${data.notes.map(n => `### ${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.plainText ? literalBlock(n.body) : noteMarkdown(n)}${n.sourceUrl ? '\n\nSource URL\n\n'+literalBlock(n.sourceUrl) : ''}${n.attachments?.length ? `\n\n${screenshotMarkdown(n)}` : ''}`).join('\n\n')}\n`;
+  return `# Crumbs\n\n## Tasks\n\n${taskLines.map((line,index)=>{const task=data.tasks[index];return line+(task.passages?.length?`\n  Additional passages: ${JSON.stringify(task.passages)}`:'')+(task.details?.trim() ? `\n  Details:\n${task.details.trim().split('\n').map(text=>`    ${text}`).join('\n')}` : '')+(task.startTime ? `\n  Time: ${task.startTime}–${task.endTime} (local time)` : '')+(task.allDayReminderTime && !task.startTime ? `\n  All-day reminder: ${task.allDayReminderTime} (local time)` : '')+(task.sourceUrl ? '\n  Source URL: '+escapeMarkdown(task.sourceUrl) : '')+(task.attachments?.length ? `\n\n${screenshotMarkdown(task)}` : '');}).join('\n')}\n\n${(data.schedules || []).length ? `## Schedule\n\n${data.schedules.map(item=>`### ${item.title}\n\nID: ${item.id}\n\n${item.frequency==='monthly'?'Monthly':item.frequency==='once'?'Date':'Weekly'}: ${routineLabel(item)}\nFrom: ${item.from}${item.until ? ` through ${item.until}` : ''}\nLinked notes: ${item.noteIds.join(', ')}${item.details?`\nDetails: ${item.details}`:''}${item.exceptions?`\nDate exceptions: ${JSON.stringify(item.exceptions)}`:''}${item.source ? `\nSource passage: ${JSON.stringify(item.source)}` : ''}\n`).join('\n')}\n` : ''}${reminders ? '## Reminders\n\n'+reminders+'\n' : ''}## Notes\n\n${data.notes.map(n => `### ${n.quick ? 'Sticky note · ' : ''}${n.title}\n\nID: ${n.id}\n\n${n.tags.map(t => '#'+t).join(' ')}\n\n${n.plainText ? literalBlock(n.body) : noteMarkdown(n)}${n.sourceUrl ? '\n\nSource URL\n\n'+literalBlock(n.sourceUrl) : ''}${n.attachments?.length ? `\n\n${screenshotMarkdown(n)}` : ''}`).join('\n\n')}\n`;
 }

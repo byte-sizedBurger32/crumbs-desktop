@@ -3,6 +3,7 @@ import {dateKey,addDays,daysBetween} from './calendar.js';
 import {firstDay,currentTime} from './schedule.js';
 import {scheduleOccurrences} from './schedules.js';
 import {displayTitle} from './pan-privacy.js';
+import {thoughtFor} from './pan-thoughts.js';
 import {festiveGreeting,MENU_TEXT,briefHeading,briefGreeting,briefTiming,recapLine} from './pan-templates.js';
 
 export const BRIEF_ITEMS=3;
@@ -39,7 +40,7 @@ export function briefView(data,events,now) {
   const {day,overdue,today,left}=briefItems(data,now),recap=briefRecap(data,events,now);
   const rows=[...overdue.map(item=>[item,'overdue']),...today.map(item=>[item,'today']),...left.map(item=>[item,'left'])].slice(0,BRIEF_ITEMS).map(([item,kind])=>({title:displayTitle(item),detail:briefTiming(item,kind,day)}));
   const festive=festiveGreeting(now);
-  return {...(festive?{festive}:{}),kind:'brief',heading:rows.length?briefHeading({overdue:overdue.length,today:today.length,left:left.length}):briefGreeting(now),rows,recap:recap?recapLine(recap):''};
+  return {...(festive?{festive}:{}),kind:'brief',heading:rows.length?briefHeading({overdue:overdue.length,today:today.length,left:left.length}):briefGreeting(now),rows,recap:recap?recapLine(recap):'',thought:thoughtFor(now)};
 }
 /** What PAN says when clicked: the brief's headline, or that nothing is waiting. */
 export function menuText(data,now) {

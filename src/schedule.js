@@ -31,7 +31,7 @@ export function validSchedule(task) {
 export function timeLabel(value) {
   return new Date(`2000-01-01T${value}:00`).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 }
-export function timeRange(task) { return task.startTime ? `${timeLabel(task.startTime)}–${timeLabel(task.endTime)}` : 'All day'; }
+export function timeRange(task) { return task.standalone ? timeLabel(task.allDayReminderTime) : task.startTime ? `${timeLabel(task.startTime)}–${timeLabel(task.endTime)}` : 'All day'; }
 export function movedSchedule(task,start) {
   const duration = task.startTime ? minutes(task.endTime)-minutes(task.startTime) : 60;
   const begin = minutes(start), end = begin+duration;
@@ -40,7 +40,10 @@ export function movedSchedule(task,start) {
 }
 // Assign overlapping events separate columns; adjacent events can use full width.
 export function layoutTimedTasks(tasks) {
-  const sorted = tasks.filter(task=>task.startTime && validSchedule(task)).map(task=>({task,start:minutes(task.startTime),end:minutes(task.endTime)})).sort((a,b)=>a.start-b.start || b.end-a.end);
+  const sorted = tasks.filter(task=>task.standalone || task.startTime && validSchedule(task)).map(task=>{
+    const start=minutes(task.standalone ? task.allDayReminderTime : task.startTime);
+    return {task,start,end:task.standalone ? Math.min(1440,start+15) : minutes(task.endTime)};
+  }).sort((a,b)=>a.start-b.start || b.end-a.end);
   const output = []; let group = [], end = -1;
   function flush() {
     const columns = [];

@@ -2,6 +2,7 @@ import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:f
 import path from 'node:path';
 import {reminderCandidates,taskReminder,taskFollowUp,pendingReminders,pendingFollowUps} from '../src/reminders.js';
 import {scheduleOccurrences} from '../src/schedules.js';
+import {standaloneItems} from '../src/standalone-reminders.js';
 import {dateKey,addDays} from '../src/calendar.js';
 
 const MINUTE=60000,HOUR=3600000,DAY=86400000,GAP=90000,KEEP_DAYS=30;
@@ -51,6 +52,10 @@ export function createPanQueue(file,{now=()=>Date.now()}={}) {
       const item=scheduleOccurrences((data.schedules || []).filter(item=>item.id===entry.itemId),[entry.date]).map(asTask)[0],reminder=item&&taskReminder(item);
       return matches(reminder)?{item,reminder}:null;
     }
+    if(entry.itemType==='reminder'){
+      const item=standaloneItems(data).find(reminder=>reminder.id===entry.itemId),reminder=item&&taskReminder(item);
+      return matches(reminder)?{item,reminder}:null;
+    }
     const item=data.tasks.find(task=>task.id===entry.itemId),reminder=item&&[taskReminder(item),taskFollowUp(item)].find(matches);
     return reminder?{item,reminder}:null;
   }
@@ -59,7 +64,7 @@ export function createPanQueue(file,{now=()=>Date.now()}={}) {
     if(time-from>GAP){
       const first=Math.max(from,time-KEEP_DAYS*DAY),days=[];
       for(let day=dateKey(new Date(first)),last=addDays(dateKey(new Date(time)),1);day<=last;day=addDays(day,1))days.push(day);
-      for(const item of [...data.tasks,...scheduleOccurrences(data.schedules,days).map(asTask)]){
+      for(const item of [...data.tasks,...standaloneItems(data),...scheduleOccurrences(data.schedules,days).map(asTask)]){
         const reminder=taskReminder(item);if(reminder&&reminder.at>first&&reminder.at<=time)list.push({...reminder,task:item});
       }
     }
@@ -74,7 +79,7 @@ export function createPanQueue(file,{now=()=>Date.now()}={}) {
       const identity=reminderIdentity(reminder.key);if(known.has(identity))continue;known.add(identity);
       const older=state.entries.find(entry=>entry.itemId===task.id);
       if(older&&older.at>=reminder.at){close(reminder.key);continue;}
-      const entry={key:reminder.key,itemId:task.id,itemType:task.scheduleId?'schedule':'task',date:task.due || '',kind:reminder.kind || 'timed',at:reminder.at,start:reminder.start,
+      const entry={key:reminder.key,itemId:task.id,itemType:task.standalone?'reminder':task.scheduleId?'schedule':'task',date:task.due || '',kind:reminder.kind || 'timed',at:reminder.at,start:reminder.start,
         // A time the user chose is never rate limited; default 9 AM reminders and overdue follow-ups are.
         explicit:reminder.kind!=='overdue'&&!!(task.startTime||task.allDayReminderTime),missed:time-from>GAP&&reminder.at>from&&time-reminder.at>=MINUTE,late:time-reminder.at>=MINUTE};
       if(older){close(older.key);state.entries=state.entries.filter(item=>item!==older);const index=added.indexOf(older);if(index>=0)added.splice(index,1);if(older.snoozedUntil)Object.assign(entry,{snoozedUntil:older.snoozedUntil,snoozedFor:older.snoozedFor});}

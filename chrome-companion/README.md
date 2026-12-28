@@ -1,6 +1,6 @@
 # Crumbs Chrome Companion for Windows
 
-The local prototype adds two Chrome actions. Use the toolbar button to create a Crumbs task with a page reminder. Select text on a web page and right-click **Save to Crumbs** to create a plain-text note. Each action opens a preview for confirmation.
+The compact **Crumbs Companion** popup opens beneath the Chrome toolbar icon. Open it from the toolbar to capture the current page, or select text and right-click **Save to Crumbs**. Either entry lets you save a **Task**, **Note**, or **Reminder**.
 
 ## Set up an isolated test
 
@@ -28,16 +28,17 @@ The public `key` in the extension manifest makes the unpacked ID stable even if 
 
 ## Use the two actions
 
-- **Remind me about this page.** Open an HTTP or HTTPS page and click the Crumbs toolbar button. Check the title and the entire source URL. Edit the URL if you want to remove a query string or fragment. Pick a future date and time on this PC and click **Save reminder**. In Crumbs, the task's **Open source page** button opens the stored URL in your default browser. PAN can show the reminder after Chrome quits while Crumbs is running. Crumbs' reminder settings still apply.
-- **Clip selected text.** Select text on an HTTP or HTTPS page, right-click, and choose **Save to Crumbs**. Review the selection and the source URL. A selection inside a frame uses that frame's URL when available. Edit the URL and click **Save note**. The note shows the selection as plain text and lists the source separately. Clips can contain up to 16 KB of text.
-- **Retry a save.** Keep the preview open if Crumbs could have saved the capture before the connection dropped. **Retry save** resends the same request ID, so the same workspace can acknowledge it without saving another item, even after a Crumbs restart. Closing the preview discards its in-memory request. Starting a new capture creates a new request ID.
-- **If the workspace is locked**, unlock it in Crumbs and retry in the open preview. To test this, set a passphrase in the test workspace and relaunch Crumbs so it opens on the unlock screen.
+- **Capture a page.** Click the toolbar button on an HTTP or HTTPS page. Review the title and editable URL. Choose **Task** for a to-do with an optional due date, **Note** to save the page link, or **Reminder** to schedule a standalone alert. Find alerts under **Reminders** in Crumbs. PAN can deliver them after Chrome quits while Crumbs is running.
+- **Capture selected text.** Highlight text, right-click, and choose **Save to Crumbs**. Choose any of the three modes in the same popup. Crumbs keeps the selection in the saved item and stores the source URL. A selection inside a frame uses the frame’s URL when available. Selections can contain up to 16 KB of text.
+- **Choose where a note goes.** **New note** creates a regular note. **Existing note** lets you search by title and append the capture and its source to the chosen note. **Sticky note** saves it under **Sticky Notes** and opens it on the desktop. You can reopen the same note from Crumbs after closing the floating window.
+- **Open a sticky note’s source.** The sticky shows the page URL. Choose **Open source page** to open it in your default browser. For a selection, browsers that support text fragments can scroll to the original text if it is still on the page.
+- **Retry a save.** Reopen the popup on the same tab and page. If Crumbs is locked, unlock it first, then click **Retry save**. The popup uses the same request ID so Crumbs can acknowledge a previous save without creating a duplicate.
 
 ## What Chrome and Crumbs can access
 
-The toolbar action can read the current tab's title and URL when you click it. The right-click action receives the selection and its source URL from Chrome. Preview and retry data live in memory. The extension has no history or site-wide access and sends only a confirmed capture to the native host. It uses no accounts, telemetry or sync.
+The toolbar action can read the current tab's title and URL when you click it. The right-click action receives the selection and its source URL from Chrome. Chrome keeps toolbar drafts and retry IDs in extension session memory so reopening the popup restores them. Chrome clears that session when it exits, and closing a tab clears its draft. The extension has no history or site-wide access and sends only a confirmed capture to the native host. It uses no accounts, telemetry or sync.
 
-Chrome launches a small local program called the native host. Chrome checks the ID in the registration and the host checks Chrome's origin argument. The host passes the request to Crumbs through a Windows named pipe, which restricts access to the current Windows account and denies network logons. Crumbs must be running with the companion connection enabled. It validates the request, saves through the regular workspace store, and sends back a status. The extension receives no workspace contents. This design trusts programs already running under your Windows account and opens no network listener.
+Chrome launches a small local program called the native host. Chrome checks the ID in the registration and the host checks Chrome's origin argument. The host passes the request to Crumbs through a Windows named pipe that restricts access to the current Windows account and denies network logons. Crumbs must be running with the companion connection enabled. For **Existing note**, the unlocked workspace returns up to 25 matching note titles and their identifiers. Private and sensitive notes are excluded. Note bodies stay in Crumbs. The host uses the regular workspace store and returns the save status.
 
 The passphrase encrypts the existing workspace data at rest, including capture content and its retry receipt. Crumbs holds the key after unlock, so it can save captures until the workspace is locked again. Chrome and the host never receive the passphrase or key. Check the full URL before saving, since text, query strings and fragments can contain sensitive information. Exported copies follow the normal Crumbs export rules.
 

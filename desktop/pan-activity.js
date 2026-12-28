@@ -5,7 +5,7 @@ const DAY=86400000,EDIT_WINDOW=5000;
 export const validActivityRetention=value=>Number.isInteger(value)&&value>=1&&value<=3650;
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const types=new Set(['created','edited','completed','deleted','rescheduled','reminder-fired','reminder-snoozed','reminder-dismissed','reminder-missed']);
-const itemTypes=new Set(['task','note','schedule']);
+const itemTypes=new Set(['task','note','schedule','reminder']);
 const day=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';
 const time=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'';
 // Project only dates/times. Never serialize an item or an exception into the log.

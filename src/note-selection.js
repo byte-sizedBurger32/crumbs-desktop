@@ -23,6 +23,17 @@ export function previewSelection(root,{collapsed=false}={}){
   return start!==null&&end!==null&&(end>start||collapsed&&end===start)?{start,end,visibleText:fragment.textContent,rect:range.getBoundingClientRect()}:null;
 }
 
+export function textRectangles(input,start,end){
+  if(end<=start)return [];
+  const style=getComputedStyle(input),box=input.getBoundingClientRect(),zoom=Number(getComputedStyle(input.closest("#note-canvas") || input).zoom)||1,mirror=document.createElement('div');
+  for(const name of ['font','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize'])mirror.style[name]=style[name];
+  for(const name of ['fontSize','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth']){const value=parseFloat(style[name]);if(Number.isFinite(value))mirror.style[name]=`${value*zoom}px`;}
+  Object.assign(mirror.style,{position:'fixed',left:box.left+'px',top:(box.top-input.scrollTop*zoom)+'px',width:(input.clientWidth*zoom+box.width-input.offsetWidth*zoom)+'px',whiteSpace:'pre-wrap',visibility:'hidden',pointerEvents:'none'});
+  const text=document.createTextNode(input.value||' ');mirror.append(text);document.body.append(mirror);
+  const selected=document.createRange();selected.setStart(text,Math.min(start,text.length));selected.setEnd(text,Math.min(end,text.length));
+  const bounds=(input.closest('#note-document') || input).getBoundingClientRect(),rects=[...selected.getClientRects()].map(rect=>({left:Math.max(box.left,bounds.left,rect.left),top:Math.max(0,box.top,bounds.top,rect.top),right:Math.min(innerWidth,box.right,bounds.right,rect.right),bottom:Math.min(innerHeight,box.bottom,bounds.bottom,rect.bottom)})).filter(rect=>rect.right>rect.left&&rect.bottom>rect.top);mirror.remove();return rects;
+}
+
 // Textareas keep native editing/IME behavior. A document range bridges their
 // boundaries, treating each screenshot placement as one selectable object.
 export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisualEdge,onRange,onUndo,onPasteFragment,getRichSelection=()=>null,focusRich=()=>{},replaceRich=()=>{},onError=()=>{},onClear=()=>{}}){
@@ -32,16 +43,6 @@ export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisu
   const ordered=()=>range?{start:Math.min(range.anchor,range.focus),end:Math.max(range.anchor,range.focus)}:null;
   function current(){const note=getNote();return range&&note?.id===range.noteId&&note.body===range.body?{...ordered(),noteId:note.id,body:note.body}:null;}
   function clear(notify=true){const had=!!range;range=null;layer.replaceChildren();document.querySelector('#note-canvas')?.classList.remove('document-range-active');document.querySelectorAll('.document-image.is-range-selected').forEach(el=>el.classList.remove('is-range-selected'));if(had&&notify)onClear();}
-  function textRectangles(input,start,end){
-    if(end<=start)return [];
-    const style=getComputedStyle(input),box=input.getBoundingClientRect(),zoom=Number(getComputedStyle(host()).zoom)||1,mirror=document.createElement('div');
-    for(const name of ['font','letterSpacing','padding','border','boxSizing','wordBreak','overflowWrap','tabSize'])mirror.style[name]=style[name];
-    for(const name of ['fontSize','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth']){const value=parseFloat(style[name]);if(Number.isFinite(value))mirror.style[name]=`${value*zoom}px`;}
-    Object.assign(mirror.style,{position:'fixed',left:box.left+'px',top:(box.top-input.scrollTop*zoom)+'px',width:box.width+'px',whiteSpace:'pre-wrap',visibility:'hidden',pointerEvents:'none'});
-    const text=document.createTextNode(input.value||' ');mirror.append(text);document.body.append(mirror);
-    const selected=document.createRange();selected.setStart(text,Math.min(start,text.length));selected.setEnd(text,Math.min(end,text.length));
-    const bounds=document.querySelector('#note-document').getBoundingClientRect(),rects=[...selected.getClientRects()].map(rect=>({left:Math.max(box.left,bounds.left,rect.left),top:Math.max(0,box.top,bounds.top,rect.top),right:Math.min(innerWidth,box.right,bounds.right,rect.right),bottom:Math.min(innerHeight,box.bottom,bounds.bottom,rect.bottom)})).filter(rect=>rect.right>rect.left&&rect.bottom>rect.top);mirror.remove();return rects;
-  }
   function paint(){
     frame=0;const selected=current(),canvas=host();if(!selected||!canvas){if(range)clear();return;}
     canvas.classList.add('document-range-active');const fragments=document.createDocumentFragment();
@@ -53,7 +54,7 @@ export function installDocumentSelection({getNote,updateBody,caretAtPoint,atVisu
     for(const figure of canvas.querySelectorAll('.document-image'))figure.classList.toggle('is-range-selected',selected.start<Number(figure.dataset.end)&&selected.end>Number(figure.dataset.start));
   }
   function schedulePaint(){if(!frame)frame=requestAnimationFrame(paint);}
-  function publish(event){const selected=current();if(!selected||selected.start===selected.end)return;const visibleText=noteParts(selected.body.slice(selected.start,selected.end)).map(part=>part.kind==='text'?part.text:`[${part.name||'Screenshot'}]`).join('');onRange?.({...selected,visibleText},event);}
+  function publish(event){const selected=current();if(!selected||selected.start===selected.end)return;paint();const visibleText=noteParts(selected.body.slice(selected.start,selected.end)).map(part=>part.kind==='text'?part.text:`[${part.name||'Screenshot'}]`).join('');onRange?.({...selected,visibleText},event);}
   function set(anchor,focus,event){const note=getNote();if(!note)return;range={noteId:note.id,body:note.body,anchor:Math.max(0,Math.min(note.body.length,anchor)),focus:Math.max(0,Math.min(note.body.length,focus))};if(range.anchor===range.focus){clear();return;}schedulePaint();if(!drag)publish(event);}
   function point(x,y,anchor){
     const canvas=host();if(!canvas)return null;

@@ -1,7 +1,8 @@
 import {SKINS,GRID,PIXEL_SCALE,BLINK_MS,BLINK_EVERY_MS} from './pan-skins.js';
 import {LABELS,PATTERN_LABELS} from './pan-templates.js';
 const bubble=document.querySelector('#bubble'),character=document.querySelector('#character'),edge=document.querySelector('#edge'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let state=null,menu=false,menuText='',choosing=false,showingGreeting=false,drawn='',blinkTimer,press=null,leaveTimer,silhouette=[],sentShape='';
+let state=null,menu=false,menuText='',choosing=false,briefPanel='',drawn='',blinkTimer,press=null,leaveTimer,silhouette=[],sentShape='';
+const THOUGHTS_LABEL='PAN’s Thoughts';
 const element=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text,...props});
 const button=(text,onclick,className='')=>element('button',text,{type:'button',onclick,className});
 const source=(file,skin=SKINS[state.skin])=>skin.folder+file;
@@ -42,12 +43,12 @@ function scheduleBlink() {
   blinkTimer=setTimeout(()=>{show(pose.blink);blinkTimer=setTimeout(()=>{show(pose.image);scheduleBlink();},BLINK_MS);},low+Math.random()*(high-low));
 }
 function send(action,value){window.pan.action(state.bubble.id,action,value);}
-function showGreeting(open){
-  showingGreeting=open;
+function showBriefPanel(panel,focus){
+  briefPanel=panel;
   drawBubble();
-  bubble.querySelector(open?'.greeting-back':'.greeting-open')?.focus({preventScroll:true});
+  bubble.querySelector(focus)?.focus({preventScroll:true});
 }
-function drawBrief({heading,rows,recap,festive}) {
+function drawBrief({heading,rows,recap}) {
   const parts=[element('h1',heading)],actions=element('div','',{className:'actions'});
   if(rows.length){
     const list=document.createElement('ul');
@@ -55,25 +56,30 @@ function drawBrief({heading,rows,recap,festive}) {
     parts.push(list);actions.append(button(LABELS.seeAll,()=>send('see-all'),'primary'));
   }
   if(recap)parts.push(element('p',recap,{className:'recap'}));
-  if(festive)actions.append(button(festive.special?'Holiday greeting':'Read joke',()=>showGreeting(true),'greeting-open'));
+  actions.append(button(THOUGHTS_LABEL,()=>showBriefPanel('thought','.brief-back'),'thought-open'));
   actions.append(button(LABELS.gotIt,()=>send('got-it')));parts.push(actions);return parts;
 }
 // Gold numerals from one strip of 0 to 9; pan.css moves the strip to each digit.
 const numerals=year=>[...String(year || '')].map(digit=>{const mark=document.createElement('span');mark.style.setProperty('--digit',digit);return mark;});
 const CARD_ART={christmas:['christmas/tree','christmas/gift'],newyear:['newyear/hat','newyear/toast'],newyearsday:['newyear/firework','newyear/firework']};
-function drawGreeting({title,joke,season,year}) {
+function briefPanelActions(){
   const actions=element('div','',{className:'actions'});
-  actions.append(button('Back to brief',()=>showGreeting(false),'greeting-back'),button(LABELS.gotIt,()=>send('got-it'),'primary'));
+  actions.append(button('Back to brief',()=>showBriefPanel('','.thought-open'),'brief-back'),button(LABELS.gotIt,()=>send('got-it'),'primary'));
+  return actions;
+}
+function drawGreeting({title,joke,season,year}) {
   const text=[element('h1',title),element('p',joke,{className:'greeting-message'})];
   const card=element('div','',{className:'greeting-card'+(year?' new-years-day':'')}),words=document.createElement('div'),art=element('div','',{className:'greeting-art'});
   art.setAttribute('aria-hidden','true');art.append(...CARD_ART[year?'newyearsday':season].map(file=>element('img','',{src:`assets/${file}.png`,className:file.split('/')[1],alt:'',draggable:false})));
   if(year){const marks=element('div','',{className:'year'});marks.append(...numerals(year));art.append(marks);}
-  words.append(...text);card.append(words,art);return [card,actions];
+  words.append(...text);card.append(words,art);return [card,briefPanelActions()];
 }
 function drawBubble() {
   const current=state.bubble,parts=[];
-  const greeting=current?.kind==='brief'&&showingGreeting&&current.festive;
-  if(greeting)parts.push(...drawGreeting(greeting));
+  if(current?.kind==='brief'&&briefPanel==='thought'){
+    if(current.festive)parts.push(...drawGreeting(current.festive));
+    else parts.push(element('h1',THOUGHTS_LABEL),element('p',current.thought,{className:'greeting-message'}),briefPanelActions());
+  }
   else if(current?.kind==='brief')parts.push(...drawBrief(current));
   else if(current?.kind==='pattern'){
     const actions=element('div','',{className:'actions choices'});actions.append(...current.choices.map((choice,index)=>button(PATTERN_LABELS[choice],()=>send(choice),index?'':'primary')));
@@ -85,14 +91,14 @@ function drawBubble() {
       const list=document.createElement('ul');
       current.rows.forEach((row,index)=>{
         const line=document.createElement('li'),item=button('',()=>send('open-row',index),'item');item.append(element('span',row.title),element('small',row.detail));line.append(item);
-        const done=button(LABELS.done,()=>send('done-row',index));done.setAttribute('aria-label',`${LABELS.done}: ${row.title}`);line.append(done);list.append(line);
+        const label=row.dismiss?'Dismiss':LABELS.done,done=button(label,()=>send('done-row',index));done.setAttribute('aria-label',`${label}: ${row.title}`);line.append(done);list.append(line);
       });parts.push(list);if(current.more)parts.push(element('p',current.more));
     }
     if(current.error)parts.push(element('p',current.error,{id:'error'}));
     const actions=element('div','',{className:'actions'});
     if(choosing)actions.append(...Object.entries(LABELS.snoozes).map(([choice,label])=>button(label,()=>send('snooze',choice))),button('‹',()=>{choosing=false;drawBubble();},'back'));
     else{
-      actions.append(button(LABELS.open,()=>send('open'),'primary'));if(!current.rows)actions.append(button(LABELS.done,()=>send('done')));
+      actions.append(button(LABELS.open,()=>send('open'),'primary'));if(!current.rows)actions.append(button(current.dismiss?'Dismiss':LABELS.done,()=>send('done')));
       actions.append(button(LABELS.later,()=>send('later')),button(LABELS.snooze,()=>{choosing=true;drawBubble();}));
     }
     if(choosing)actions.querySelector('.back').setAttribute('aria-label','Back');
@@ -130,7 +136,7 @@ window.pan.onState(next=>{
   size();
   if(previous?.pose!==next.pose||previous?.skin!==next.skin){show(SKINS[next.skin].poses[next.pose].image);document.body.dataset.pose=next.pose;scheduleBlink();}
   const stamp=JSON.stringify(next.bubble);
-  if(stamp!==drawn){drawn=stamp;choosing=false;if(previous?.bubble?.id!==next.bubble?.id)showingGreeting=false;if(next.bubble)menu=false;drawBubble();}
+  if(stamp!==drawn){drawn=stamp;choosing=false;if(previous?.bubble?.id!==next.bubble?.id)briefPanel='';if(next.bubble)menu=false;drawBubble();}
   // Confirm after drawing. Frames can pause while a window is first shown, so a short timer backs them up.
   if(next.bubble){const {id}=next.bubble,confirm=()=>window.pan.shown(id);requestAnimationFrame(confirm);setTimeout(confirm,250);}
 });

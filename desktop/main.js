@@ -5,7 +5,8 @@ import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createStore} from './store.js';
 import {createActivityLog} from './pan-activity.js';
 import {startChromeCapture} from './chrome-connection.js';
-import {captureUrl} from '../src/capture-source.js';
+import {captureUrl,highlightSourceUrl} from '../src/capture-source.js';
+import {isSensitive,looksSecret} from '../src/pan-privacy.js';
 import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
@@ -79,7 +80,7 @@ else {
     });
     if (store.locked()) openUnlockWindow();else begin();
     if (process.platform==='win32' && process.argv.includes('--chrome-capture')) {
-      const stop = startChromeCapture({root,packaged:app.isPackaged,store,log});
+      const stop = startChromeCapture({root,packaged:app.isPackaged,store,log,openSticky:id=>desktop?.openSticky(id)});
       app.once('before-quit',stop);
     }
     function openUnlockWindow() {
@@ -120,10 +121,15 @@ else {
     ipcMain.handle('app:data-folder',event=>{if (trusted(event.sender)) return shell.openPath(app.getPath('userData'));});
     ipcMain.on('media:state',event=>{event.returnValue=trusted(event.sender) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
     ipcMain.handle('capture:open-source',async(event,id)=>{
-      if (!window || event.sender !== window.webContents || typeof id !== 'string') return;
+      if (typeof id !== 'string' || !trusted(event.sender)) return;
+      const main = event.sender === window?.webContents;
+      if (!main && !desktop?.ownsSticky(event.sender,id)) return;
       const {data} = store.read();
-      const item = data?.tasks.find(task=>task.id===id) || data?.notes.find(note=>note.id===id);
-      if (captureUrl(item?.sourceUrl)) await shell.openExternal(item.sourceUrl);
+      const item = data?.tasks.find(task=>task.id===id) || data?.notes.find(note=>note.id===id) || data?.reminders?.find(reminder=>reminder.id===id);
+      if (!captureUrl(item?.sourceUrl)) return;
+      const excerpt = item.sourceHighlight ?? (item.plainText && item.body!==item.sourceUrl ? item.body : '');
+      const highlight = !main && !item.private && !isSensitive(item,'body') && !looksSecret(excerpt);
+      await shell.openExternal(highlight ? highlightSourceUrl(item.sourceUrl,excerpt) : item.sourceUrl);
     });
     ipcMain.handle('media:control',async(event,payload)=>{if(!trusted(event.sender))return {error:'Unrecognized window.'};try{return await windows.control(payload);}catch(error){return {error:error.message};}});
     ipcMain.on('workspace:load',event=>{event.returnValue = trusted(event.sender) ? store.read() : {error:'Unrecognized app window.'};});

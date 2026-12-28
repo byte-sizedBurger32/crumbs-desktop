@@ -1,6 +1,8 @@
 import {app,BrowserWindow,Menu,Tray,globalShortcut,screen,nativeTheme,ipcMain} from 'electron';
 import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs';
 import path from 'node:path';
+import {reminderTime} from '../src/standalone-reminders.js';
+import {moveItemPassages} from '../src/anchors.js';
 import {randomUUID} from 'node:crypto';
 import {textAnchor} from '../src/anchors.js';
 import {attachScreenshots} from '../src/attachments.js';
@@ -79,7 +81,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
   function raiseSticky(win) {const widget = locate('widget');if (widget) setLayer(widget.window,false);win.moveTop();}
   function centerQuick(win,height = win.getBounds().height) {
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-    height = Math.min(Math.max(300,height),area.height-40);
+    height = Math.min(Math.max(420,height),area.height-40);
     win.setBounds({width:540,height,x:Math.round(area.x+(area.width-540)/2),y:Math.round(area.y+(area.height-height)/2)});
   }
   function boundOptions(key,width,height) {
@@ -97,7 +99,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     const key = kind === 'sticky' ? `sticky:${noteId}` : kind;
     const size = kind === 'widget' ? [410,610] : kind === 'sticky' ? [320,350] : [540,300];
     const options = boundOptions(key,...size);
-    if (kind === 'quick') {delete options.x;delete options.y;options.width = 540;options.height = 300;}
+    if (kind === 'quick') {delete options.x;delete options.y;options.width = 540;options.height = 420;}
     const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:false,backgroundColor:kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
     if (kind === 'widget') win.setOpacity(preferences.widgetOpacity);
     const webContentsId = win.webContents.id;
@@ -122,7 +124,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     return win;
   }
   function newSticky() {
-    const result = store.mutate(data=>{const note = {id:randomUUID(),title:'Sticky note',body:'',tags:[]};data.notes.unshift(note);return note.id;});
+    const result = store.mutate(data=>{const note = {id:randomUUID(),title:'Sticky note',body:'',tags:[],quick:true};data.notes.unshift(note);return note.id;});
     return open('sticky',result.result);
   }
   function toggleQuick(payload={}) {
@@ -194,6 +196,11 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
       if (action === 'widget') open('widget','',true);
       else if (action === 'quick') toggleQuick(payload);
       else if (action === 'new-sticky') newSticky();
+      else if (action === 'open-sticky' && event.sender===getMain()?.webContents) {
+        const note=store.read().data?.notes.find(item=>item.id===payload.id && item.quick);
+        if (!note) throw Error('That sticky note is no longer available.');
+        open('sticky',note.id);
+      }
       else if (action === 'float-note') open('sticky',payload.noteId);
       else if (action === 'show-main') showMain(payload);
       else if (action === 'notification-inbox') showMain({showNotifications:true});
@@ -210,11 +217,47 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
         if (meta.kind === 'sticky') preferences.stickyPins[meta.noteId] = pinned;
         savePreferences();broadcastSettings();return {ok:true,pinned};
       }
+      else if (((meta?.kind === 'quick' || meta?.kind === 'widget') && (action==='capture-note' || action==='capture-reminder')) ||
+               (event.sender===getMain()?.webContents && action==='capture-note-reminder')) {
+        const {when='',itemId='',body,destination} = payload;
+        const capturingNote = action==='capture-note';
+        const forSavedNote = action==='capture-note-reminder';
+        if (typeof body!=='string' || body.length>(capturingNote ? 20000 : 2000) ||
+            (capturingNote && !body.trim()) || typeof itemId!=='string') throw Error('Check the capture text.');
+        if ((!capturingNote || when!=='') && !(reminderTime(when)>Date.now())) throw Error('Choose a valid future date and time.');
+        if (capturingNote && !['quick','new','append'].includes(destination)) throw Error('Choose a note destination.');
+        const result=store.mutate(data=>{
+          let linkedId=itemId;
+          if (forSavedNote && !data.notes.some(note=>note.id===itemId)) {
+            throw Error('That note is no longer available.');
+          }
+          if (capturingNote && destination==='append') {
+            const note = data.notes.find(item=>item.id===itemId);
+            if (!note) throw Error('That note is no longer available. Choose another note.');
+            const nextBody = note.body ? note.body+'\n\n'+body : body;
+            for (const item of [...data.tasks,...(data.schedules || [])]) moveItemPassages(item,note.id,note.body,nextBody);
+            note.body = nextBody;
+          } else if (capturingNote) {
+            linkedId=randomUUID();
+            const title=body.trim().split(/\r?\n/,1)[0].slice(0,100);
+            data.notes.unshift({id:linkedId,title,body,tags:[],...(destination==='quick'?{quick:true}:{})});
+          } else if (itemId && ![...data.notes,...data.tasks].some(item=>item.id===itemId)) {
+            throw Error('That item is no longer available. Choose another item.');
+          }
+          if (when) (data.reminders ||= []).push({id:randomUUID(),when,body:capturingNote?'':body,
+            ...(linkedId ? {itemId:linkedId} : {})});
+        },forSavedNote ? undefined : event.sender);
+        return {ok:true,data:result.data};
+      }
       else if (action === 'toggle-task') return store.mutate(data=>{const task = data.tasks.find(task=>task.id === payload.id);if (!task) throw Error('Task not found.');task.completed = !task.completed;},event.sender);
       else if (action === 'create-task') {
         const result = store.mutate(data=>{
           const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
           const task = {id:randomUUID(),title,due:payload.due || '',...(payload.startDate ? {startDate:payload.startDate} : {}),...(payload.color ? {color:payload.color} : {}),startTime:payload.startTime || '',endTime:payload.endTime || '',allDayReminderTime:payload.allDayReminderTime || '',reminderMinutes:payload.reminderMinutes,completed:false,priority:'none',tags:parseTags(payload.tags),noteIds:[]};
+          if (meta?.kind === 'quick' && payload.noteId) {
+            if (!data.notes.some(note=>note.id===payload.noteId)) throw Error('That note is no longer available. Choose another note.');
+            task.noteIds.push(payload.noteId);
+          }
           attachScreenshots(data,task,payload.screenshots);data.tasks.push(task);return task.id;
         });
         if (meta?.kind === 'quick') meta.window.hide();
@@ -238,6 +281,18 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Crumbs',click:()=>showMain()},{label:'Quick task',click:toggleQuick},{label:'Calendar widget',click:()=>open('widget','',true)},{label:'New sticky note',click:newSticky},...(style === 'pan' ? [{label:preferences.panVisible === false ? 'Show PAN' : 'Hide PAN',click:()=>setPan({panVisible:preferences.panVisible === false})}] : []),{type:'separator'},{label:'Quit Crumbs',click:()=>app.quit()}]));
   }
   function start() {
+    if (!preferences.stickyNotesUnified) {
+      const notes=store.read().data?.notes;
+      if (notes) {
+        const ids=new Set([...preferences.openStickies,...Object.keys(preferences.stickyPins),
+          ...Object.keys(preferences.bounds).filter(key=>key.startsWith('sticky:')).map(key=>key.slice(7))]);
+        if (notes.some(note=>!note.quick && ids.has(note.id))) {
+          store.mutate(data=>{for (const note of data.notes) if (ids.has(note.id)) note.quick=true;});
+        }
+        preferences.stickyNotesUnified=true;
+        savePreferences();
+      }
+    }
     // Migrate existing profiles once. Later launches preserve changes made in
     // Windows Task Scheduler, and refresh the path if the portable app moves.
     if (process.platform === 'win32' && app.isPackaged && !testMode) {
@@ -254,10 +309,11 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     app.on('before-quit',()=>{quitting = true;});
     app.on('will-quit',()=>{globalShortcut.unregisterAll();if (tray && !tray.isDestroyed()) tray.destroy();});
     const restoreCompanions=()=>{
+      if (testMode && !hideWindows && process.env.CRUMBS_TEST_OPEN_QUICK === '1') toggleQuick();
       if (testMode && !process.argv.includes(STARTUP_ARGUMENT)) return;
       if (process.argv.includes(STARTUP_ARGUMENT) || preferences.widgetAutoOpen) open('widget');
       const notes = store.read().data?.notes || [];
-      preferences.openStickies.filter(id=>notes.some(note=>note.id === id)).forEach(id=>open('sticky',id));
+      preferences.openStickies.filter(id=>notes.some(note=>note.id === id && note.quick)).forEach(id=>open('sticky',id));
     };
     if (process.argv.includes(STARTUP_ARGUMENT)) restoreCompanions();else getMain().once('ready-to-show',restoreCompanions);
   }
@@ -267,5 +323,6 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
     win.on('close',event=>{if (!quitting && !hideWindows) {event.preventDefault();win.hide();}});
   }
-  return {trusted,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings};
+  return {trusted,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings,
+    openSticky:id=>open('sticky',id),ownsSticky:(sender,id)=>{const meta=info(sender);return meta?.kind==='sticky' && meta.noteId===id;}};
 }
