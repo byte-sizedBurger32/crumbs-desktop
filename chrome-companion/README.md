@@ -1,6 +1,53 @@
-# Crumbs Chrome Companion for Windows
+# Crumbs Companion for Chrome on Windows
 
 The compact **Crumbs Companion** popup opens beneath the Chrome toolbar icon. Open it from the toolbar to capture the current page, or select text and right-click **Save to Crumbs**. Either entry lets you save a **Task**, **Note**, or **Reminder**.
+
+## Set up with the Windows download
+
+Crumbs v2.1.8 includes the Windows program that connects Chrome to Crumbs. Load the extension from the release’s source archive. Keep the Windows app and the extension source folder somewhere permanent.
+
+1. On the [v2.1.8 release page](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/tag/v2.1.8), download and extract **Crumbs-v2.1.8-win-x64.zip** and **Source code (zip)**.
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode**. Click **Load unpacked** and select the source archive’s `chrome-companion\extension` folder. Optionally pin **Crumbs Companion** from Chrome’s Extensions menu.
+3. In File Explorer, open the extracted `Crumbs-win32-x64` folder containing `Crumbs.exe`. Type `powershell` in the address bar and press Enter. Run this once to register the bundled host for your Windows account.
+
+   ```powershell
+   $hostExe = (Get-Item -LiteralPath '.\resources\Crumbs.ChromeCapture.exe' -ErrorAction Stop).FullName
+   $extensionId = 'cpocohnlnikdlpjbfpafideekkmkpdmb'
+   $manifest = Join-Path $env:LOCALAPPDATA 'Crumbs\chrome-host.json'
+   $registration = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.crumbs.capture'
+   if ((Test-Path -LiteralPath $registration) -and
+       ((Get-Item -LiteralPath $registration).GetValue('') -ne $manifest)) {
+       throw 'A different Crumbs host is already registered. Remove it using its setup guide first.'
+   }
+
+   New-Item -ItemType Directory -Path (Split-Path -Parent $manifest) -Force | Out-Null
+   $hostConfig = @{
+       name = 'com.crumbs.capture'
+       description = 'Crumbs local Chrome capture'
+       path = $hostExe
+       type = 'stdio'
+       allowed_origins = @("chrome-extension://$extensionId/")
+   }
+   [IO.File]::WriteAllText($manifest, ($hostConfig | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+   New-Item -Path $registration -Force | Out-Null
+   Set-Item -LiteralPath $registration -Value $manifest
+   ```
+
+4. Quit any running Crumbs instance, including the tray app, then launch from the same PowerShell window.
+
+   ```powershell
+   .\Crumbs.exe --chrome-capture
+   ```
+
+   Use this launch command whenever you want to capture from Chrome. Unlock your workspace if prompted.
+
+## Try your first capture
+
+1. Open a regular web page, highlight a sentence, then right-click and choose **Save to Crumbs**.
+2. In the capture popup, choose **Note**, then select **Sticky note** under **Save note to**. Review the selection and source URL, then click **Save note**.
+3. Crumbs opens the sticky note on your desktop. To find it later, open **Sticky Notes** in Crumbs. Use **Open source page** to return to the page.
+
+For a whole-page capture, click the pinned **Crumbs Companion** icon. See [all capture options](#use-the-two-actions) for tasks, existing notes, and PAN reminders.
 
 ## Set up an isolated test
 
@@ -45,7 +92,19 @@ The passphrase encrypts the existing workspace data at rest, including capture c
 ## Remove the companion
 
 1. In `chrome://extensions`, click **Remove** on **Crumbs Companion**.
-2. Quit the prototype. Run this from the same Crumbs source folder.
+2. Quit Crumbs. If you set up the packaged Windows app, run the following in PowerShell.
+
+   ```powershell
+   $manifest = Join-Path $env:LOCALAPPDATA 'Crumbs\chrome-host.json'
+   $registration = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.crumbs.capture'
+   if ((Test-Path -LiteralPath $registration) -and
+       ((Get-Item -LiteralPath $registration).GetValue('') -eq $manifest)) {
+       Remove-Item -LiteralPath $registration
+   }
+   if (Test-Path -LiteralPath $manifest) { Remove-Item -LiteralPath $manifest }
+   ```
+
+   If you built the host from source, run this from the same Crumbs source folder.
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\chrome-companion\register-host.ps1 -Remove

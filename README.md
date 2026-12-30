@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/new-year-banner.png" alt="Happy New Year 2027 from PAN and Crumbs, with pixel-art fireworks and party pennants" width="800">
+
 # Crumbs
 
 <p><strong>A local-first Windows app for tasks, notes, and reminders, with PAN, your pixel-art reminder buddy.</strong></p>
@@ -13,6 +15,7 @@
 
 <p>
   <a href="#whats-new-in-v218"><strong>What’s new</strong></a> ·
+  <a href="#crumbs-companion-for-chrome"><strong>Chrome extension</strong></a> ·
   <a href="#download"><strong>Download</strong></a> ·
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
@@ -34,11 +37,11 @@ Crumbs helps you plan your days on a calendar and keep notes and screenshots in 
 
 ## What's new in v2.1.8
 
-Save a browser excerpt, drop a reminder on your calendar, and let PAN check in on your New Year’s resolution.
+**Happy New Year from PAN!** Fireworks and confetti brighten Crumbs from January 1 through 9. Save a resolution, clear a little calendar space, and bring useful finds from Chrome into Crumbs.
 
 > **Quick Capture**
 >
-> Add a task, Quick Note, or reminder from the desktop or calendar widget. The Windows browser companion can save selections and source links, append to an existing note, or create a sticky note.
+> Add a task, Quick Note, or reminder from the desktop or calendar widget.
 
 > **A clearer calendar**
 >
@@ -50,7 +53,27 @@ Save a browser excerpt, drop a reminder on your calendar, and let PAN check in o
 
 New sticky notes start pinned. This release also includes note editor fixes and security and reliability improvements.
 
-[**Get Crumbs for Windows**](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/latest) · [**Set up the browser companion**](chrome-companion/README.md)
+<p align="center">
+  <img src="docs/images/new-year-pan.png" alt="PAN in a gold party outfit beside a New Year’s Eve greeting" width="300">
+</p>
+
+## Crumbs Companion for Chrome
+
+Save a page or an excerpt from Chrome straight to Crumbs on Windows. Captures keep their source links, so you can get back to the page later.
+
+| Save as | Use it for |
+| --- | --- |
+| **Task** | Turn a page or selection into a to-do with an optional due date. |
+| **Note** | Create a note, append to an existing note, or open a new desktop sticky note. |
+| **Reminder** | Pick a future time for PAN to remind you while Crumbs is running. |
+
+**Try your first capture**
+
+1. [Set up Crumbs Companion on Windows](chrome-companion/README.md#set-up-with-the-windows-download), then open Crumbs with the browser connection enabled.
+2. Click the **Crumbs Companion** toolbar icon to capture the page, or highlight text, right-click, and choose **Save to Crumbs**.
+3. Choose **Task**, **Note**, or **Reminder**, review the details, then click **Save**.
+
+[**Extension setup and walkthrough**](chrome-companion/README.md) · [**Get Crumbs for Windows**](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/latest)
 
 ## Download
 
