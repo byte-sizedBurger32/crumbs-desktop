@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/images/demo.gif" alt="Crumbs in action: quick add, tags, notes, screenshots, dark mode, calendar widget, sticky notes, media controls, and PAN reminders" width="800">
+<img src="docs/images/demo.gif" alt="Crumbs v2.1.8 walkthrough showing the calendar, task details, Quick Capture, notes, desktop widget, sticky notes, PAN reminders, and New Year's resolutions" width="800">
 
 </div>
 
@@ -49,7 +49,7 @@ Crumbs helps you plan your days on a calendar and keep notes and screenshots in 
 
 > **New Year’s resolutions with PAN**
 >
-> Write your resolution on a sticky note in December or January. PAN checks in on Sundays in January and on the last day of each month from February through December.
+> In December or January, open **Sticky Notes** from the sidebar and click **New Year’s Resolution** next to the heading. PAN checks in on Sundays in January and on the last day of each month from February through December.
 
 New sticky notes start pinned. This release also includes note editor fixes and security and reliability improvements.
 
