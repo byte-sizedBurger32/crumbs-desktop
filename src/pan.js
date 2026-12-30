@@ -81,6 +81,11 @@ function drawBubble() {
     else parts.push(element('h1',THOUGHTS_LABEL),element('p',current.thought,{className:'greeting-message'}),briefPanelActions());
   }
   else if(current?.kind==='brief')parts.push(...drawBrief(current));
+  else if(current?.kind==='resolution'){
+    const actions=element('div','',{className:'actions'});
+    actions.append(button(LABELS.open,()=>send('open'),'primary'),button('Dismiss',()=>send('dismiss')));
+    parts.push(element('h1',current.heading),element('p','What progress have you made on your resolution?'),element('p',current.detail,{className:'resolution-detail'}),actions);
+  }
   else if(current?.kind==='pattern'){
     const actions=element('div','',{className:'actions choices'});actions.append(...current.choices.map((choice,index)=>button(PATTERN_LABELS[choice],()=>send(choice),index?'':'primary')));
     parts.push(element('h1',current.heading),element('p',current.detail),...(current.error?[element('p',current.error,{id:'error'})]:[]),actions);

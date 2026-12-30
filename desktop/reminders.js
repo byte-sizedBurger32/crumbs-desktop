@@ -18,7 +18,7 @@ export function registerNotificationShortcut() {
     return '';
   }catch(error){return `Windows notifications could not be registered: ${error.message}`;}
 }
-export function createReminders({store,getSettings,openTask,onStatus,root,activity,registrationError='',retryRegistration=()=>registrationError,createNotification=()=>null,speakReminder=()=>Promise.resolve(),pan=null,queue=null,brief=null,patterns=null,completeTask=()=>{}}) {
+export function createReminders({store,getSettings,openTask,onStatus,root,activity,registrationError='',retryRegistration=()=>registrationError,createNotification=()=>null,speakReminder=()=>Promise.resolve(),pan=null,queue=null,brief=null,patterns=null,resolution=null,completeTask=()=>{}}) {
   let lastVoiceAt=-Infinity;
   const file=path.join(app.getPath('userData'),'reminders.json'),inboxFile=path.join(app.getPath('userData'),'notification-history.json');let delivered={},entries={},history=[],timer,stopped=false,error=registrationError,registrationIssue=registrationError,nextRegistrationRetry=Date.now()+60000,lastSent='',active=new Map(),pending=new Set(),failed=new Map();
   try {if(existsSync(file)){const saved=JSON.parse(readFileSync(file,'utf8'));if(saved&&typeof saved==='object'&&!Array.isArray(saved))delivered=saved;}}catch{error='Reminder history could not be read. Recent reminders may repeat.';}
@@ -102,7 +102,12 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
     pan?.setResting(quiet);
     const showing=bubble?.seen || new Set();
     const rows=rowsFor(data,queue.ready({held:usePan&&(quiet||pan?.isFullScreen()===true),limit:settings.panNudgeLimit ?? 3,showing}),now);
-    if(!rows.length){bubble=null;bubbleError='';const held={quiet,fullScreen:pan?.isFullScreen()===true};if(!(usePan&&(brief?.show(held)||patterns?.show(held))))pan?.clear();return;}
+    if(!rows.length){
+      bubble=null;bubbleError='';
+      const held={quiet,fullScreen:pan?.isFullScreen()===true};
+      if(!(usePan&&(brief?.show(held)||resolution?.show(data,held)||patterns?.show(held))))pan?.clear();
+      return;
+    }
     if(usePan&&pan?.available()){
       const single=rows.length===1,view=single?{heading:rows[0].title,detail:(rows[0].missed?'Missed · ':'')+rows[0].detail,...(rows[0].item.standalone?{dismiss:true}:{})}:{heading:groupHeading(rows),rows:rows.slice(0,3).map(({title,detail,item})=>({title,detail,...(item.standalone?{dismiss:true}:{})})),more:moreLine(rows.length-3)};
       const stamp=JSON.stringify([view,bubbleError,rows.map(row=>reminderIdentity(row.entry.key))]);
@@ -163,7 +168,7 @@ export function createReminders({store,getSettings,openTask,onStatus,root,activi
       if(usePan){for(const entry of queue.sync(data,delivered))if(entry.late){const found=queue.current(data,entry);if(found)logReminder('missed',found.reminder,found.item);}}
       else queue.idle();
       if(enabled)deliverQueue(data,now,settings);else{bubble=null;pan?.clear();}
-    }
+    }else if(!readable)resolution?.hide();
     const answered=queue&&!usePan?new Set([...Object.keys(queue.closed()),...queue.entries().map(entry=>reminderIdentity(entry.key))]):null,open=reminder=>!answered?.has(reminderIdentity(reminder.key));
     if(enabled&&!usePan)for(const reminder of pendingReminders(tasks,now,delivered,{catchUpToday:true}).filter(open))if(!pending.has(reminder.key)&&!active.has(reminder.key)&&now-(failed.get(reminder.key)||0)>=60000)send(reminder.task,reminder);
     // One banner covers the whole overdue backlog; every task is still listed in the bell.

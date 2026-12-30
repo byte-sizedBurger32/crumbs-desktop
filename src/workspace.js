@@ -29,6 +29,7 @@ import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-colo
 import {weekHTML,positionWeekEvents,updateNowLine} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
 import {seasonFor,isNewYearsDay,isNewYearCelebration} from './season.js';
+import {newYearResolutionId,newYearResolutionEditingYear,isNewYearResolutionId,NEW_YEAR_RESOLUTION_TITLE} from './new-year-resolution.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
 import {ScreenshotDraft,attachmentGallery,installImageViewer,linkedTaskImages,linkedImageGallery,imageFiles,pastedImage} from './screenshot-ui.js';
 
@@ -52,6 +53,7 @@ const sensitive=createSensitiveFields();
 let data = emptyData(), storageError = '', undoStack = [], redoStack = [], selectedPassage = null, suppressSelection = false, pendingRestore;
 $('#page-title').insertAdjacentHTML('afterend','<button id="new-schedule" hidden>+ Add routine</button>');
 $('#page-title').insertAdjacentHTML('afterend','<button id="new-reminder" hidden>+ New reminder</button>');
+$('#page-title').insertAdjacentHTML('afterend',`<button id="open-new-year-resolution" type="button" hidden>${NEW_YEAR_RESOLUTION_TITLE}</button>`);
 const taskSortControls = $('#task-controls');
 $('#task-sort').prepend(new Option('Recently updated','updated',true,true));
 const listControls = document.createElement('div');
@@ -171,6 +173,9 @@ function openNote(id) {
 function navigate(view) {
   state.view = view; state.taskId = null;state.scheduleId=null;state.tag = ''; state.query = ''; $('#search').value = ''; $('#capture').hidden = true; hideSelection(); render();
 }
+function updateResolutionButton() {
+  $('#open-new-year-resolution').hidden = !desktop || state.view !== 'quick-notes' || !!state.query.trim() || !!state.tag || newYearResolutionEditingYear() === null;
+}
 function render() {
   calendarFilters.render();
   if(state.scheduleId && !routineById(state.scheduleId))state.scheduleId=null;
@@ -183,6 +188,7 @@ function render() {
   const isNotes = ['notes','quick-notes'].includes(state.view) && !searching && !state.tag;
   const isReminders = state.view==='reminders' && !searching && !state.tag;
   $('#new-reminder').hidden = !isReminders || !desktop;
+  updateResolutionButton();
   const isTaskList = ['tasks','completed'].includes(state.view) && !searching && !state.tag;
   $('#list-tag-filter').hidden = !(isNotes || isTaskList);
   if (!$('#list-tag-filter').hidden) {
@@ -261,6 +267,7 @@ function renderCalendar() {
 let shownDay = today();
 setInterval(()=>{
   applySeason();
+  updateResolutionButton();
   if (document.hidden || state.mode !== 'week' || $('#calendar').hidden) return;
   // After midnight, redraw once so the highlighted date moves with the line.
   if (shownDay !== today()) {shownDay = today();renderCalendar();}else updateNowLine($('#calendar'),today(),currentTime());
@@ -395,7 +402,12 @@ function renderNotes() {
   $('#note-to-task').insertAdjacentHTML('afterend','<button id="note-to-schedule" class="text-button">Create schedule</button>');
   $('#note-to-task').insertAdjacentHTML('beforebegin','<button id="insert-note-image" class="text-button">Insert screenshot</button><input id="note-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>');
   $('#note-image-file').onchange=event=>{insertNoteImages([...event.target.files]);event.target.value='';};
-  if (note.quick) $('.document-toolbar').insertAdjacentHTML('afterbegin','<button id="promote-quick-note" class="text-button">Move to Notes</button>');
+  if (isNewYearResolutionId(note.id)) {
+    const year = note.id.slice(-4);
+    $('#note-title').insertAdjacentHTML('afterend',`<p class="quiet">PAN checks in on Sundays in January ${year} and on the last day of each remaining month that year.</p>`);
+  } else if (note.quick) {
+    $('.document-toolbar').insertAdjacentHTML('afterbegin','<button id="promote-quick-note" class="text-button">Move to Notes</button>');
+  }
   if (desktop) {const button = document.createElement('button');button.id = 'float-note';button.className = 'text-button';button.textContent = 'Float as sticky';button.onclick = ()=>desktop.action('float-note',{noteId:note.id});$('.document-toolbar').insertBefore(button,$('.document-toolbar>span'));}
   doc.insertAdjacentHTML('beforeend','<section id="note-screenshots" aria-label="Stored screenshots" hidden><button type="button" id="toggle-screenshots"></button><div id="note-screenshots-body"><div id="note-images"></div><div id="linked-images"></div></div></section>');syncNoteImages(note);coverNote(note);
 }
@@ -417,6 +429,21 @@ function newNote(taskId) {
   const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : [],...linkedNotePrivacy(task),...(!task && state.view==='quick-notes'?{quick:true}:{})};
   data.notes.unshift(note); if (task) task.noteIds.push(note.id);
   state.notePreview = false; save(); openNote(note.id); $('#note-title').focus(); $('#note-title').select();
+}
+function openNewYearResolution() {
+  const year = newYearResolutionEditingYear();
+  if (year === null) return;
+  const id = newYearResolutionId(new Date(year,0,1));
+  if (noteById(id)) {
+    openNote(id);
+    return;
+  }
+  const form=$('#resolution-form');
+  form.reset();
+  form.dataset.year=String(year);
+  form.elements.body.setCustomValidity('');
+  $('#resolution-heading').textContent=`${NEW_YEAR_RESOLUTION_TITLE} ${year}`;
+  $('#resolution-dialog').showModal();
 }
 function createTaskFromImage(id){
   const note=data.notes.find(note=>note.attachments?.some(image=>image.id===id));if(!note)return;
@@ -564,6 +591,33 @@ function showReminderDialog(note) {
   noteReminderForm.elements.when.focus();
 }
 $('#new-reminder').onclick = ()=>showReminderDialog();
+$('#open-new-year-resolution').onclick = openNewYearResolution;
+$('#resolution-cancel').onclick = () => $('#resolution-dialog').close();
+$('#resolution-form').elements.body.oninput = event => event.target.setCustomValidity('');
+$('#resolution-form').onsubmit = event => {
+  event.preventDefault();
+  const form=event.currentTarget,year=newYearResolutionEditingYear(),body=form.elements.body.value.trim();
+  if (year === null || String(year) !== form.dataset.year) {
+    $('#resolution-dialog').close();
+    updateResolutionButton();
+    notify('The resolution entry window has changed.');
+    return;
+  }
+  if (!body) {
+    form.elements.body.setCustomValidity('Enter a resolution or choose Cancel.');
+    form.reportValidity();
+    return;
+  }
+  const id=newYearResolutionId(new Date(year,0,1));
+  if (!noteById(id)) {
+    checkpoint();
+    data.notes.unshift({id,title:`${NEW_YEAR_RESOLUTION_TITLE} ${year}`,body,tags:[],quick:true});
+    state.notePreview=false;
+    save();
+  }
+  $('#resolution-dialog').close();
+  openNote(id);
+};
 $('#note-reminder-cancel').onclick = ()=>noteReminderDialog.close();
 noteReminderForm.onsubmit = async event=>{
   event.preventDefault();
@@ -649,7 +703,7 @@ document.addEventListener('click',event=>{
   }
   if (button.id==='promote-quick-note') {
     const note=noteById(state.noteId);
-    if (note?.quick) {checkpoint();delete note.quick;$('#note-document').dataset.noteId='';save();openNote(note.id);notify('Moved to Notes',true);}
+    if (note?.quick && !isNewYearResolutionId(note.id)) {checkpoint();delete note.quick;$('#note-document').dataset.noteId='';save();openNote(note.id);notify('Moved to Notes',true);}
     return;
   }
   if (button.id === 'toggle-preview') {state.notePreview = !state.notePreview; hideSelection(); $('#note-document').dataset.noteId = ''; renderNotes();}

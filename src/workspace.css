@@ -283,6 +283,8 @@ dialog {max-width:430px; background:var(--surface); color:var(--ink); border:1px
 dialog::backdrop {background:#0005}
 dialog h2 {font-size:19px; font-weight:500; margin:0 0 13px}
 dialog p {color:var(--muted); line-height:1.8; font-size:12px}
+#resolution-form label {display:grid;gap:6px}
+#resolution-form textarea {width:100%;resize:vertical}
 .dialog-actions {display:flex; justify-content:flex-end; gap:10px; margin-top:24px}
 body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 .sidebar-collapsed .sidebar {visibility:hidden; padding:0}

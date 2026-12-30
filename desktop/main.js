@@ -11,6 +11,8 @@ import {createPan} from './pan.js';
 import {createPanQueue} from './pan-reminders.js';
 import {createBrief} from './pan-brief.js';
 import {createPatterns} from './pan-patterns.js';
+import {createResolutionReminder} from './pan-resolution.js';
+import {parseDay} from '../src/calendar.js';
 import {appFilePath} from './app-files.js';
 import {createLog} from './log.js';
 import {COMPANION_PARTITION,createCompanions} from './companions.js';
@@ -196,9 +198,19 @@ else {
     windows=createWindowsBridge({root,onMedia:state=>{for(const win of desktop.ownWindows())if(['main','widget'].includes(desktop.senderRole(win.webContents)))win.webContents.send('media:changed',state);}});
     trackOpenTasks(store.read().data);
     const queue=createPanQueue(path.join(app.getPath('userData'),'pan-reminders.json'));
+    let fullScreenChecked=false;
+    const resolutionDate=process.env.CRUMBS_TEST_DATA && process.env.CRUMBS_TEST_RESOLUTION_DATE;
+    const previewDate=resolutionDate ? parseDay(resolutionDate) : null;
     pan=createPan({root,getSettings:desktop.panSettings,savePosition:panPosition=>desktop.setPan({panPosition}),hideWindow:!!process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_SHOW!=='1',log,
-      onAction:(id,action,value)=>{if(!brief.handle(id,action)&&!patterns.handle(id,action))reminders?.handlePan(id,action,value);},onCommand:command=>command==='open'?desktop.showMain():command==='brief'?brief.reopen():desktop.setPan({panVisible:false}),getMenuText:()=>brief.greeting(),onUnavailable:()=>setImmediate(()=>reminders?.refresh())});
+      ...(previewDate ? {seasonNow:()=>previewDate.getTime()} : {}),
+      onAction:(id,action,value)=>{if(!brief.handle(id,action)&&!patterns.handle(id,action)&&!resolution?.handle(id,action))reminders?.handlePan(id,action,value);},onCommand:command=>command==='open'?desktop.showMain():command==='brief'?brief.reopen():desktop.setPan({panVisible:false}),getMenuText:()=>brief.greeting(),onUnavailable:()=>setImmediate(()=>reminders?.refresh())});
     app.on('before-quit',()=>pan.stop());
+    const resolution=createResolutionReminder({
+      pan,openNote:noteId=>desktop.showMain({noteId}),refresh:()=>reminders?.refresh(),canShow:()=>fullScreenChecked,
+      readLastDay:year=>desktop.panSettings().panResolutionDays?.[year],
+      saveDay:day=>desktop.setPan({panResolutionDays:{...desktop.panSettings().panResolutionDays,[day.slice(0,4)]:day}}),
+      ...(previewDate ? {now:()=>previewDate} : {})
+    });
     brief=createBrief({store,activity,pan,getSettings:desktop.panSettings,saveDay:panBriefDay=>{try{desktop.setPan({panBriefDay});}catch{}},openList:()=>desktop.showMain({showBrief:true}),onClose:()=>{if(patternGap)patterns.settle();},refresh:()=>reminders?.refresh()});
     // Automated tests choose both delays themselves, so neither can interrupt unrelated ones.
     const automated=!!process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_SHOW!=='1',briefDelay=automated?Number(process.env.CRUMBS_TEST_BRIEF_MS || 0):BRIEF_DELAY_MS,patternGap=automated?Number(process.env.CRUMBS_TEST_PATTERN_MS || 0):PATTERN_GAP_MS;
@@ -207,11 +219,19 @@ else {
     // An unknown answer counts as "not full screen": a visible reminder is better than a lost one.
     let checking=false;
     const checkFullScreen=async()=>{
-      if(checking||desktop.panSettings().notificationStyle!=='pan')return;checking=true;
-      try{const full=process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_FULLSCREEN!==undefined?process.env.CRUMBS_TEST_FULLSCREEN==='1':await windows.fullScreen().catch(()=>false);if(full!==pan.isFullScreen()){pan.setFullScreen(full);reminders?.refresh();}}finally{checking=false;}
+      if(desktop.panSettings().notificationStyle!=='pan'){fullScreenChecked=false;return;}
+      if(checking)return;
+      checking=true;
+      try{
+        const full=process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_FULLSCREEN!==undefined?process.env.CRUMBS_TEST_FULLSCREEN==='1':await windows.fullScreen().catch(()=>false);
+        const needsRefresh=!fullScreenChecked||full!==pan.isFullScreen();
+        fullScreenChecked=true;
+        if(full!==pan.isFullScreen())pan.setFullScreen(full);
+        if(needsRefresh)reminders?.refresh();
+      }finally{checking=false;}
     };
     const fullScreenTimer=setInterval(checkFullScreen,process.env.CRUMBS_TEST_DATA?200:4000);fullScreenTimer.unref();app.on('before-quit',()=>clearInterval(fullScreenTimer));
-    reminders=createReminders({activity,pan,queue,brief,patterns,completeTask:id=>store.mutate(data=>{const task=data.tasks.find(task=>task.id===id);if(!task)throw Error('That task is no longer in Crumbs.');task.completed=true;}),speakReminder:voice=>(!process.env.CRUMBS_TEST_DATA||process.env.CRUMBS_TEST_VOICE==='1'||process.env.CRUMBS_TEST_SHOW==='1')?windows.speak(voice):Promise.resolve(),createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,retryRegistration:registerNotificationShortcut,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : details?.showNotifications ? details : undefined),onStatus:()=>desktop.broadcastSettings()});
+    reminders=createReminders({activity,pan,queue,brief,patterns,resolution,completeTask:id=>store.mutate(data=>{const task=data.tasks.find(task=>task.id===id);if(!task)throw Error('That task is no longer in Crumbs.');task.completed=true;}),speakReminder:voice=>(!process.env.CRUMBS_TEST_DATA||process.env.CRUMBS_TEST_VOICE==='1'||process.env.CRUMBS_TEST_SHOW==='1')?windows.speak(voice):Promise.resolve(),createNotification:options=>windows.createNotification(options),store,getSettings:desktop.settings,root,registrationError,retryRegistration:registerNotificationShortcut,openTask:(taskId,details)=>desktop.showMain(taskId ? {taskId,fromNotification:true,...details} : details?.showNotifications ? details : undefined),onStatus:()=>desktop.broadcastSettings()});
     desktop.broadcastSettings();checkFullScreen();
     if(process.env.CRUMBS_TEST_DATA&&process.env.CRUMBS_TEST_NEW_DAY==='1'){desktop.setPan({panBriefDay:''});patterns.newDay();}
     if(briefDelay)setTimeout(()=>brief.launch(),briefDelay).unref();

@@ -410,6 +410,14 @@ In the main **Sticky Notes** view, use the **+** beside the note count to create
 
 After an alert is delivered, its entry leaves **Reminders** and stays on the calendar at its scheduled time. Select it in the calendar to review its details or open its source page. Newly created floating sticky notes start with **Always on top** enabled. Use the pin button to turn it off.
 
+### New Year’s resolution
+
+Open **Sticky Notes** and choose **New Year’s Resolution** in December or January. In December, the button is for the upcoming year. After January 31, you can still read and edit a saved resolution in Sticky Notes.
+
+If you saved a resolution, PAN asks about your progress on Sundays in January and on the last day of each month from February through December. PAN shows the check-in when Crumbs is running that day and honors quiet hours and full-screen apps. Choose **Open** to return to the sticky note or **Dismiss** to close the check-in. Private or sensitive notes show a generic prompt.
+
+Clear the note’s text or delete it to stop resolution reminders. Older resolutions stay in Sticky Notes for reference.
+
 Choose **+ Sticky note** in the widget, or **New sticky note** in the menu or tray, to put a note on your desktop.
 
 - The pin keeps it on top.
