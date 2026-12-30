@@ -11,6 +11,9 @@ import {configureStartup,STARTUP_ARGUMENT,STARTUP_REGISTRATION_VERSION} from './
 import {validActivityRetention} from './pan-activity.js';
 import {validClock,validNudgeLimit} from './pan-reminders.js';
 import {inheritedPrivacy} from '../src/pan-privacy.js';
+import {actionAllowed,readPickerDetail,settingsAllowed,settingsForRole,workspaceForRole} from './companion-access.js';
+
+export const COMPANION_PARTITION = 'crumbs-companions';
 
 export function createCompanions({root,store,getMain,loadMain=()=>false,activity,onPreferencesChanged=()=>{},getNotificationStatus=()=>undefined,testNotification=()=>false,previewVoice=()=>Promise.resolve(),onPanChanged=()=>{},showBrief=()=>''}) {
   const preferencesPath = path.join(app.getPath('userData'),'desktop.json');
@@ -32,19 +35,43 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     mkdirSync(path.dirname(preferencesPath),{recursive:true});writeFileSync(preferencesPath+'.tmp',JSON.stringify(preferences,null,2));renameSync(preferencesPath+'.tmp',preferencesPath);
   }
   function info(sender) {return windows.get(sender.id);}
-  function trusted(sender) {return (sender === getMain()?.webContents || windows.has(sender.id)) && sender.getURL().startsWith('crumbs://app/');}
+  function senderRole(sender) {
+    if (!sender || sender.isDestroyed()) return null;
+    const url = sender.getURL().split(/[?#]/,1)[0];
+    if (sender === getMain()?.webContents && url === 'crumbs://app/') return 'main';
+    return url === 'crumbs://app/companion.html' ? info(sender)?.kind || null : null;
+  }
+  const eventRole = event=>event.senderFrame === event.sender.mainFrame ? senderRole(event.sender) : null;
+  const trusted = sender=>!!senderRole(sender);
+  const projectWorkspace = (data,sender)=>workspaceForRole(data,senderRole(sender),info(sender)?.noteId);
+  function readWorkspace(event) {
+    if (!eventRole(event)) return {error:'Unrecognized app window.'};
+    const result = store.read();
+    return result.error ? result : {data:projectWorkspace(result.data,event.sender)};
+  }
   // Turning reminders off keeps the chosen style, so turning them back on restores it. Automated tests opt in to PAN.
   function notificationStyle() {return preferences.notificationsEnabled === false ? 'off' : ['pan','windows'].includes(preferences.notificationStyle) ? preferences.notificationStyle : testMode && process.env.CRUMBS_TEST_PAN !== '1' ? 'windows' : 'pan';}
-  // Full workspace and settings messages go to Crumbs' own windows only, never to PAN.
+  // Workspace and settings messages are scoped to each renderer's role.
   function ownWindows() {return [getMain(),...[...windows.values()].map(meta=>meta.window)].filter(win=>win && !win.isDestroyed());}
   // Preferences without status. PAN reads these, because the full settings include PAN's own status.
   function panSettings() {return {...preferences,notificationStyle:notificationStyle()};}
   function settings() {return {...preferences,notificationStyle:notificationStyle(),panActivityStatus:activity?.status(),appVersion:app.getVersion(),startWithWindows:preferences.startWithWindows !== false,startupAvailable:process.platform === 'win32' && app.isPackaged,startupError:startupError || preferences.startupWarning || '',shortcutError,notificationStatus:getNotificationStatus()};}
   function broadcast(data,sender) {
-    for (const win of ownWindows()) if (win.webContents !== sender) win.webContents.send('workspace:changed',{data});
+    for (const win of ownWindows()) {
+      const contents = win.webContents;
+      if (contents !== sender && trusted(contents)) contents.send('workspace:changed',{data:projectWorkspace(data,contents)});
+    }
     for (const [id,meta] of windows) if (meta.kind === 'sticky' && !data.notes.some(note=>note.id === meta.noteId)) {meta.window.close(); windows.delete(id);}
   }
-  function broadcastSettings() {tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);const next = settings();for (const win of ownWindows()) win.webContents.send('desktop:settings',next);onPanChanged();}
+  function broadcastSettings() {
+    tray?.setToolTip(`Crumbs — ${preferences.shortcut} for quick access`);
+    const next = settings();
+    for (const win of ownWindows()) {
+      const role = senderRole(win.webContents);
+      if (role) win.webContents.send('desktop:settings',settingsForRole(next,role));
+    }
+    onPanChanged();
+  }
   function setPan(patch) {Object.assign(preferences,patch);savePreferences();updateTray();broadcastSettings();}
   function showMain(command) {
     const widget = locate('widget');
@@ -100,7 +127,7 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     const size = kind === 'widget' ? [410,610] : kind === 'sticky' ? [320,350] : [540,300];
     const options = boundOptions(key,...size);
     if (kind === 'quick') {delete options.x;delete options.y;options.width = 540;options.height = 420;}
-    const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:false,backgroundColor:kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    const win = new BrowserWindow({...options,minWidth:kind === 'quick' ? 440 : 280,minHeight:kind === 'quick' ? 220 : 240,title:kind === 'widget' ? 'Crumbs Calendar' : kind === 'sticky' ? 'Crumbs Sticky' : 'Crumbs Quick task',frame:false,transparent:false,backgroundColor:kind === 'sticky' ? '#fff1bf' : '#f2eee7',show:false,skipTaskbar:kind === 'quick',alwaysOnTop:kind === 'quick' || (kind === 'widget' && preferences.widgetPinned) || (kind === 'sticky' && !!preferences.stickyPins[noteId]),icon:path.join(root,'assets','crumbs.ico'),webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,partition:COMPANION_PARTITION}});
     if (kind === 'widget') win.setOpacity(preferences.widgetOpacity);
     const webContentsId = win.webContents.id;
     windows.set(webContentsId,{window:win,kind,noteId,key});
@@ -151,7 +178,11 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     if (old !== shortcut) try {globalShortcut.unregister(old);} catch {}
     preferences.shortcut = shortcut;shortcutError = '';return {ok:true};
   }
-  ipcMain.on('desktop:bootstrap',event=>{event.returnValue = trusted(event.sender) ? {settings:settings(),window:info(event.sender) ? {kind:info(event.sender).kind,noteId:info(event.sender).noteId,pinned:info(event.sender).window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};});
+  ipcMain.on('desktop:bootstrap',event=>{
+    const role = eventRole(event), meta = info(event.sender);
+    event.returnValue = role ? {settings:settingsForRole(settings(),role),window:meta ?
+      {kind:role,noteId:meta.noteId,pinned:meta.window.isAlwaysOnTop()} : {kind:'main'}} : {error:'Unrecognized window.'};
+  });
   function updateStartup(enabled) {
     startupUpdate=startupUpdate.catch(()=>{}).then(async()=>{
       const result=await configureStartup(app,enabled);
@@ -162,15 +193,16 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     return startupUpdate;
   }
   ipcMain.handle('desktop:configure',async(event,patch)=>{
-    if (!trusted(event.sender) || !patch || typeof patch !== 'object') return {error:'Unrecognized request.'};
-    if(patch.notificationStyle!==undefined&&!['pan','windows','off'].includes(patch.notificationStyle))return {error:'Choose PAN, Windows, or Off.',settings:settings()};
-    if(patch.panNudgeLimit!==undefined&&!validNudgeLimit(patch.panNudgeLimit))return {error:'Choose a whole number of nudges from 1 to 60.',settings:settings()};
-    for(const key of ['quietHoursStart','quietHoursEnd'])if(patch[key]!==undefined&&!validClock(patch[key]))return {error:'Choose a valid time for quiet hours.',settings:settings()};
-    if(patch.panActivityRetentionDays!==undefined&&!validActivityRetention(patch.panActivityRetentionDays))return {error:'Choose a whole number of days from 1 to 3650.',settings:settings()};
+    const role = eventRole(event);
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !settingsAllowed(role,patch)) return {error:'Unrecognized request.'};
+    if(patch.notificationStyle!==undefined&&!['pan','windows','off'].includes(patch.notificationStyle))return {error:'Choose PAN, Windows, or Off.',settings:settingsForRole(settings(),role)};
+    if(patch.panNudgeLimit!==undefined&&!validNudgeLimit(patch.panNudgeLimit))return {error:'Choose a whole number of nudges from 1 to 60.',settings:settingsForRole(settings(),role)};
+    for(const key of ['quietHoursStart','quietHoursEnd'])if(patch[key]!==undefined&&!validClock(patch[key]))return {error:'Choose a valid time for quiet hours.',settings:settingsForRole(settings(),role)};
+    if(patch.panActivityRetentionDays!==undefined&&!validActivityRetention(patch.panActivityRetentionDays))return {error:'Choose a whole number of days from 1 to 3650.',settings:settingsForRole(settings(),role)};
     if (typeof patch.startWithWindows === 'boolean') {
-      try {await updateStartup(patch.startWithWindows);} catch {return {error:'Windows startup could not be updated. Try again.',settings:settings()};}
+      try {await updateStartup(patch.startWithWindows);} catch {return {error:'Windows startup could not be updated. Try again.',settings:settingsForRole(settings(),role)};}
     }
-    if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settings()};}
+    if (patch.shortcut !== undefined) {const result = registerShortcut(patch.shortcut);if (result.error) return {...result,settings:settingsForRole(settings(),role)};}
     if (typeof patch.widgetAutoOpen === 'boolean') preferences.widgetAutoOpen = patch.widgetAutoOpen;
     if(patch.notificationVoice!==undefined){if(!['female','male','windows','off'].includes(patch.notificationVoice))return {error:'Choose a reminder voice.'};preferences.notificationVoice=patch.notificationVoice;}
     if (typeof patch.notificationsEnabled === 'boolean') preferences.notificationsEnabled = patch.notificationsEnabled;
@@ -188,16 +220,24 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     if(patch.panActivityRetentionDays!==undefined)preferences.panActivityRetentionDays=patch.panActivityRetentionDays;
     savePreferences();
     if(patch.panActivityRetentionDays!==undefined)activity?.configure(preferences.panActivityRetentionDays);
-    updateTray();onPreferencesChanged();broadcastSettings();return {ok:true,settings:settings()};
+    updateTray();onPreferencesChanged();broadcastSettings();return {ok:true,settings:settingsForRole(settings(),role)};
   });
   ipcMain.on('companion:edit-note',(event,{noteId,field,value,expected}={})=>{
-    const meta = info(event.sender);if (!trusted(event.sender) || meta?.kind !== 'sticky' || meta.noteId !== noteId) {event.returnValue = {error:'Unrecognized note.'};return;}
-    try {event.returnValue = store.editNote(noteId,field,value,expected,event.sender);} catch(error) {event.returnValue = {error:error.message};}
+    const meta = info(event.sender);if (eventRole(event) !== 'sticky' || meta.noteId !== noteId) {event.returnValue = {error:'Unrecognized note.'};return;}
+    try {const result = store.editNote(noteId,field,value,expected,event.sender);event.returnValue = {...result,data:projectWorkspace(result.data,event.sender)};} catch(error) {event.returnValue = {error:error.message};}
+  });
+  ipcMain.on('companion:picker-detail',(event,request)=>{
+    const authorized = ['quick','widget'].includes(eventRole(event));
+    const data = authorized ? store.read().data : undefined;
+    event.returnValue = data ? readPickerDetail(data,request) : null;
   });
   ipcMain.handle('desktop:action',async(event,action,payload={})=>{
-    if (!trusted(event.sender)) return {error:'Unrecognized window.'};
+    const role = eventRole(event);
+    if (!actionAllowed(role,action)) return {error:'Unrecognized action for this window.'};
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {error:'Unrecognized request.'};
     try {
       const meta = info(event.sender);
+      const project = data=>projectWorkspace(data,event.sender);
       if (action === 'widget') open('widget','',true);
       else if (action === 'quick') toggleQuick(payload);
       else if (action === 'new-sticky') newSticky();
@@ -207,7 +247,20 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
         open('sticky',note.id);
       }
       else if (action === 'float-note') open('sticky',payload.noteId);
-      else if (action === 'show-main') showMain(payload);
+      else if (action === 'show-main') {
+        if (role === 'main') showMain(payload);
+        else if (role === 'sticky') showMain({noteId:meta.noteId});
+        else if (role === 'widget') {
+          const {taskId,scheduleId,reminderId,date,fromNotification,notificationKind} = payload;
+          const workspace = project(store.read().data || {tasks:[],notes:[]});
+          const item = fromNotification && settings().notificationStatus?.items?.find(item=>item.taskId === taskId && item.kind === notificationKind && item.date === date);
+          if (item) showMain({taskId,fromNotification:true,notificationKind:item.kind,date:item.date});
+          else if (workspace.tasks.some(task=>task.id === taskId)) showMain({taskId});
+          else if (workspace.schedules.some(schedule=>schedule.id === scheduleId)) showMain({scheduleId,date:typeof date === 'string' ? date : undefined});
+          else if (workspace.calendarReminders.some(reminder=>reminder.id === reminderId)) showMain({reminderId});
+          else showMain();
+        } else showMain();
+      }
       else if (action === 'notification-inbox') showMain({showNotifications:true});
       else if (action === 'show-brief') {const wait=showBrief();if(wait)return {error:wait};}
       else if (action === 'hide') meta?.window.hide();
@@ -252,9 +305,16 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
           if (when) (data.reminders ||= []).push({id:randomUUID(),when,body:capturingNote?'':body,
             ...(linkedId ? {itemId:linkedId} : {})});
         },event.sender===getMain()?.webContents ? undefined : event.sender);
-        return {ok:true,data:result.data};
+        return {ok:true,data:project(result.data)};
       }
-      else if (action === 'toggle-task') return store.mutate(data=>{const task = data.tasks.find(task=>task.id === payload.id);if (!task) throw Error('Task not found.');task.completed = !task.completed;},event.sender);
+      else if (action === 'toggle-task') {
+        const result = store.mutate(data=>{
+          const task = data.tasks.find(task=>task.id === payload.id && task.due && !task.archived);
+          if (!task) throw Error('Task not found.');
+          task.completed = !task.completed;
+        },event.sender);
+        return {...result,data:project(result.data)};
+      }
       else if (action === 'create-task') {
         const result = store.mutate(data=>{
           const title = String(payload.title || '').trim().slice(0,500);if (!title) throw Error('Enter a task title.');
@@ -266,16 +326,16 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
           attachScreenshots(data,task,payload.screenshots);data.tasks.push(task);return task.id;
         });
         if (meta?.kind === 'quick') meta.window.hide();
-        return {ok:true,id:result.result,data:result.data};
+        return {ok:true,id:result.result,data:project(result.data)};
       } else if(action==='save-schedule' && meta?.kind==='widget'){
-        const result=store.mutate(data=>{const item=payload.item;if(!item || item.id)throw Error('Create a new schedule here; edit existing schedules in Crumbs.');const title=String(item.title || '').trim().slice(0,500);if(!title)throw Error('Enter a schedule title.');const routine={id:randomUUID(),title,details:String(item.details || '').slice(0,20000),from:item.from,until:item.until || '',frequency:item.frequency || 'weekly',weekdays:item.weekdays,startTime:item.startTime,endTime:item.endTime,reminderMinutes:item.reminderMinutes,tags:parseTags(item.tags),noteIds:[]};(data.schedules ||= []).push(routine);return routine.id;});return {ok:true,id:result.result,data:result.data};
+        const result=store.mutate(data=>{const item=payload.item;if(!item || item.id)throw Error('Create a new schedule here; edit existing schedules in Crumbs.');const title=String(item.title || '').trim().slice(0,500);if(!title)throw Error('Enter a schedule title.');const routine={id:randomUUID(),title,details:String(item.details || '').slice(0,20000),from:item.from,until:item.until || '',frequency:item.frequency || 'weekly',weekdays:item.weekdays,startTime:item.startTime,endTime:item.endTime,reminderMinutes:item.reminderMinutes,tags:parseTags(item.tags),noteIds:[]};(data.schedules ||= []).push(routine);return routine.id;});return {ok:true,id:result.result,data:project(result.data)};
       } else if (action === 'selection-task' && meta?.kind === 'sticky') {
         const result = store.mutate(data=>{
           const note = data.notes.find(note=>note.id === meta.noteId);if (!note || note.body !== payload.expected) throw Error('The note changed. Select the passage again.');
           const source = textAnchor(note.id,note.body,payload.start,payload.end);
           if (!source.quote.trim()) throw Error('Select some text first.');
           const task = {id:randomUUID(),title:source.quote.trim().replace(/\s+/g,' ').slice(0,500),due:'',completed:false,priority:'none',tags:[...note.tags],noteIds:[note.id],...inheritedPrivacy(note),source};data.tasks.push(task);return task.id;
-        });showMain({taskId:result.result});return {ok:true,data:result.data};
+        });showMain({taskId:result.result});return {ok:true,data:project(result.data)};
       }
       return {ok:true};
     } catch(error) {return {error:error.message};}
@@ -328,6 +388,6 @@ export function createCompanions({root,store,getMain,loadMain=()=>false,activity
     for (const event of ['show','hide','minimize','restore','focus']) win.on(event,syncWidget);
     win.on('close',event=>{if (!quitting && !hideWindows) {event.preventDefault();win.hide();}});
   }
-  return {trusted,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings,
+  return {trusted,eventRole,senderRole,readWorkspace,ownWindows,setPan,panSettings,broadcast,setTheme,start,attachMain,showMain,settings,broadcastSettings,
     openSticky:openNewSticky,ownsSticky:(sender,id)=>{const meta=info(sender);return meta?.kind==='sticky' && meta.noteId===id;}};
 }

@@ -25,6 +25,33 @@
   @container (height<72px) {#new-year b {display:none}}
   @container (height<40px) {#new-year i,#new-year:before {display:none}}
 }
+
+/* Loop the celebration behind the workspace header during the January window. */
+@media (forced-colors:none) and (prefers-reduced-motion:no-preference) {
+  [data-new-year-celebration] .view-header {
+    position:relative;
+    isolation:isolate;
+  }
+  [data-new-year-celebration] .view-header::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    image-rendering:pixelated;
+    background:
+      url(assets/newyear/firework.png) 46% 28% / 66px 66px no-repeat,
+      url(assets/newyear/spark.png) 62% 64% / 22px 22px no-repeat,
+      url(assets/newyear/confetti.png) 32% 82% / 120px 16px no-repeat;
+    animation:new-year-background 2s cubic-bezier(.16,1,.3,1) infinite;
+  }
+  @keyframes new-year-background {
+    0% {opacity:0;transform:translateY(6px) scale(.95)}
+    28% {opacity:.28}
+    100% {opacity:0;transform:translateY(-6px) scale(1)}
+  }
+}
+
 /* On January 1 the one moment is the fireworks, not the garland. */
 @media (prefers-reduced-motion:no-preference) {
   [data-newyearsday] :is(main,#right-pane):before {animation:none}

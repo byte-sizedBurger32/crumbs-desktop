@@ -4,9 +4,19 @@ export function dateKey(value) {
 export const parseDay = value => new Date(value+'T12:00:00');
 export function addDays(value, count) { const d = parseDay(value); d.setDate(d.getDate()+count); return dateKey(d); }
 export const daysBetween = (from,to) => Math.round((parseDay(to)-parseDay(from))/86400000);
-export function monthDays(value) {
-  const d = parseDay(value); d.setDate(1); d.setDate(d.getDate()-((d.getDay()+6)%7));
-  return Array.from({length:42},(_,i) => { const day = new Date(d); day.setDate(day.getDate()+i); return dateKey(day); });
+export function monthDays(value, {fixedWeeks = true} = {}) {
+  const first = parseDay(value);
+  first.setDate(1);
+  const leadingDays = (first.getDay()+6)%7;
+  const last = new Date(first);
+  last.setMonth(last.getMonth()+1,0);
+  const length = fixedWeeks ? 42 : Math.ceil((leadingDays+last.getDate())/7)*7;
+  first.setDate(1-leadingDays);
+  return Array.from({length},(_,i) => {
+    const day = new Date(first);
+    day.setDate(day.getDate()+i);
+    return dateKey(day);
+  });
 }
 export function weekDays(value) {
   const d = parseDay(value), offset = (d.getDay()+6)%7;

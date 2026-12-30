@@ -1,4 +1,4 @@
-import {MAX_IMAGE_BYTES,IMAGE_TYPES,validateAttachments} from './attachments.js';
+import {checkImageSize,validateImageBytes,MAX_IMAGE_BYTES,IMAGE_TYPES,validateAttachments} from './attachments.js';
 const escape = value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const removeIcon = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 3 6 6m0-6-6 6"/></svg>';
 export function imageFiles(event) {
@@ -9,8 +9,10 @@ export function imageFiles(event) {
 export async function pastedImage(file) {
   if (!IMAGE_TYPES.includes(file.type)) throw Error('Paste a PNG, JPEG, or WebP screenshot.');
   if (file.size > MAX_IMAGE_BYTES) throw Error('Each screenshot must be smaller than 8 MB.');
+  validateImageBytes(new Uint8Array(await file.arrayBuffer()),file.type);
   const dataUrl = await new Promise((resolve,reject)=>{const reader = new FileReader();reader.onload = ()=>resolve(reader.result);reader.onerror = ()=>reject(Error('The screenshot could not be read.'));reader.readAsDataURL(file);});
   const image = new Image();image.src = dataUrl;try {await image.decode();} catch {throw Error('The pasted image could not be opened.');}
+  checkImageSize(image.naturalWidth,image.naturalHeight);
   const result = {id:crypto.randomUUID(),name:file.name && file.name !== 'image.png' ? file.name : 'Screenshot.png',mime:file.type,dataUrl};
   validateAttachments([result]);return result;
 }

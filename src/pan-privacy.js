@@ -22,3 +22,8 @@ export function validPrivacy(item,collection) {
 export const usesNewFields=data=>[...data.tasks,...data.notes,...(data.schedules || [])].some(item=>item.private!==undefined||item.sensitive!==undefined||item.archived!==undefined);
 // Text taken out of a private or sensitive note must not turn into a title PAN reads out.
 export const inheritedPrivacy=note=>note&&(note.private||note.sensitive?.length)?{private:true}:{};
+// Keep the source's privacy when opening a new note from a task or routine.
+export function linkedNotePrivacy(source) {
+  const sensitive = isSensitive(source,'details');
+  return {...inheritedPrivacy(source),...(sensitive ? {sensitive:['body']} : {})};
+}

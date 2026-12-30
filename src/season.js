@@ -7,3 +7,6 @@ export function seasonFor(now=Date.now()) {
 }
 /** January 1 gets its own look on top of the New Year season. */
 export function isNewYearsDay(now=Date.now()){const date=new Date(now);return date.getMonth()===0&&date.getDate()===1;}
+
+/** The background celebration runs January 1–9, after New Year's Eve. */
+export function isNewYearCelebration(now=Date.now()){return new Date(now).getMonth()===0&&seasonFor(now)==='newyear';}

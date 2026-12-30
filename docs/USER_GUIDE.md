@@ -486,7 +486,7 @@ See [Data and backups](DATA_AND_BACKUPS.md#passphrase-lock) for details.
 On a task, routine, or note, you can tick:
 
 - **Private (PAN says "Private item")**: PAN says "Private item" instead of the title.
-- **Hide details behind dots** (or **Hide note text behind dots**): covers the text until you click it. It covers itself again after 15 seconds.
+- **Hide details behind dots** (or **Hide note text behind dots**): select **Show** to reveal the text or **Hide** to cover it again right away. It also covers itself after 15 seconds.
 
 Note: This hides text from people looking at your screen. It is not encryption.
 

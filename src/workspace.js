@@ -15,7 +15,7 @@ import {installRichNoteEditor} from './rich-note-editor.js';
 import {installNoteFormatting} from './note-formatting.js';
 import {installNoteDocument} from './note-document.js';
 import {installImageMarkup} from './image-markup.js';
-import {isSensitive,inheritedPrivacy} from './pan-privacy.js';
+import {isSensitive,inheritedPrivacy,linkedNotePrivacy} from './pan-privacy.js';
 import {briefItems} from './pan-brief.js';
 import {BRIEF_LIST,BREAK_DOWN_HINT,briefHeading} from './pan-templates.js';
 import {DOTS,createSensitiveFields} from './sensitive-field.js';
@@ -28,7 +28,7 @@ import {defaultEnd,validSchedule,validTime,timeRange,movedSchedule,currentTime,r
 import {colorAttribute,colorPickerHTML,pickedColor,clearColor} from './task-color.js';
 import {weekHTML,positionWeekEvents,updateNowLine} from './week-view.js';
 import {mergeWorkspace} from './sync.js';
-import {seasonFor,isNewYearsDay} from './season.js';
+import {seasonFor,isNewYearsDay,isNewYearCelebration} from './season.js';
 import {attachScreenshots,MAX_TRANSFER_BYTES} from './attachments.js';
 import {ScreenshotDraft,attachmentGallery,installImageViewer,linkedTaskImages,linkedImageGallery,imageFiles,pastedImage} from './screenshot-ui.js';
 
@@ -37,10 +37,11 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&a
 const desktop = window.crumbsDesktop;
 // The holiday look is all in christmas.css and newyear.css; the page only says which one applies today.
 function applySeason() {
-  const root=document.documentElement,season=seasonFor(),newYearsDay=isNewYearsDay();
+  const root=document.documentElement,now=Date.now(),season=seasonFor(now),newYearsDay=isNewYearsDay(now);
   if(root.dataset.season!==(season || undefined)){if(season)root.dataset.season=season;else delete root.dataset.season;}
+  root.toggleAttribute('data-new-year-celebration',isNewYearCelebration(now));
   if(newYearsDay===('newyearsday' in root.dataset))return;
-  if(newYearsDay)[...String(new Date().getFullYear())].forEach((digit,place)=>{const glyph=$('#new-year').children[place];glyph.style.setProperty('--digit',digit);glyph.style.setProperty('--place',place);});
+  if(newYearsDay)[...String(new Date(now).getFullYear())].forEach((digit,place)=>{const glyph=$('#new-year').children[place];glyph.style.setProperty('--digit',digit);glyph.style.setProperty('--place',place);});
   root.toggleAttribute('data-newyearsday',newYearsDay);
 }
 applySeason();
@@ -247,12 +248,14 @@ function renderCalendar() {
     return;
   }
   if ($('#calendar').classList.contains('hourly-week')) {$('#calendar').scrollTop = 0;$('#calendar').scrollLeft = 0;}
-  const days = state.mode === 'month' ? monthDays(state.date) : weekDays(state.date);
+  const days = monthDays(state.date,{fixedWeeks:false});
   $('#calendar').className = state.mode;
-  $('#calendar').innerHTML = `<div class="weekday-row">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>`<span class="${day === 'Sunday' ? 'sunday' : ''}"><span class="weekday-full">${day}</span><span class="weekday-short">${day.slice(0,1)}</span></span>`).join('')}</div><div class="calendar-grid">${days.map(day => {
+  $('#calendar').innerHTML = `<div class="weekday-row">${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day,index)=>`<span class="${index >= 5 ? day.toLowerCase() : ''}"><span class="weekday-full">${day}</span><span class="weekday-short">${day.slice(0,1)}</span></span>`).join('')}</div><div class="calendar-grid">${days.map(day => {
+    const date = parseDay(day), weekday = date.getDay();
+    const weekend = weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : '';
     const tasks = calendarItems([day]).filter(task => onDay(task,day)).sort((a,b)=>Number(a.completed)-Number(b.completed) || Number(isRange(b))-Number(isRange(a)) || (isRange(a) ? a.startDate.localeCompare(b.startDate) : 0) || (a.startTime || '').localeCompare(b.startTime || ''));
-    const limit = state.mode === 'week' ? tasks.length : 3;
-    return `<div class="calendar-day ${parseDay(day).getDay() === 0 ? 'sunday' : ''} ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${parseDay(day).getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>task.standalone ? `<button class="calendar-task calendar-reminder" data-open-reminder="${escape(task.id)}"><time>${escape(task.allDayReminderTime)}</time><span class="calendar-item-title">Reminder · ${escape(task.title)}</span></button>` : `<button class="calendar-task ${rangeClass(task,day)} ${task.scheduleId ? 'routine-event' : ''} ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}"${colorAttribute(task)} draggable="${!task.scheduleId}" ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(task.id)}"`} title="${escape(task.title)}${isRange(task) ? ` · ${escape(taskDateLabel(task))}` : ''}"><span class="event-dot"></span>${task.startTime?`<time>${escape(task.startTime)}–${escape(task.endTime)}</time>`:''}<span class="calendar-item-title">${escape(task.title || 'Untitled task')}</span></button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
+    const limit = 3;
+    return `<div class="calendar-day ${weekend} ${day === state.date ? 'selected-day' : ''} ${day.slice(0,7) === state.date.slice(0,7) ? '' : 'outside-month'}" data-calendar-day="${day}"><div class="day-heading"><button class="day-number ${day === today() ? 'is-today' : ''}" data-day="${day}" aria-label="Select ${escape(fullDate(day))}">${date.getDate()}</button><button class="day-add" data-add-day="${day}" aria-label="Add task on ${escape(fullDate(day))}">+</button></div>${tasks.slice(0,limit).map(task=>task.standalone ? `<button class="calendar-task calendar-reminder" data-open-reminder="${escape(task.id)}"><time>${escape(task.allDayReminderTime)}</time><span class="calendar-item-title">Reminder · ${escape(task.title)}</span></button>` : `<button class="calendar-task ${rangeClass(task,day)} ${task.scheduleId ? 'routine-event' : ''} ${task.completed ? 'is-complete' : ''} ${task.priority === 'high' ? 'high' : ''}"${colorAttribute(task)} draggable="${!task.scheduleId}" ${task.scheduleId ? `data-schedule="${escape(task.scheduleId)}" data-occurrence="${day}"` : `data-task="${escape(task.id)}"`} title="${escape(task.title)}${isRange(task) ? ` · ${escape(taskDateLabel(task))}` : ''}"><span class="event-dot"></span>${task.startTime?`<time>${escape(task.startTime)}–${escape(task.endTime)}</time>`:''}<span class="calendar-item-title">${escape(task.title || 'Untitled task')}</span></button>`).join('')}${tasks.length > limit ? `<button class="more-tasks" data-day="${day}">${tasks.length-limit} more</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 let shownDay = today();
@@ -411,7 +414,7 @@ function syncScreenshotPanel(count) {
 function newNote(taskId) {
   listTagByView.delete(state.view);
   checkpoint(); const task = taskById(taskId) || routineById(taskId);
-  const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : [],...(!task && state.view==='quick-notes'?{quick:true}:{})};
+  const note = {id:crypto.randomUUID(),title:task?.title || 'Untitled note',body:'',tags:task ? [...task.tags] : [],...linkedNotePrivacy(task),...(!task && state.view==='quick-notes'?{quick:true}:{})};
   data.notes.unshift(note); if (task) task.noteIds.push(note.id);
   state.notePreview = false; save(); openNote(note.id); $('#note-title').focus(); $('#note-title').select();
 }

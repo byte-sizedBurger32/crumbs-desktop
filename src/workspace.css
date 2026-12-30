@@ -2,11 +2,13 @@
   font-family:"Segoe UI Variable","Segoe UI",sans-serif; font-size:13px; color-scheme:light; font-synthesis:none;
   --frame:#f2eee7; --surface:#fcfaf7; --side:#f2eee7; --field:#fffcf9; --ink:#342f2a; --muted:#827970;
   --line:#e5dfd6; --accent:#a05d43; --accent-ink:#79432f; --tint:#efdfd3; --hover:#eae4db; --danger:#a13d30;
+  --saturday:#395c76;
   background:var(--frame); color:var(--ink);
 }
 :root[data-theme=dark] {
   color-scheme:dark; --frame:#252622; --surface:#20211e; --side:#252622; --field:#292a25; --ink:#ece8de; --muted:#a7a397;
   --line:#393b33; --accent:#dfb47b; --accent-ink:#efd0a5; --tint:#413b2e; --hover:#33352d; --danger:#ef9b8e;
+  --saturday:#a5c8e3;
 }
 * {box-sizing:border-box}
 [hidden] {display:none!important}
@@ -79,8 +81,9 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 #task-sort {font-size:11px;padding:6px 8px;background:transparent}
 #calendar {display:flex; flex-direction:column; min-height:0; flex:1; overflow:auto}
 .weekday-row {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:0 0 11px; color:var(--muted); font-size:10px; text-align:center}
+.month .weekday-row {position:sticky;top:0;z-index:3;flex-shrink:0;background:var(--surface)}
 .weekday-short {display:none}
-.calendar-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(98px,1fr)); flex:1; border-top:1px solid var(--line)}
+.calendar-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:minmax(var(--calendar-row-min,98px),1fr); flex:1; border-top:1px solid var(--line)}
 .week .calendar-grid {grid-template-rows:minmax(300px,1fr)}
 .hourly-week {overflow:hidden!important}
 .week-header,.all-day-row {display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));flex-shrink:0;border-bottom:1px solid var(--line);position:sticky;background:var(--surface)}
@@ -203,6 +206,7 @@ h1 {font-size:23px; font-weight:600; letter-spacing:-.65px; margin:0; line-heigh
 .sensitive-concealed:not(#note-document) {display:none!important}
 .sensitive-cover {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;letter-spacing:2px}
 .sensitive-cover small {letter-spacing:0;color:var(--accent)}
+.sensitive-cover[aria-expanded=true] {width:max-content;min-height:32px}
 #note-document.sensitive-concealed :is(#note-body,#note-preview,#note-canvas,#note-rich-editor,.note-formatting,#rich-table-tools,#note-screenshots,#toggle-preview,#insert-note-image) {display:none!important}
 #note-document > .sensitive-cover {margin:8px 0;max-width:420px}
 .privacy-options {display:grid;gap:6px;margin:10px 0;font-size:11px;color:var(--muted)}
@@ -295,7 +299,7 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 @media(max-width:900px) and (min-width:701px) {
   body {grid-template-columns:62px minmax(0,1fr) 245px} .sidebar {padding-inline:9px} nav button {font-size:0;padding:10px 12px} nav button svg {flex-basis:18px}
   .create-button {font-size:0;padding:11px 12px;gap:0} .create-button>span {font-size:24px} .mini-calendar,.tags-section,.sidebar-footer {display:none}
-  .view-header {flex-wrap:wrap;gap:12px;padding:19px 15px} #calendar-controls {width:100%;margin:0;justify-content:flex-end} .calendar-grid {grid-template-rows:repeat(6,minmax(90px,1fr))}
+  .view-header {flex-wrap:wrap;gap:12px;padding:19px 15px} #calendar-controls {width:100%;margin:0;justify-content:flex-end} .calendar-grid {--calendar-row-min:90px}
   .calendar-task {padding-inline:3px;font-size:9px} #note-list {width:125px;flex-basis:125px}
   .sidebar-scroll {scrollbar-gutter:auto}
   body:not(.sidebar-collapsed):has(#main-media:not([hidden])) {grid-template-columns:164px minmax(0,1fr) 245px}
@@ -315,7 +319,7 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
   nav {display:flex;align-items:center;justify-content:space-between;gap:0} nav button {font-size:11px;gap:6px;padding:9px} nav svg {width:15px;height:15px;flex-basis:15px}
   main {border-radius:13px 13px 0 0;border-right:1px solid var(--line);min-height:590px} .view-header {padding:20px 14px;gap:7px;flex-wrap:wrap} h1 {font-size:22px}
   #calendar-controls {gap:2px} #calendar-controls .icon-button {width:20px} #today {font-size:11px;padding:6px 9px;margin:0 4px} #calendar-mode {font-size:11px;padding:6px}
-  .weekday-full {display:none} .weekday-short {display:inline} .weekday-row {font-size:10px;padding-bottom:10px} .calendar-grid {grid-template-rows:repeat(6,minmax(76px,1fr))} .week .calendar-grid {grid-template-rows:minmax(400px,1fr)}
+  .weekday-full {display:none} .weekday-short {display:inline} .weekday-row {font-size:10px;padding-bottom:10px} .calendar-grid {--calendar-row-min:76px} .week .calendar-grid {grid-template-rows:minmax(400px,1fr)}
   .calendar-day {padding:4px 2px} .day-number {width:23px;height:23px;font-size:10px} .day-heading {margin-bottom:3px} .day-add {display:none} .calendar-task {font-size:8px;padding:3px 2px;margin:2px 0;border-radius:3px} .event-dot {display:none} .more-tasks {font-size:8px;padding:2px}
   #right-pane {border:1px solid var(--line);border-top:0;padding:0 20px 25px} .summary-heading {padding-top:23px} .agenda-group {padding-block:16px} .task-row {padding-block:10px}
   body:has(#editor:not([hidden])) #right-pane {position:fixed;inset:56px 0 0;z-index:5;overflow:auto;border:0} .pane-heading {position:sticky;top:0;background:var(--surface);z-index:1}
@@ -329,6 +333,9 @@ body.sidebar-collapsed {grid-template-columns:0 minmax(0,1fr) 294px}
 .all-day-reminder-field{display:grid;gap:5px;font-size:10px;color:var(--muted)}.all-day-reminder-properties{display:grid;gap:12px;margin-top:14px}.all-day-reminder-properties label{display:grid;gap:6px;font-size:11px}.all-day-reminder-properties .quiet{font-size:11px;line-height:1.6}
 @media(max-width:700px){.capture{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.capture>label{width:auto!important}.capture>#task-title,.capture>.color-picker,.capture>.capture-media{grid-column:1/-1}.capture>[type=submit]{grid-column:1/-1;height:38px}}
 
+.month .weekday-row>.saturday,.month .calendar-day.saturday .day-number:not(.is-today) {color:var(--saturday);font-weight:700}
+.month .weekday-row>.saturday {box-shadow:inset 0 -2px var(--saturday)}
+.month .calendar-day.saturday:not(.selected-day) {background:color-mix(in srgb,var(--saturday) 6%,var(--surface))}
 /* Sundays retain their treatment alongside selection and today's marker. */
 .weekday-row>.sunday,.week-date.sunday,.mini-grid>.sunday {color:var(--danger);font-weight:700}
 .week-date.sunday:not(.today)>button,.calendar-day.sunday .day-number:not(.is-today) {color:var(--danger);font-weight:700}

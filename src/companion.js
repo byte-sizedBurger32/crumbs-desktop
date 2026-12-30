@@ -8,7 +8,6 @@ import {availableTags,installTagInputs,parseTags} from './tag-input.js';
 import {filteredItems,installCalendarFilters} from './calendar-filters.js';
 import {routineFormHTML} from './schedule-ui.js';
 import {scheduleOccurrences} from './schedules.js';
-import {standaloneItems} from './standalone-reminders.js';
 import {reminderOptions,reminderValue} from './reminders.js';
 import {installDatePicker} from './date-picker.js';
 import {installTimePicker} from './time-picker.js';
@@ -56,7 +55,7 @@ if (meta.kind === 'widget') {
   $('#previous').onclick = ()=>{selected = shiftMonth(selected,-1);renderContent();};$('#next').onclick = ()=>{selected = shiftMonth(selected,1);renderContent();};$('#today').onclick = ()=>{selected = today();renderContent();};
   $('#widget-opacity').oninput = async event=>{const result = await desktop.configure({widgetOpacity:Number(event.target.value)});if (result.error) message(result.error);};
   widgetScreenshots = new ScreenshotDraft({zone:$('#widget-form'),container:$('#widget-media'),getNotes:()=>data.notes,onError:message});
-  quickCapture=installQuickCapture({host:$('#widget-create'),workspace:()=>data,message,action,taskForm:$('#widget-form'),taskTitle:$('#widget-title')});
+  quickCapture=installQuickCapture({host:$('#widget-create'),workspace:()=>data,message,action,pickerDetail:desktop.pickerDetail,taskForm:$('#widget-form'),taskTitle:$('#widget-title')});
   function backToCalendar() {message('');widgetCreating = false;$('#widget-create').hidden = true;document.body.classList.remove('creating-task');$('#widget-task').focus();}
   $('#widget-task').onclick = ()=>{
     if (!$('#widget-title').value && !widgetScreenshots.images.length) $('#widget-date').value = selected;
@@ -89,7 +88,7 @@ if (meta.kind === 'widget') {
   $('#reload-note').onclick = ()=>{data = desktop.loadWorkspace().data;blocked = false;message('');$('#reload-note').hidden = true;renderContent();};
 } else {
   $('#companion').innerHTML = `${header}${captureModesHTML}<form id="quick-form" class="quick-form"><input id="quick-title" type="text" aria-label="Quick task title" placeholder="What needs doing?" maxlength="500" required autofocus><input id="quick-date" type="date" aria-label="Quick task due date"><label class="quick-time quick-until">Until<input id="quick-until" type="date" aria-label="Quick task end date"></label><label class="quick-time">Start<input id="quick-start" type="time" aria-label="Quick task start time"></label><label class="quick-time">End<input id="quick-end" type="time" aria-label="Quick task end time"></label><label class="quick-reminder">Reminder<select id="quick-reminder" aria-label="Quick task reminder">${reminderOptions(0)}</select></label>${colorPickerHTML('quick-color')}${taskNoteHTML}<button type="submit">Add task</button><div id="quick-media" class="capture-media"></div></form>${extraCaptureHTML}<p id="message" class="message" role="status"></p><div class="quick-actions"><button id="quick-main">Open Crumbs</button><button id="quick-sticky">New sticky note</button><span>Esc to dismiss</span></div>`;
-  quickCapture = installQuickCapture({host:$('#companion'),workspace:()=>data,message,action});
+  quickCapture = installQuickCapture({host:$('#companion'),workspace:()=>data,message,action,pickerDetail:desktop.pickerDetail});
   quickScreenshots = new ScreenshotDraft({zone:$('#quick-form'),container:$('#quick-media'),getNotes:()=>data.notes,onError:message,onChange:(count,pending)=>desktop.action('capture-size',{expanded:!!count || pending})});
   allDayReminder=installAllDayReminder({form:$('#quick-form'),start:$('#quick-start'),date:$('#quick-date'),reminder:$('#quick-reminder'),id:'quick-all-day-reminder',label:'Quick all-day task reminder time'});
   $('#quick-form').onsubmit = async event=>{
@@ -104,7 +103,7 @@ if (meta.kind === 'widget') {
   $('#quick-main').onclick = ()=>{action('show-main');action('hide');};$('#quick-sticky').onclick = ()=>{action('new-sticky');action('hide');};
   desktop.onFocus(payload=>{refreshClockDefaults($('#quick-form'));if (payload?.due && !$('#quick-title').value) $('#quick-date').value = payload.due;quickCapture.focusTask();});
 }
-function widgetCalendarItems(days){return filteredItems([...standaloneItems(data).filter(item=>days.includes(item.due)),...(widgetShowTasks?data.tasks.filter(task=>!task.archived&&days.some(day=>onDay(task,day))):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
+function widgetCalendarItems(days){return filteredItems([...(data.calendarReminders || []).filter(item=>days.includes(item.due)),...(widgetShowTasks?data.tasks.filter(task=>!task.archived&&days.some(day=>onDay(task,day))):[]),...(widgetShowSchedules?scheduleOccurrences(data.schedules,days):[])],widgetFilters?.get() || {});}
 function renderSeason(){
   const root=document.documentElement,season=seasonFor(),newYearsDay=isNewYearsDay();
   if(season)root.dataset.season=season;else delete root.dataset.season;

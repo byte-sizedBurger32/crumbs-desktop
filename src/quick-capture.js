@@ -45,7 +45,7 @@ export const extraCaptureHTML = `
 </form>`;
 
 const pageSize = 25;
-function installPicker(root, items, includeTasks = false) {
+function installPicker(root, items, pickerDetail, includeTasks = false) {
   const button = root.querySelector('[data-picker]');
   const panel = root.querySelector('[data-picker-fields]');
   const search = root.querySelector('[data-picker-search]');
@@ -70,17 +70,19 @@ function installPicker(root, items, includeTasks = false) {
   function updateHighlight() {
     const item = visible.find(row=>row.id===results.value);
     choose.disabled = !item;
-    const excerpt = item && canPreview(item) ? (detail(item) || '').trim().replace(/\s+/g,' ').slice(0,140) : '';
+    const excerpt = item && canPreview(item) ?
+      (pickerDetail ? pickerDetail({id:item.id}) || '' : (detail(item) || '').trim().replace(/\s+/g,' ').slice(0,140)) : '';
     preview.textContent = item ? [category[kind(item)],item.due,excerpt].filter(Boolean).join(' · ') : '';
     preview.hidden = !item;
   }
   function refresh() {
     if (panel.hidden) return;
     const filter = search.value.trim().toLocaleLowerCase();
+    const detailMatches = pickerDetail && filter ? new Set(pickerDetail({query:filter}) || []) : null;
     const matching = items().filter(item=>
       (!type.value || kind(item)===type.value) &&
       (!filter || [label(item),...(item.tags || []),canPreview(item) ? detail(item) : '']
-        .some(value=>value?.toLocaleLowerCase().includes(filter)))
+        .some(value=>value?.toLocaleLowerCase().includes(filter)) || detailMatches?.has(item.id))
     ).sort((a,b)=>label(a).localeCompare(label(b),undefined,{numeric:true,sensitivity:'base'}));
     page = Math.min(page,Math.max(0,Math.ceil(matching.length/pageSize)-1));
     const start = page*pageSize, current = results.value;
@@ -141,7 +143,7 @@ function installPicker(root, items, includeTasks = false) {
   return {close,clear,refresh,value:()=>selected};
 }
 
-export function installQuickCapture({host,workspace,message,action,taskForm=host.querySelector('#quick-form'),taskTitle=taskForm.querySelector('#quick-title')}) {
+export function installQuickCapture({host,workspace,message,action,pickerDetail,taskForm=host.querySelector('#quick-form'),taskTitle=taskForm.querySelector('#quick-title')}) {
   const buttonFor = mode=>host.querySelector(`[data-capture-mode="${mode}"]`);
   const forms = {
     task:taskForm,
@@ -155,9 +157,9 @@ export function installQuickCapture({host,workspace,message,action,taskForm=host
   };
   const notes = ()=>workspace().notes;
   const pickers = {
-    task:installPicker(forms.task.querySelector('.quick-picker'),notes),
-    note:installPicker(forms.note.querySelector('.quick-picker'),notes),
-    reminder:installPicker(forms.reminder.querySelector('.quick-picker'),()=>[...notes(),...workspace().tasks],true)
+    task:installPicker(forms.task.querySelector('.quick-picker'),notes,pickerDetail),
+    note:installPicker(forms.note.querySelector('.quick-picker'),notes,pickerDetail),
+    reminder:installPicker(forms.reminder.querySelector('.quick-picker'),()=>[...notes(),...(workspace().pickerTasks || workspace().tasks)],pickerDetail,true)
   };
   let active = 'task';
   function show(mode) {

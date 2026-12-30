@@ -60,6 +60,7 @@ select option:checked {color:var(--ink);background:var(--tint)}
 .sensitive-concealed:not(#note-document) {display:none!important}
 .sensitive-cover {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;letter-spacing:2px}
 .sensitive-cover small {letter-spacing:0;color:var(--accent)}
+.sensitive-cover[aria-expanded=true] {width:max-content;min-height:32px}
 .sticky-body ~ .sensitive-cover,.sensitive-cover {margin:8px;width:auto}
 
 .quick-modes {display:flex;gap:4px;margin:0 20px 6px;flex-shrink:0}

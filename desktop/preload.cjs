@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('crumbsDesktop', {
   configure: settings => ipcRenderer.invoke('desktop:configure',settings),
   action: (action,payload) => ipcRenderer.invoke('desktop:action',action,payload),
   editNote: payload => ipcRenderer.sendSync('companion:edit-note',payload),
+  pickerDetail: request => ipcRenderer.sendSync('companion:picker-detail',request),
   onWorkspaceChanged: callback => ipcRenderer.on('workspace:changed',(_event,message)=>callback(message.data)),
   onSettingsChanged: callback => ipcRenderer.on('desktop:settings',(_event,settings)=>callback(settings)),
   onCommand: callback => ipcRenderer.on('desktop:command',(_event,command)=>callback(command)),

@@ -5,7 +5,7 @@ import {emptyData,validateData} from '../src/model.js';
 import {mergeWorkspace} from '../src/sync.js';
 import {usesNewFields} from '../src/pan-privacy.js';
 import {moveItemPassages} from '../src/anchors.js';
-import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName} from '../src/attachments.js';
+import {MAX_WORKSPACE_BYTES,IMAGE_EXTENSIONS,imageReference,imageFileName,validateImageBytes} from '../src/attachments.js';
 import {createLock,openLock,seal,unseal,isSealed,sealText,unsealText,readEnvelope} from './vault.js';
 import {silentLog,reason} from './log.js';
 // Flush before the rename so a power loss cannot leave an empty file in place of the workspace.
@@ -23,10 +23,16 @@ const IMAGE_FILE = /^[0-9a-f]{32}\.(png|jpg|webp)$/;
 const attachmentsOf = data=>[...data.tasks,...data.notes,...(data.schedules || [])].flatMap(item=>item.attachments || []);
 export function createStore(file,onChange,{activity,log=silentLog}={}) {
   const folder = path.join(path.dirname(file),'images'),written = new Map(),sizes = new Map();
-  let data = emptyData(), error = '', key = null, lock = null, envelope = null, busy = false;
+  let data = emptyData(), error = '', key = null, lock = null, envelope = null, busy = false, expectedStamp;
   const imagePath = name=>path.join(folder,name);
   const encode = text=>key ? sealText(key,lock,text) : text;
   const activityStamp=()=>{try{const stat=statSync(file,{bigint:true});return `${stat.mtimeNs}:${stat.size}`;}catch{return null;}};
+  const workspaceStamp=()=>{
+    try {
+      const stat=statSync(file,{bigint:true});
+      return stat.isFile() ? `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}` : undefined;
+    } catch (failure) {return failure.code === 'ENOENT' ? null : undefined;}
+  };
   function siblings() {
     const prefix = path.basename(base(file))+'.';
     const copies = readdirSync(path.dirname(file)).filter(name=>name.startsWith(prefix) && /\.(backup|before-1\.4|damaged-\d+)\.json$/.test(name)).map(name=>path.join(path.dirname(file),name));
@@ -73,7 +79,13 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
   }
   function image(name) {
     if (!IMAGE_FILE.test(name)) return null;
-    try {const bytes = readFileSync(imagePath(name));return isSealed(bytes) ? unseal(key,bytes) : bytes;} catch {return null;}
+    try {
+      const contents = readFileSync(imagePath(name));
+      const bytes = isSealed(contents) ? unseal(key,contents) : contents;
+      const mime = name.endsWith('.jpg') ? 'image/jpeg' : `image/${name.split('.').at(-1)}`;
+      validateImageBytes(bytes,mime);
+      return bytes;
+    } catch {return null;}
   }
 
   function parse(text) {data = validateData(JSON.parse(text));}
@@ -103,8 +115,13 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
     } catch (failure) {log.warn('Workspace backup copy or screenshot cleanup failed',reason(failure));}
     if (key) try {protectFiles();} catch (failure) {log.warn('Encrypting older copies failed; it will be retried',reason(failure));}
   }
-  if (existsSync(file)) {
-    try {const text = readFileSync(file,'utf8');envelope = readEnvelope(text);if (!envelope) parse(text);}
+  const openingStamp = workspaceStamp();
+  if (openingStamp !== null) {
+    try {
+      if (openingStamp === undefined) throw Error('Workspace is not a readable file.');
+      const text = readFileSync(file,'utf8');envelope = readEnvelope(text);if (!envelope) parse(text);
+      if (workspaceStamp() !== openingStamp) throw Error('Workspace changed while opening.');
+    }
     catch (failure) {
       error = READ_ERROR;log.error('Workspace could not be read',reason(failure));
       // The backup still holds the lock if an encrypted workspace was damaged.
@@ -112,6 +129,7 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
     }
   }
   if (!envelope) opened();
+  expectedStamp = workspaceStamp();
   activity?.observeWorkspace(activityStamp());
 
   async function unlock(passphrase) {
@@ -119,22 +137,31 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
     const opening = envelope,found = await openLock(opening.lock,passphrase);if (!envelope) return;
     key = found;lock = opening.lock;
     if (!error) try {parse(unsealText(key,opening));} catch (failure) {error = READ_ERROR;log.error('Unlocked workspace could not be read',reason(failure));}
-    envelope = null;opened();
+    if (workspaceStamp() !== expectedStamp) error = READ_ERROR;
+    envelope = null;opened();expectedStamp = workspaceStamp();
   }
   function read() {return envelope ? {error:'Crumbs is locked.'} : error ? {error} : {data:structuredClone(data)};}
   function persist(value,{restoring=false}={}) {
+    assertWritable(restoring);
     const text = JSON.stringify(value,null,2);checkSize(text,value);
     try {
       mkdirSync(path.dirname(file),{recursive:true});
       // A restore replaces an unreadable workspace; keep the original for recovery.
       if (error && existsSync(file)) copyFileSync(file,base(file)+`.damaged-${Date.now()}.json`,constants.COPYFILE_EXCL);
       replaceFile(file,encode(text));
+      expectedStamp = workspaceStamp();
     }
     catch (failure) {log.error('Workspace save failed',reason(failure));throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
     activity?.recordChanges(data,value,{restoring,workspaceStamp:activityStamp()});
   }
+  function assertWritable(restoring=false) {
+    const stamp = workspaceStamp();
+    if (stamp === undefined || stamp !== expectedStamp) error = READ_ERROR;
+    if (error && !restoring) throw Error(error);
+  }
   function write(next,sender,{restoring=false}={}) {
     if (envelope) throw Error('Crumbs is locked.');
+    assertWritable(restoring);
     let validated = structuredClone(validateData(next));
     if (!error && usesNewFields(validated) && !usesNewFields(data)) backUpBeforeNewFields();
     try {validated = {...separateImages(validated),version:2};} catch (failure) {log.error('Saving a screenshot file failed',reason(failure));throw Error('Changes could not be saved. Export your workspace before closing Crumbs.');}
@@ -156,13 +183,13 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
   }
   function save(desired,before,sender,options) {
     // Explicit restore is the only way the UI replaces an unreadable file.
-    if (error && before?.tasks?.length) throw Error(error);
-    const next = before && !error ? mergeWorkspace(validateData(before),validateData(desired),data) : validateData(desired);
+    assertWritable(options?.restoring === true);
+    const next = before && !options?.restoring ? mergeWorkspace(validateData(before),validateData(desired),data) : validateData(desired);
     return write(next,sender,options);
   }
   function mutate(action,sender) {
     if (envelope) throw Error('Crumbs is locked.');
-    if (error) throw Error(error);
+    assertWritable();
     const next = structuredClone(data); const result = action(next); const saved = write(next,sender); return {...saved,result};
   }
   function editNote(id,field,value,expected,sender) {
@@ -175,7 +202,8 @@ export function createStore(file,onChange,{activity,log=silentLog}={}) {
   }
 
   async function changeLock(action) {
-    if (envelope || error) throw Error(error || 'Crumbs is locked.');
+    if (envelope) throw Error('Crumbs is locked.');
+    assertWritable();
     if (busy) throw Error('A passphrase change is already in progress.');
     busy = true;try {return await action();} finally {busy = false;}
   }
