@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/images/holiday-banner.png" alt="Happy holidays from PAN and Crumbs: PAN in a Santa outfit beside a Christmas tree, gifts, and string lights" width="800">
-
 # Crumbs
 
 <p><strong>A local-first Windows app for tasks, notes, and reminders, with PAN, your pixel-art reminder buddy.</strong></p>
@@ -14,6 +12,7 @@
 </p>
 
 <p>
+  <a href="#whats-new-in-v218"><strong>What’s new</strong></a> ·
   <a href="#download"><strong>Download</strong></a> ·
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
@@ -33,24 +32,25 @@
 
 Crumbs helps you plan your days on a calendar and keep notes and screenshots in one place. A small calendar widget, sticky notes, and PAN, a pixel-art helper, keep your plans on your desktop. Everything stays on your computer. You don't need an account or an internet connection.
 
-## The Holidays Update
+## What's new in v2.1.8
 
-<div align="center">
-<img src="docs/images/holiday-main.png" alt="Crumbs main window with string lights, a Santa hat on the logo, and a small Christmas tree in the sidebar" width="800">
-<br><br>
-<img src="docs/images/holiday-pan.png" alt="PAN in a Santa outfit, showing a Christmas greeting in a snow-topped speech bubble" width="300">
-&nbsp;&nbsp;
-<img src="docs/images/holiday-widget.png" alt="The calendar widget with string lights and a gift on December 25" width="260">
-</div>
+Save a browser excerpt, drop a reminder on your calendar, and let PAN check in on your New Year’s resolution.
 
-<br>
+> **Quick Capture**
+>
+> Add a task, Quick Note, or reminder from the desktop or calendar widget. The Windows browser companion can save selections and source links, append to an existing note, or create a sticky note.
 
-Version 2.1.6 dresses up Crumbs for the season. The main window, the calendar widget, and PAN all join in.
+> **A clearer calendar**
+>
+> Delivered reminders stay on the calendar. The month view shows only the weeks it needs, keeps weekday headings in view, and gives weekends their own styling.
 
-- **December 1 to 30:** Santa PAN, string lights, and snow.
-- **December 31 to January 9:** PAN's New Year look, with a surprise on January 1.
+> **New Year’s resolutions with PAN**
+>
+> Write your resolution on a sticky note in December or January. PAN checks in on Sundays in January and on the last day of each month from February through December.
 
-The look changes by itself, using your computer's date. After January 9, Crumbs goes back to normal. Your tasks, notes, and settings stay the same.
+New sticky notes start pinned. This release also includes note editor fixes and security and reliability improvements.
+
+[**Get Crumbs for Windows**](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/latest) · [**Set up the browser companion**](chrome-companion/README.md)
 
 ## Download
 
