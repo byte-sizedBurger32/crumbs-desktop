@@ -1,10 +1,21 @@
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import path from 'node:path';
 import {captureRequest,MAX_FRAME} from './chrome-capture.js';
 
-export function startChromeCapture({root,packaged,store,log,openSticky}) {
+function hostPath(folder) {
+  return path.join(folder,'Crumbs.ChromeCapture.exe');
+}
+
+export function chromeRegistration(install = false) {
+  return new Promise(resolve=>{
+    execFile(hostPath(process.resourcesPath),[install ? '--register-chrome' : '--check-chrome'],
+      {windowsHide:true,timeout:5000,maxBuffer:4096},error=>resolve(error ? error.code : 0));
+  });
+}
+
+export function startChromeCapture({root,packaged,store,log,openSticky,onFailure}) {
   const folder = packaged ? process.resourcesPath : path.join(root,'output','native');
-  const broker = spawn(path.join(folder,'Crumbs.ChromeCapture.exe'),['--serve',String(process.pid)],
+  const broker = spawn(hostPath(folder),['--serve',String(process.pid)],
     {windowsHide:true,stdio:['pipe','pipe','ignore']});
   let stopping = false, pending = Buffer.alloc(0);
   function stop() {
@@ -12,8 +23,10 @@ export function startChromeCapture({root,packaged,store,log,openSticky}) {
     broker.kill();
   }
   function failed() {
-    if (!stopping) log.warn('Chrome companion connection unavailable');
+    if (stopping) return;
+    log.warn('Chrome companion connection unavailable');
     stop();
+    onFailure?.();
   }
   broker.on('error',failed);
   broker.on('exit',failed);

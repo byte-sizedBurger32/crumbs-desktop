@@ -4,42 +4,14 @@ The compact **Crumbs Companion** popup opens beneath the Chrome toolbar icon. Op
 
 ## Set up with the Windows download
 
-Crumbs v2.1.8 includes the Windows program that connects Chrome to Crumbs. Load the extension from the release’s source archive. Keep the Windows app and the extension source folder somewhere permanent.
+Use a Windows download that includes **Set up Chrome capture**. Keep the extracted app and the extension folder in locations you trust.
 
-1. On the [v2.1.8 release page](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/tag/v2.1.8), download and extract **Crumbs-v2.1.8-win-x64.zip** and **Source code (zip)**.
-2. In Chrome, open `chrome://extensions` and turn on **Developer mode**. Click **Load unpacked** and select the source archive’s `chrome-companion\extension` folder. Optionally pin **Crumbs Companion** from Chrome’s Extensions menu.
-3. In File Explorer, open the extracted `Crumbs-win32-x64` folder containing `Crumbs.exe`. Type `powershell` in the address bar and press Enter. Run this once to register the bundled host for your Windows account.
+1. Download the Windows ZIP and **Source code (zip)** from the same [Crumbs release](https://github.com/byte-sizedBurger32/crumbs-desktop/releases), then extract both.
+2. In Chrome, open \`chrome://extensions\` and turn on **Developer mode**. Click **Load unpacked** and select the source archive’s \`chrome-companion\extension\` folder. Optionally pin **Crumbs Companion** from Chrome’s Extensions menu.
+3. Open \`Crumbs.exe\`. In **Workspace options (⋯)**, click **Set up Chrome capture**, then confirm. Crumbs registers the bundled helper for your Windows account and starts the capture connection.
+4. Keep Crumbs running while you capture, and unlock the workspace if prompted. If you move the app folder, use **Set up Chrome capture** again from the new location.
 
-   ```powershell
-   $hostExe = (Get-Item -LiteralPath '.\resources\Crumbs.ChromeCapture.exe' -ErrorAction Stop).FullName
-   $extensionId = 'cpocohnlnikdlpjbfpafideekkmkpdmb'
-   $manifest = Join-Path $env:LOCALAPPDATA 'Crumbs\chrome-host.json'
-   $registration = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.crumbs.capture'
-   if ((Test-Path -LiteralPath $registration) -and
-       ((Get-Item -LiteralPath $registration).GetValue('') -ne $manifest)) {
-       throw 'A different Crumbs host is already registered. Remove it using its setup guide first.'
-   }
-
-   New-Item -ItemType Directory -Path (Split-Path -Parent $manifest) -Force | Out-Null
-   $hostConfig = @{
-       name = 'com.crumbs.capture'
-       description = 'Crumbs local Chrome capture'
-       path = $hostExe
-       type = 'stdio'
-       allowed_origins = @("chrome-extension://$extensionId/")
-   }
-   [IO.File]::WriteAllText($manifest, ($hostConfig | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-   New-Item -Path $registration -Force | Out-Null
-   Set-Item -LiteralPath $registration -Value $manifest
-   ```
-
-4. Quit any running Crumbs instance, including the tray app, then launch from the same PowerShell window.
-
-   ```powershell
-   .\Crumbs.exe --chrome-capture
-   ```
-
-   Use this launch command whenever you want to capture from Chrome. Unlock your workspace if prompted.
+If your Crumbs copy has no setup button, download the current Windows ZIP. If Crumbs reports a different registration, remove that registration using the guide for the copy that installed it, then run setup again. The [manual setup guide for the original v2.1.8 download](https://github.com/byte-sizedBurger32/crumbs-desktop/blob/24ab42ecc2fb5b6fc64c8bb7e5e7bc6d81e662a2/chrome-companion/README.md#remove-the-companion) includes its removal steps.
 
 ## Try your first capture
 
@@ -85,7 +57,7 @@ The public `key` in the extension manifest makes the unpacked ID stable even if 
 
 The toolbar action can read the current tab's title and URL when you click it. The right-click action receives the selection and its source URL from Chrome. Chrome keeps toolbar drafts and retry IDs in extension session memory so reopening the popup restores them. Chrome clears that session when it exits, and closing a tab clears its draft. The extension has no history or site-wide access and sends only a confirmed capture to the native host. It uses no accounts, telemetry or sync.
 
-Chrome launches a small local program called the native host. Chrome checks the ID in the registration and the host checks Chrome's origin argument. The host passes the request to Crumbs through a Windows named pipe that restricts access to the current Windows account and denies network logons. Crumbs must be running with the companion connection enabled. For **Existing note**, the unlocked workspace returns up to 25 matching note titles and their identifiers. Private and sensitive notes are excluded. Note bodies stay in Crumbs. The host uses the regular workspace store and returns the save status.
+Chrome launches a small local program called the native host. Chrome checks the ID in the registration and the host checks Chrome's origin argument. The host passes the request to Crumbs through a Windows named pipe that restricts access to the current Windows account and denies network logons. Crumbs starts the connection when its current bundled helper is registered. An existing registration for a different host must be removed through its own setup guide. For **Existing note**, the unlocked workspace returns up to 25 matching note titles and their identifiers. Private and sensitive notes are excluded. Note bodies stay in Crumbs. The host uses the regular workspace store and returns the save status.
 
 The passphrase encrypts the existing workspace data at rest, including capture content and its retry receipt. Crumbs holds the key after unlock, so it can save captures until the workspace is locked again. Chrome and the host never receive the passphrase or key. Check the full URL before saving, since text, query strings and fragments can contain sensitive information. Exported copies follow the normal Crumbs export rules.
 

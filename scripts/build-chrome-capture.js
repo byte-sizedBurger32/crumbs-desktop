@@ -10,7 +10,8 @@ export function buildChromeCapture() {
   const target = path.join(folder,'Crumbs.ChromeCapture.exe');
   mkdirSync(folder,{recursive:true});
   const result = spawnSync(path.join(framework,'csc.exe'),
-    ['/nologo','/target:exe','/platform:x64',`/out:${target}`,path.join(root,'desktop','native','ChromeCapture.cs')],
+    ['/nologo','/target:exe','/platform:x64',`/out:${target}`,'/reference:System.Web.Extensions.dll',path.join(root,'desktop','native','ChromeCapture.cs'),
+      path.join(root,'desktop','native','ChromeRegistration.cs')],
     {encoding:'utf8',windowsHide:true});
   if (result.error || result.status !== 0) throw Error(result.error?.message || result.stdout+result.stderr);
   return target;

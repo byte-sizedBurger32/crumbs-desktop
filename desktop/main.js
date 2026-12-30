@@ -4,7 +4,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFileSync,writeFileSync,statSync} from 'node:fs';
 import {createStore} from './store.js';
 import {createActivityLog} from './pan-activity.js';
-import {startChromeCapture} from './chrome-connection.js';
+import {chromeRegistration,startChromeCapture} from './chrome-connection.js';
 import {captureUrl,highlightSourceUrl} from '../src/capture-source.js';
 import {isSensitive,looksSecret} from '../src/pan-privacy.js';
 import {createPan} from './pan.js';
@@ -88,11 +88,33 @@ else {
       try {await store.unlock(passphrase);} catch(error) {return {error:error.message};}
       const opened = unlockWindow;unlockWindow = null;begin();opened.destroy();return {ok:true};
     });
-    if (store.locked()) openUnlockWindow();else begin();
-    if (process.platform==='win32' && process.argv.includes('--chrome-capture')) {
-      const stop = startChromeCapture({root,packaged:app.isPackaged,store,log,openSticky:id=>desktop?.openSticky(id)});
-      app.once('before-quit',stop);
+    const packagedChrome = process.platform==='win32' && app.isPackaged;
+    let stopCapture, pendingChromeSetup;
+    function startCapture() {
+      if (stopCapture || quitting) return;
+      stopCapture = startChromeCapture({root,packaged:app.isPackaged,store,log,
+        openSticky:id=>desktop?.openSticky(id),onFailure:()=>{stopCapture = undefined;}});
     }
+    app.once('before-quit',()=>stopCapture?.());
+    if (process.platform==='win32' && process.argv.includes('--chrome-capture')) startCapture();
+    else if (packagedChrome && !process.env.CRUMBS_TEST_DATA) {
+      chromeRegistration().then(code=>{if (code===0) startCapture();});
+    }
+    async function setupChrome() {
+      const {response} = await dialog.showMessageBox(window,{
+        type:'question',title:'Set up Chrome capture',message:'Allow Crumbs Companion to connect to this app?',
+        detail:'Crumbs will register the bundled helper for your Windows account. The extension can send captures and list eligible note titles while your workspace is unlocked.',
+        buttons:['Cancel','Set up Chrome capture'],defaultId:0,cancelId:0
+      });
+      if (response!==1 || quitting) return {canceled:true};
+      const code = await chromeRegistration(true);
+      if (code===2) return {error:'A different Chrome capture registration exists. Remove it using its setup guide, then try again.'};
+      if (code===3) return {error:'Crumbs found an unexpected helper path or manifest. Check your Crumbs installation before trying again.'};
+      if (code!==0) return {error:'Chrome capture setup could not finish. Check that Crumbs is fully extracted and try again.'};
+      startCapture();
+      return {ok:true};
+    }
+    if (store.locked()) openUnlockWindow();else begin();
     function openUnlockWindow() {
       unlockWindow = new BrowserWindow({width:400,height:330,resizable:false,maximizable:false,fullscreenable:false,title:'Unlock Crumbs',icon:path.join(root,'assets','crumbs.ico'),show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
       Menu.setApplicationMenu(null);restrict(unlockWindow);unlockWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -129,6 +151,11 @@ else {
       } catch(error) {return {error:error.message,enabled:store.encrypted()};}
     });
     ipcMain.on('app:theme',(event,theme)=>{if (mainOnly(event) && ['light','dark'].includes(theme)) desktop.setTheme(theme);});
+    ipcMain.handle('chrome:setup',event=>{
+      if (!mainOnly(event) || !packagedChrome) return {error:'Chrome setup is available from the packaged Windows app.'};
+      pendingChromeSetup ??= setupChrome().finally(()=>{pendingChromeSetup = undefined;});
+      return pendingChromeSetup;
+    });
     ipcMain.handle('app:data-folder',event=>{if (mainOnly(event)) return shell.openPath(app.getPath('userData'));});
     ipcMain.on('media:state',event=>{event.returnValue=mediaAllowed(event) ? windows?.snapshot() || {sessions:[]} : {sessions:[]};});
     ipcMain.handle('capture:open-source',async(event,id,index)=>{
@@ -182,7 +209,7 @@ else {
       try {if (statSync(result.filePaths[0]).size>MAX_TRANSFER_BYTES) throw Error('This export is too large.');const text = readFileSync(result.filePaths[0],'utf8');pendingImport = store.importText(text);return {data:pendingImport};} catch(error) {return {error:error.code ? 'The selected file could not be read.' : error.message || 'Choose a valid Crumbs JSON export.'};}
     });
     function createWindow() {
-      window = new BrowserWindow({width:1340,height:860,minWidth:880,minHeight:600,title:'Crumbs',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2eee7',symbolColor:'#342f2a',height:56},icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f2eee7',show:false,webPreferences:{preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+      window = new BrowserWindow({width:1340,height:860,minWidth:880,minHeight:600,title:'Crumbs',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2eee7',symbolColor:'#342f2a',height:56},icon:path.join(root,'assets','crumbs.ico'),backgroundColor:'#f2eee7',show:false,webPreferences:{additionalArguments:packagedChrome ? ['--crumbs-chrome-setup'] : [],preload:path.join(root,'desktop','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
       restrict(window);
       window.webContents.setWindowOpenHandler(({url})=>{
         if (/^https?:\/\//.test(url)) dialog.showMessageBox(window,{type:'question',buttons:['Cancel','Open link'],defaultId:0,cancelId:0,message:'Open this link in your browser?',detail:url}).then(({response})=>{if (response === 1) shell.openExternal(url);});

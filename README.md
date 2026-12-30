@@ -67,13 +67,19 @@ Save a page or an excerpt from Chrome straight to Crumbs on Windows. Captures ke
 | **Note** | Create a note, append to an existing note, or open a new desktop sticky note. |
 | **Reminder** | Pick a future time for PAN to remind you while Crumbs is running. |
 
-**Try your first capture**
+### Set up the Chrome extension
 
-1. [Set up Crumbs Companion on Windows](chrome-companion/README.md#set-up-with-the-windows-download), then open Crumbs with the browser connection enabled.
-2. Click the **Crumbs Companion** toolbar icon to capture the page, or highlight text, right-click, and choose **Save to Crumbs**.
-3. Choose **Task**, **Note**, or **Reminder**, review the details, then click **Save**.
+1. On the [v2.1.8 release page](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/tag/v2.1.8), download and extract both **Crumbs-v2.1.8-win-x64.zip** and **Source code (zip)**. Keep the extracted folders somewhere permanent.
+2. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the source archive’s `chrome-companion/extension` folder. You can pin **Crumbs Companion** from Chrome’s Extensions menu.
+3. Run `Crumbs.exe`, open **Workspace options (⋯)**, choose **Set up Chrome capture**, and confirm. Crumbs registers the helper for your Windows account. Use the same button again if you move the app.
 
-[**Extension setup and walkthrough**](chrome-companion/README.md) · [**Get Crumbs for Windows**](https://github.com/byte-sizedBurger32/crumbs-desktop/releases/latest)
+### Save your first capture
+
+1. With Crumbs open and unlocked, highlight a sentence on a web page. Right-click it and choose **Save to Crumbs**. To save the whole page, click **Crumbs Companion** in the Chrome toolbar.
+2. Choose **Note**, select **Sticky note**, review the text and source URL, then click **Save note**. The sticky opens on your desktop.
+3. Find the capture again under **Sticky Notes** in Crumbs. Click **Open source page** to return to the article.
+
+[More capture options, troubleshooting, and removal](chrome-companion/README.md)
 
 ## Download
 
@@ -110,7 +116,7 @@ Each release has a `.sha256` file next to the zip. It holds a code that matches 
 
 ### Update
 
-1. Recommended: back up your data first. Open the **...** menu and choose **Export workspace**.
+1. Recommended: back up your data first. Choose **... > Workspace files > Export workspace**.
 2. Right-click the Crumbs icon in the system tray and choose **Quit Crumbs**. Closing the window is not enough: it only hides Crumbs in the tray.
 3. Download and extract the new release.
 4. Replace the old `Crumbs-win32-x64` folder with the new one, in the same location.
@@ -196,7 +202,7 @@ Each release has a `.sha256` file next to the zip. It holds a code that matches 
 - Crumbs saves everything on your computer, in `%APPDATA%\Crumbs`.
 - There is no account, no cloud sync, and no usage tracking.
 - Crumbs keeps a small error log on your computer. It is never sent anywhere.
-- To back up, use **... > Export workspace**. To bring a backup back, use **... > Restore workspace**.
+- To back up, use **... > Workspace files > Export workspace**. To bring a backup back, use **... > Workspace files > Restore workspace**.
 
 Read [Data and backups](docs/DATA_AND_BACKUPS.md) to learn how to back up, recover data, and use the passphrase lock. To report a security problem privately, see [SECURITY.md](SECURITY.md).
 

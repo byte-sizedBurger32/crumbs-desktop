@@ -179,7 +179,7 @@ If a task is still unfinished after its end time, Crumbs asks you about it once.
 
 ### Reminder sound
 
-Choose a voice in **... > Reminder sound**:
+Choose a voice in **... > Reminders > Reminder sound**:
 
 - **Female voice** or **Male voice** reads the reminder aloud.
 - **Windows sound** plays a chime.

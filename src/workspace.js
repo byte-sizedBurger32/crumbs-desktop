@@ -857,6 +857,25 @@ $('#sidebar-toggle').onclick = ()=>document.body.classList.toggle('sidebar-colla
 function closeSettings() { $('#settings').hidden = true; $('#settings-toggle').setAttribute('aria-expanded','false'); }
 $('#settings-toggle').onclick = ()=>{const open = $('#settings').hidden; $('#settings').hidden = !open; $('#settings-toggle').setAttribute('aria-expanded',String(open));};
 $('#theme').onclick = ()=>{theme = theme === 'dark' ? 'light' : 'dark'; try {localStorage.setItem('crumbs.theme',theme);} catch {} setTheme(); closeSettings();};
+const setupChrome = $('#setup-chrome'), chromeSetupStatus = $('#chrome-setup-status');
+$('#chrome-setup').hidden = !desktop?.setupChrome;
+setupChrome.onclick = async ()=>{
+  setupChrome.disabled = true;
+  chromeSetupStatus.hidden = true;
+  try {
+    const result = await desktop.setupChrome();
+    if (result.canceled) return;
+    chromeSetupStatus.textContent = result.ok
+      ? 'Helper registered. Open Crumbs Companion in Chrome to try a capture.'
+      : result.error;
+    chromeSetupStatus.hidden = false;
+  } catch {
+    chromeSetupStatus.textContent = 'Chrome capture setup could not finish. Try again.';
+    chromeSetupStatus.hidden = false;
+  } finally {
+    setupChrome.disabled = false;
+  }
+};
 $('#data-folder').hidden = !desktop; $('#data-folder').onclick = ()=>{desktop?.showDataFolder(); closeSettings();};
 for (const id of ['open-widget','new-sticky','open-quick','quick-access-settings','notification-settings','passphrase-settings','pan-settings','pan-activity-settings','quit-app']) $('#'+id).hidden = !desktop;
 if (desktop) {

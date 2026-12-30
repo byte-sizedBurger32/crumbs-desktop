@@ -129,6 +129,8 @@ internal static class ChromeCapture
     {
         try
         {
+            if (args.Length == 1 && (args[0] == "--register-chrome" || args[0] == "--check-chrome"))
+                return ChromeRegistration.Run(args[0] == "--register-chrome", Origin);
             using (var input = Console.OpenStandardInput())
             using (var output = Console.OpenStandardOutput())
             {

@@ -8,7 +8,7 @@ Crumbs saves everything on your computer, in this folder:
 
 `%APPDATA%\Crumbs`
 
-To open it, choose **... > Show data folder**.
+To open it, choose **... > Workspace files > Show data folder**.
 
 - Your data is separate from the app folder. Updating or deleting the app does not touch it.
 - Nothing is uploaded or synced to other devices.
@@ -17,7 +17,7 @@ To open it, choose **... > Show data folder**.
 
 ### Back up your data
 
-1. Open the **...** menu and choose **Export workspace**.
+1. Choose **... > Workspace files > Export workspace**.
 2. Choose where to save the file. Pick a place outside the Crumbs folders, such as a USB drive or cloud folder.
 3. Crumbs saves one `.json` file. It contains your tasks, notes, routines, and screenshots.
 
@@ -27,7 +27,7 @@ Back up regularly, and always before you update Crumbs.
 
 Restoring **replaces** everything in Crumbs with the backup. It does not merge the two. If you want to keep what you have now, export it first.
 
-1. Open the **...** menu and choose **Restore workspace**.
+1. Choose **... > Workspace files > Restore workspace**.
 2. Select a Crumbs `.json` backup file.
 3. Confirm that you want to replace your current data.
 
@@ -35,7 +35,7 @@ Crumbs checks the file first. It refuses files that are damaged, incomplete, or 
 
 ### Good to know
 
-- **Markdown export is for reading only.** **... > Export Markdown** makes a readable copy with images included. You can't restore it. Some Markdown viewers may not show the images.
+- **Markdown export is for reading only.** **... > Workspace files > Export Markdown** makes a readable copy with images included. You can't restore it. Some Markdown viewers may not show the images.
 - **Undo is not a backup.** Undo only lasts until you quit Crumbs.
 - **The automatic copy is not a backup either.** Crumbs keeps one automatic copy of your data (see below). It sits on the same drive and is replaced each time Crumbs starts. Keep your own exported backups too.
 
@@ -45,7 +45,7 @@ Crumbs checks the file first. It refuses files that are damaged, incomplete, or 
 
 Crumbs does not overwrite your data when this happens. To continue:
 
-1. Choose **... > Restore workspace**.
+1. Choose **... > Workspace files > Restore workspace**.
 2. Select your latest exported backup, or the automatic copy (see the next section).
 3. Confirm the restore.
 
@@ -57,7 +57,7 @@ If the passphrase lock was on, the automatic copy is still locked with your pass
 
 Each time Crumbs starts and reads your data without problems, it saves a copy as `workspace.backup.json`. An unreadable workspace never replaces this copy.
 
-1. Choose **... > Restore workspace**.
+1. Choose **... > Workspace files > Restore workspace**.
 2. Go to the data folder (`%APPDATA%\Crumbs`) and select `workspace.backup.json`.
 3. Confirm the restore.
 

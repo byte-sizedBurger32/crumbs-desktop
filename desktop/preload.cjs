@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('crumbsDesktop', {
   importFile: () => ipcRenderer.invoke('workspace:import'),
   setTheme: theme => ipcRenderer.send('app:theme', theme),
   contextMenu: item => ipcRenderer.invoke('app:context-menu', item),
+  setupChrome: process.argv.includes('--crumbs-chrome-setup') ? ()=>ipcRenderer.invoke('chrome:setup') : undefined,
   showDataFolder: () => ipcRenderer.invoke('app:data-folder'),
   bootstrap: () => ipcRenderer.sendSync('desktop:bootstrap'),
   configure: settings => ipcRenderer.invoke('desktop:configure',settings),
